@@ -29,10 +29,40 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * The profile picture: a small square JPEG in app-private storage, copied from HQ, which takes it from the
- * icon of the Notion DASHBOARD page. There is nothing to set here: change the page icon in Notion.
+ * The profile picture: a small square JPEG in app-private storage. One picture is shared by Woozy Fit, HQ, the
+ * desktop and the Notion DASHBOARD icon, and the newest change wins. A picture chosen here is kept with its time;
+ * HQ takes it on its next refresh (provider call `avatar_get`) and passes it on. Otherwise Fit copies HQ's.
  */
 object Avatar {
+    private fun prefs(c: Context) = c.getSharedPreferences("avatar", Context.MODE_PRIVATE)
+    /** When the picture last changed (here, or the time HQ's copy carried). */
+    fun at(c: Context): Long = prefs(c).getLong("at", 0L)
+    private fun setAt(c: Context, v: Long) = prefs(c).edit().putLong("at", v).apply()
+
+    /** A picture chosen in Fit's Settings: centre-cropped to 384 px and kept as the newest. */
+    fun pick(c: Context, bytes: ByteArray): Boolean = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 384) sample *= 2
+        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching false
+        val side = minOf(raw.width, raw.height)
+        val sq = Bitmap.createBitmap(raw, (raw.width - side) / 2, (raw.height - side) / 2, side, side)
+        val out = Bitmap.createScaledBitmap(sq, 384, 384, true)
+        val tmp = File(c.filesDir, "avatar.tmp")
+        tmp.outputStream().use { out.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        tmp.renameTo(file(c))
+        setAt(c, System.currentTimeMillis())
+        true
+    }.getOrDefault(false)
+
+    /** For HQ: Fit's picture as base64 when it is newer than HQ's ([hqAt]). */
+    fun newerThan(c: Context, hqAt: Long): Pair<Long, String?> {
+        val mine = at(c)
+        if (mine <= hqAt || !file(c).exists()) return mine to null
+        return mine to android.util.Base64.encodeToString(file(c).readBytes(), android.util.Base64.NO_WRAP)
+    }
+
     private val SOURCE: Uri = Uri.parse("content://uk.woozy.hq.avatar/avatar")
     private fun file(c: Context) = File(c.filesDir, "avatar.jpg")
     private fun stampFile(c: Context) = File(c.filesDir, "avatar.stamp")
@@ -49,8 +79,12 @@ object Avatar {
         if (now - lastTry < 60_000) return false
         lastTry = now
         return runCatching {
-            val remote = c.contentResolver.query(SOURCE, null, null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else null }
-                ?: return@runCatching false
+            var remoteAt = 0L
+            val remote = c.contentResolver.query(SOURCE, null, null, null, null)?.use {
+                if (it.moveToFirst()) { if (it.columnCount > 1) remoteAt = it.getLong(1); it.getLong(0) } else null
+            } ?: return@runCatching false
+            // A picture chosen here that HQ has not taken yet stays.
+            if (remoteAt in 1 until at(c)) return@runCatching false
             val seen = stampFile(c).takeIf { it.exists() }?.readText()?.toLongOrNull()
             if (seen == remote && file(c).exists()) return@runCatching false
             val tmp = File(c.filesDir, "avatar.tmp")
@@ -58,6 +92,7 @@ object Avatar {
             if (BitmapFactory.decodeFile(tmp.path) == null) { tmp.delete(); return@runCatching false }
             tmp.renameTo(file(c))
             stampFile(c).writeText(remote.toString())
+            if (remoteAt > 0) setAt(c, remoteAt)
             true
         }.getOrDefault(false)
     }

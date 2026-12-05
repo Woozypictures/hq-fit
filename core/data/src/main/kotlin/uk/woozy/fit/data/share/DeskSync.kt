@@ -184,7 +184,7 @@ object DeskSync {
                     }
                     "sch.move" -> db.schedule().move(op.getLong("sid"), op.getString("date"))
                     // The look is applied by the app (SummaryProvider); recorded here so the desktop sees it arrive.
-                    "ui.set" -> Unit
+                    "ui.set", "cfg.set", "avatar.set" -> Unit
                     "sch.remove" -> db.schedule().deletePlannedById(op.getLong("sid"))
                     "ses.log" -> logSession(db, op, tmpIds)
                     "food.log" -> {

@@ -65,10 +65,23 @@ fun ProfileScreen(onBack: () -> Unit) {
     val c = HqTheme.colors
     var name by remember { mutableStateOf(ProfilePrefs.name(context)) }
     var height by remember { mutableStateOf(ProfilePrefs.heightCm(context)?.let { NumberEntry.format(it) }.orEmpty()) }
+    var picTick by remember { mutableStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let { Avatar.pick(context, it) } ?: false
+            }
+            if (ok) picTick++
+        }
+    }
     SettingsPage("Profile", onBack) {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            AvatarCircle(name, 72.dp)
-            HqText("Your picture comes from HQ, which takes it from the icon of your Notion DASHBOARD page. Change it there.", 13.sp, color = c.muted, modifier = Modifier.weight(1f))
+            androidx.compose.runtime.key(picTick) { AvatarCircle(name, 72.dp) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HqText("One picture for Woozy Fit, HQ, the desktop and your Notion DASHBOARD icon. The newest change is used everywhere.", 13.sp, color = c.muted)
+                uk.woozy.fit.designsystem.HqPillButton("Change picture", { pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+            }
         }
         androidx.compose.material3.OutlinedTextField(
             value = name, onValueChange = { name = it; ProfilePrefs.setName(context, it) },

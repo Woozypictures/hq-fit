@@ -85,6 +85,10 @@ class SummaryProvider : ContentProvider() {
         // Shared look with HQ and the desktop. Plain preferences, so these work while the database is locked.
         val look = container.themeSettings
         when (method) {
+            "avatar_get" -> return Bundle().apply {
+                val (at, data) = uk.woozy.fit.ui.Avatar.newerThan(ctx, arg?.toLongOrNull() ?: 0L)
+                putString("json", org.json.JSONObject().put("at", at).put("data", data ?: "").toString())
+            }
             "ui_get" -> return Bundle().apply {
                 putString("json", org.json.JSONObject().put("theme", look.sharedTheme).put("appearance", look.mode.key).put("at", look.uiAt).toString())
             }
