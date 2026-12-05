@@ -82,6 +82,25 @@ class SummaryProvider : ContentProvider() {
         val ctx = context ?: return null
         if (ctx.checkCallingPermission(PERMISSION) != PackageManager.PERMISSION_GRANTED) throw SecurityException("not allowed")
         val container = (ctx.applicationContext as HqFitApplication).container
+        // Shared look with HQ and the desktop. Plain preferences, so these work while the database is locked.
+        val look = container.themeSettings
+        when (method) {
+            "ui_get" -> return Bundle().apply {
+                putString("json", org.json.JSONObject().put("theme", look.sharedTheme).put("appearance", look.mode.key).put("at", look.uiAt).toString())
+            }
+            "ui_set" -> {
+                val o = runCatching { org.json.JSONObject(arg ?: "{}") }.getOrNull() ?: return null
+                val changed = look.applyShared(o.optString("theme"), o.optString("appearance"), o.optLong("at"))
+                return Bundle().apply { putString("json", org.json.JSONObject().put("changed", changed).toString()) }
+            }
+            "desk_apply" -> runCatching {
+                val ops = org.json.JSONArray(extras?.getString("ops") ?: "[]")
+                for (i in 0 until ops.length()) {
+                    val o = ops.getJSONObject(i)
+                    if (o.optString("op") == "ui.set") look.applyShared(o.optString("theme"), o.optString("appearance"), o.optLong("at"))
+                }
+            }
+        }
         synchronized(LOCK) { if (container.database.db == null) runBlocking { container.database.start() } }
         val db = container.database.db ?: return Bundle().apply { putString("error", "locked") }
         val now = System.currentTimeMillis()

@@ -27,4 +27,31 @@ class ThemeSettings(context: Context) {
         set(value) {
             prefs.edit().putBoolean("frosted", value).apply()
         }
+
+    /**
+     * Shared look across Woozy Fit, HQ and the desktop: when the scheme or appearance last changed here.
+     * HQ compares this with its own and the newest change wins.
+     */
+    val uiAt: Long get() = prefs.getLong("ui_at", 0L)
+
+    /** The look was changed in Fit's own Settings. */
+    fun markChanged() { prefs.edit().putLong("ui_at", System.currentTimeMillis()).apply() }
+
+    /** The look as HQ names it: Frosted glass is a scheme there. */
+    val sharedTheme: String get() = if (frosted) "frosted" else scheme
+
+    /** Takes a look chosen in HQ or on the desktop when it is newer than Fit's own. */
+    fun applyShared(theme: String, appearance: String, at: Long): Boolean {
+        if (at <= uiAt || theme.isBlank()) return false
+        prefs.edit().putString("scheme", theme).putBoolean("frosted", false)
+            .putString("theme", ThemeMode.fromKey(appearance).key).putLong("ui_at", at).apply()
+        return true
+    }
+
+    /** Calls [onChange] when the look changes from outside the app (HQ wrote it), so the screen can follow. */
+    fun listen(onChange: () -> Unit): () -> Unit {
+        val l = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == "ui_at") onChange() }
+        prefs.registerOnSharedPreferenceChangeListener(l)
+        return { prefs.unregisterOnSharedPreferenceChangeListener(l) }
+    }
 }

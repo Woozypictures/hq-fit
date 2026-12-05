@@ -38,6 +38,11 @@ class MainActivity : ComponentActivity() {
             var mode by remember { mutableStateOf(settings.mode) }
             var scheme by remember { mutableStateOf(settings.scheme) }
             var frosted by remember { mutableStateOf(settings.frosted) }
+            // HQ or the desktop changed the shared look: follow it straight away.
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                val stop = settings.listen { mode = settings.mode; scheme = settings.scheme; frosted = settings.frosted }
+                onDispose { stop() }
+            }
             var gate by remember { mutableStateOf<DbGate>(if (container.database.db != null) DbGate.Ready else DbGate.Loading) }
             LaunchedEffect(Unit) { gate = if (Demo.wanted(intent)) Demo.start(container) else container.database.start() }
             val dark = when (mode) {
@@ -61,16 +66,19 @@ class MainActivity : ComponentActivity() {
                             onThemeMode = {
                                 mode = it
                                 settings.mode = it
+                                settings.markChanged()
                             },
                             frosted = frosted,
                             onFrosted = {
                                 frosted = it
                                 settings.frosted = it
+                                settings.markChanged()
                             },
                             scheme = scheme,
                             onScheme = {
                                 scheme = it
                                 settings.scheme = it
+                                settings.markChanged()
                             },
                         )
                     }
