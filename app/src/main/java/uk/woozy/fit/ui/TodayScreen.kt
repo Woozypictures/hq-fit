@@ -172,7 +172,7 @@ fun TodayScreen(
             }
             AvatarCircle(
                 initial = name, size = 44.dp,
-                modifier = Modifier.tickable(role = Role.Button, onClickLabel = "Settings", onClick = onSettings),
+                modifier = Modifier.tickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings).semantics { contentDescription = "Settings" },
             )
         }
 
