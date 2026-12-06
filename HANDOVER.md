@@ -204,3 +204,19 @@ Not done from the list: muscle map, rotation, mini player, logging a past day fr
   - The desktop also reads the Health page format from HQ builds before v0.109, so the cards fill in before the phone updates.
   - Checked: rendered in light and dark with sample data, and with the older format; no console errors.
   - Not checked: live data, and drag and drop by hand.
+
+## Design audit fixes, 6 Dec 2026 (packs A to G)
+
+Done in HQ, Woozy Fit and the desktop artifact in one session, from the audit in the DASHBOARD project (claude/design-audit-6-dec.md).
+
+- A. Data safety: Undo on deletes in Fit (food, weigh-ins, routine exercises, water). Repeating foods can be deleted for one day or stopped; a deleted repeat no longer comes back (skip markers, no schema change). The desktop's food delete sends the same op with Undo.
+- B. Honest messages: refresh in both apps says which source failed instead of always "Refreshed". HQ settings save when you finish a field and show "Saved". The + menu workout item opens the preview, never starts a workout.
+- C. House rules: every plain tap in both apps ticks with no ripple (`tickable`); text buttons are pill buttons; nothing below 12 sp (12 px on the desktop) except GlassNav labels; emoji icons and pep lines removed; hard-coded red replaced by the scheme's warn colour.
+- D. Signposting: chevron after section titles that open a page (HQ and desktop); the false drag handle on Fit's plan cards removed; the dead water task now opens the diary.
+- E. Access: selected state on HQ choices and aria-pressed on the desktop; Move up/down for Home order (TalkBack actions in HQ, buttons on the desktop); desktop main landmark, Space and Enter on link rows, Tab kept inside open sheets, names on sidebar icons, visible focus.
+- F. Layout: full width up to 1600, two-column sub-pages, settings at 860.
+- G. Consistency: "Appearance: Match phone / Light / Dark" in Fit; "Data and connections" everywhere; "Woozy Fit" naming; one-off imports folded under Old imports; the component gallery and dBm figure off user screens; "·" separator.
+
+Checked: CI green for each push; diffs read for logic errors; no em-dashes in added lines; desktop rendered in Playwright with mock data (no script errors, Move up/down reorders, chevrons and pressed states present).
+Not checked: nothing was run on a phone or tablet. The emulator screenshot run failed last night and was not re-run.
+Left for later: "Opens in" cues on cards that open other apps, day labels on the steps bars, a muscle map key, Delete/Duplicate shown on sets, the tab name as page title, one shared chip component in HQ, chart content descriptions.
