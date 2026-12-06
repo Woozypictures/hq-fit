@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -370,8 +373,19 @@ fun RearrangeScreen(
                                     if (dragging) { translationY = dragY; scaleX = 1.02f; scaleY = 1.02f; shadowElevation = 18f }
                                 }) {
                                     PlanCard(w, today, null, trailing = {
+                                        // Dragging needs a finger; screen readers get the same move as actions on the handle.
+                                        fun moveTo(target: Int) {
+                                            if (target !in days.indices || target == idx) return
+                                            val to = days[target].toString(); val other = byDate[to]?.firstOrNull()
+                                            scope.launch { onMove(w.id, to); if (other != null) onMove(other.id, day.toString()) }
+                                        }
                                         Box(
-                                            Modifier.size(40.dp).pointerInput(w.id, idx, byDate) {
+                                            Modifier.size(40.dp).semantics {
+                                                customActions = listOf(
+                                                    CustomAccessibilityAction("Move to the day before") { moveTo(idx - 1); true },
+                                                    CustomAccessibilityAction("Move to the day after") { moveTo(idx + 1); true },
+                                                )
+                                            }.pointerInput(w.id, idx, byDate) {
                                                 detectDragGestures(
                                                     onDragStart = { dragId = w.id; dragY = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                                     onDragCancel = { dragId = null; dragY = 0f },

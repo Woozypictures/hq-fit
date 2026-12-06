@@ -250,13 +250,9 @@ fun CardColumn(
             HqText("Drag the handle to move a card. Tap the eye to hide one. Tap Done when finished.", 12.sp, color = c.muted)
         }
         if (isWide() && !editing) {
-            // Two columns, filled left, right, left... so the order still reads top to bottom.
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                listOf(0, 1).forEach { col ->
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        vis.filterIndexed { i, _ -> i % 2 == col }.forEach { k -> androidx.compose.runtime.key(k) { one(k) } }
-                    }
-                }
+            // Two columns: each card goes in the shorter one, in order, and an empty card takes no slot. Same as HQ.
+            Masonry(2, 16.dp, 16.dp, Modifier.fillMaxWidth()) {
+                vis.forEach { k -> androidx.compose.runtime.key(k) { one(k) } }
             }
         } else {
             vis.forEach { k -> androidx.compose.runtime.key(k) { one(k) } }

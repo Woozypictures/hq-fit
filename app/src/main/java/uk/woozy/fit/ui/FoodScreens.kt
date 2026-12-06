@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.LocalDining
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
@@ -464,7 +465,7 @@ fun AddFoodScreen(
             Tile(Icons.Rounded.QrCodeScanner, "Scan\nbarcode", c.protein, onScan)
             Tile(Icons.Rounded.EditNote, "Quick\nadd", c.carbs, { quick = true })
             Tile(Icons.Rounded.Add, "Custom\nfood", c.primary, onCustom)
-            Tile(Icons.Rounded.Add, "Recipe", c.fat, onRecipe)
+            Tile(Icons.Rounded.LocalDining, "Recipe", c.fat, onRecipe)
         }
         if (results.isEmpty()) {
             val (t, m, e) = if (text.isBlank()) when (tab) {

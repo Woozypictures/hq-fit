@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.MenuBook
 import uk.woozy.fit.designsystem.LocalGlassInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -341,8 +343,8 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ListRow(androidx.compose.material.icons.Icons.Rounded.Star, "Personal records", "Best lifts and history", onClick = onRecords)
                                         ListRow(androidx.compose.material.icons.Icons.Rounded.CalendarMonth, "History", "Every workout you have done", onClick = onPast)
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.FitnessCenter, "Exercise library", "Search and filter every exercise", onClick = onLibrary)
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.FitnessCenter, "Report", "Your training for a period, as a PDF", onClick = { reportOpen = true })
+                                        ListRow(androidx.compose.material.icons.Icons.Rounded.MenuBook, "Exercise library", "Search and filter every exercise", onClick = onLibrary)
+                                        ListRow(androidx.compose.material.icons.Icons.Rounded.Description, "Report", "Your training for a period, as a PDF", onClick = { reportOpen = true })
                                     }
                                 }
                     }

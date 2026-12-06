@@ -494,7 +494,9 @@ fun HqFitRoot(
                     date = backStack.arguments?.getString("date") ?: todayText,
                     onBack = { nav.popBackStack() },
                     onCreate = { nav.navigate("${Routes.CUSTOM_FOOD}?barcode=$it") },
-                    onLogged = { nav.popBackStack(Routes.DIARY, inclusive = false) },
+                    // Back to the Diary to see the entry. When the scanner was opened from + on another tab the
+                    // Diary is not behind it, so close the scanner and open the Diary tab instead of staying put.
+                    onLogged = { if (!nav.popBackStack(Routes.DIARY, inclusive = false)) { nav.popBackStack(); nav.navigateTab(Routes.DIARY) } },
                 )
             }
             capped(
