@@ -205,7 +205,7 @@ fun TodayScreen(
                                 HqText(if (workoutTitle == null) "REST DAY" else if (workoutDone) "WORKOUT COMPLETE \u2713" else "TODAY'S WORKOUT", 12.sp, FontWeight.SemiBold, c.onGradient, letterSpacing = 0.04.em)
                                 Spacer(Modifier.height(6.dp))
                                 if (workoutTitle == null) HqText(restLine, 18.sp, FontWeight.SemiBold, c.onGradient)
-                                else SpacedTitle("\uD83C\uDFCB\uFE0F $workoutTitle", color = c.onGradient, size = 20.sp)
+                                else SpacedTitle(workoutTitle, color = c.onGradient, size = 20.sp)
                                 Spacer(Modifier.height(4.dp))
                                 HqText(workoutCaption, 13.sp, color = c.onGradient.copy(alpha = 0.8f))
                                 if (workoutTitle != null) {
@@ -410,14 +410,7 @@ private fun EnergyRing(label: String, value: String, progress: Float, color: Col
 
 
 private val REST_LINES = listOf(
-    "Relax and recharge \uD83D\uDEC1",
-    "Hoo-ray, it's your rest day \uD83C\uDF34",
-    "Invest in rest \u2615",
-    "Today's checklist: chill \u2705",
-    "Growth happens while you rest \uD83C\uDF31",
-    "Put your feet up \uD83D\uDECB\uFE0F",
-    "Rest is part of the plan \uD83D\uDE34",
-    "Recover well, come back stronger \uD83D\uDD0B",
-    "Nothing to lift today \uD83E\uDDD8",
-    "Take it easy, you earned it \uD83C\uDF1E",
+    "Rest is part of the plan.",
+    "Nothing to lift today.",
+    "Recovery day. Sleep and protein do the work.",
 )

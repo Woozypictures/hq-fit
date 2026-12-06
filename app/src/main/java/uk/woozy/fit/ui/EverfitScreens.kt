@@ -96,10 +96,9 @@ private fun doneGrey(): Color = if (HqTheme.colors.dark) Color(0xFF6A6A6E) else 
 @Composable
 private fun softCard(): Color = HqTheme.colors.primary.copy(alpha = if (HqTheme.colors.dark) 0.10f else 0.05f).compositeOver(HqTheme.colors.card)
 
-private fun hasEmoji(s: String) = s.any { Character.isSurrogate(it) }
 
 /** Workout names as Everfit shows them: capitals, wide spacing, an emoji either side when the name has none. */
-private fun cardName(name: String): String = if (hasEmoji(name)) name else "🏋️$name🏋️"
+private fun cardName(name: String): String = name
 
 @Composable
 private fun CardTitle(name: String, color: Color) {

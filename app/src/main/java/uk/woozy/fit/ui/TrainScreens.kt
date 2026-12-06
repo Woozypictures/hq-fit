@@ -202,7 +202,7 @@ fun WorkoutPreviewScreen(
                     if (s != null) {
                         HqText(LocalDate.parse(s.date).format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.UK)).uppercase(Locale.UK), 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.8f), letterSpacing = 0.04.em)
                         HqText(
-                            (if (s.templateName.any { Character.isSurrogate(it) }) s.templateName else "\uD83C\uDFCB\uFE0F" + s.templateName + "\uD83C\uDFCB\uFE0F").uppercase(Locale.UK),
+                            s.templateName.uppercase(Locale.UK),
                             22.sp, FontWeight.Bold, c.onGradient, letterSpacing = 0.18.em, maxLines = 2,
                         )
                         if (s.date != s.originalDate) HqText("Moved from ${LocalDate.parse(s.originalDate).format(dayLine)}", 13.sp, color = c.onGradient.copy(alpha = 0.8f))
@@ -223,14 +223,13 @@ fun WorkoutPreviewScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        val emoji = mapOf("warm_up" to "\uD83D\uDD25", "workout" to "\uD83D\uDCAA", "cool_down" to "\uD83E\uDDD8")
         Section.entries.forEach { section ->
             val rows = items.filter { it.section == section.key }
             if (rows.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).clip(CircleShape).background(c.hairline))
                     Spacer(Modifier.width(12.dp))
-                    HqText("${emoji[section.key].orEmpty()} ${section.title} ${emoji[section.key].orEmpty()}", 17.sp, FontWeight.Bold)
+                    HqText(section.title, 17.sp, FontWeight.Bold)
                 }
                 rows.forEachIndexed { i, r ->
                     val firstOfSuperset = r.supersetGroup != null && (i == 0 || rows[i - 1].supersetGroup != r.supersetGroup)
