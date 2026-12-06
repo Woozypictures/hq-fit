@@ -41,3 +41,19 @@ fun restOverPulse(c: android.content.Context) {
     if (android.os.Build.VERSION.SDK_INT >= 29) v.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_DOUBLE_CLICK))
     else v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 18, 90, 18), -1))
 }
+
+/**
+ * A plain tap with the house feel: no ripple, a crisp haptic tick, and the same role and label a clickable takes.
+ * Use it wherever a row or icon is tappable but shouldn't scale like a card ([pressable]).
+ */
+fun Modifier.tickable(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    role: Role? = Role.Button,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val view = androidx.compose.ui.platform.LocalView.current
+    this.clickable(enabled = enabled, onClickLabel = onClickLabel, role = role, interactionSource = remember { MutableInteractionSource() }, indication = null) {
+        crispTick(view); onClick()
+    }
+}

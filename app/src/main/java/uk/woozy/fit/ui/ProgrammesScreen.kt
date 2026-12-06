@@ -51,6 +51,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.TextStyle
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 /** Pick the weekdays for each workout, how many weeks to plan, and edit any workout's exercises. */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -128,7 +129,7 @@ fun ProgrammesScreen(db: HqFitDatabase, onBack: () -> Unit, onEdit: (Long) -> Un
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(if (c.flat) (if (on) c.primary else c.track) else if (on) c.primary.copy(alpha = 0.30f) else Color.Transparent)
                                         .then(if (c.flat) Modifier else Modifier.border(1.dp, if (on) c.primary else c.muted.copy(alpha = 0.4f), RoundedCornerShape(12.dp)))
-                                        .clickable {
+                                        .tickable {
                                             val now = days[t.id].orEmpty()
                                             days[t.id] = if (on) now - d else now + d
                                             changed[t.id] = true

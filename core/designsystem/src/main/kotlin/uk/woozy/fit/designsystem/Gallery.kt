@@ -172,7 +172,7 @@ private fun Swatch(name: String, color: androidx.compose.ui.graphics.Color) {
                 .background(color),
         )
         Spacer(Modifier.height(4.dp))
-        HqText(name, 11.sp, color = c.muted)
+        HqText(name, 12.sp, color = c.muted)
     }
 }
 

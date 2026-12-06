@@ -75,7 +75,7 @@ fun SchemeSwatch(
         }
         Spacer(Modifier.height(4.dp))
         HqText(
-            scheme.label, 11.sp,
+            scheme.label, 12.sp,
             if (selected) FontWeight.SemiBold else FontWeight.Normal,
             if (selected) c.primary else c.muted,
             textAlign = TextAlign.Center, maxLines = 1,

@@ -84,10 +84,10 @@ import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.roundToInt
+import uk.woozy.fit.designsystem.tickable
 
 // Everfit's training look: grey done circles, red ring for a missed day, blue date for today, cards beside each day.
 
-private val Missed = Color(0xFFE5484D)
 
 @Composable
 private fun doneGrey(): Color = if (HqTheme.colors.dark) Color(0xFF6A6A6E) else Color(0xFF3A3A3C)
@@ -138,11 +138,11 @@ fun EverfitWeek(
             val isMissed = !isDone && planned.any { it.status == "planned" } && day < today
             val isSel = selected != null && day == selected
             Column(
-                Modifier.width(44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onDay(day) },
+                Modifier.width(44.dp).clip(RoundedCornerShape(12.dp)).tickable(role = Role.Button) { onDay(day) },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (selected != null) HqText(if (isToday) "▼" else " ", 10.sp, color = c.primary)
+                if (selected != null) HqText(if (isToday) "▼" else " ", 12.sp, color = c.primary)
                 HqText(
                     day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.UK), 12.sp,
                     if (isToday) FontWeight.Bold else FontWeight.Medium, if (isToday) c.primary else c.muted,
@@ -152,7 +152,7 @@ fun EverfitWeek(
                         when {
                             isSel -> Modifier.background(grey)
                             selected == null && isDone -> Modifier.background(grey)
-                            selected == null && isMissed -> Modifier.border(1.5.dp, Missed, CircleShape)
+                            selected == null && isMissed -> Modifier.border(1.5.dp, HqTheme.colors.warn, CircleShape)
                             else -> Modifier
                         },
                     ),
@@ -181,9 +181,9 @@ fun EverfitWeek(
 
 /** Everfit's one-line pep talk under the week strip. */
 fun weekMessage(done: Int, planned: Int): String = when {
-    done == 0 -> "No workouts yet this week, you've got this! 💪"
-    planned in 1..done -> "All $done workouts done this week, great work! 🎉"
-    else -> "You completed $done workout${if (done == 1) "" else "s"}, keep going! 💪"
+    done == 0 -> "No workouts yet this week."
+    planned in 1..done -> "All $done workouts done this week."
+    else -> "$done workout${if (done == 1) "" else "s"} done this week."
 }
 
 @Composable
@@ -191,7 +191,7 @@ private fun TopBar(title: String?, onBack: () -> Unit, centred: Boolean, actions
     val c = HqTheme.colors
     Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp)) {
         Box(
-            Modifier.align(Alignment.CenterStart).size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack),
+            Modifier.align(Alignment.CenterStart).size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClickLabel = "Back", onClick = onBack),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(30.dp)) }
         if (title != null && centred) HqText(title, 18.sp, FontWeight.SemiBold, modifier = Modifier.align(Alignment.Center))
@@ -202,7 +202,7 @@ private fun TopBar(title: String?, onBack: () -> Unit, centred: Boolean, actions
 @Composable
 private fun TopIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+        Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClickLabel = label, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = label, tint = HqTheme.colors.primary, modifier = Modifier.size(26.dp)) }
 }
@@ -227,13 +227,13 @@ private fun DoneCard(name: String, duration: String?, onClick: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(Brush.linearGradient(listOf(c.gradientStart, c.gradientEnd)))
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             CardTitle(name, c.onGradient)
-            HqText("Completed" + (duration?.let { " • $it" } ?: ""), 13.sp, color = c.onGradient.copy(alpha = 0.9f))
+            HqText("Completed" + (duration?.let { " · $it" } ?: ""), 13.sp, color = c.onGradient.copy(alpha = 0.9f))
         }
         Box(Modifier.size(26.dp).clip(CircleShape).background(Color(0xFF2B2B2E)), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Check, contentDescription = "Completed", tint = Color.White, modifier = Modifier.size(15.dp))
@@ -248,7 +248,7 @@ private fun PlanCard(w: ScheduledWorkoutEntity, today: LocalDate, exercises: Int
     val missed = LocalDate.parse(w.date) < today
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(softCard())
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.tickable(role = Role.Button, onClick = onClick) else Modifier)
             .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -256,12 +256,12 @@ private fun PlanCard(w: ScheduledWorkoutEntity, today: LocalDate, exercises: Int
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             CardTitle(w.templateName, c.ink)
             if (trailing == null) Row {
-                if (missed) HqText("Missed", 13.sp, color = Missed)
+                if (missed) HqText("Missed", 13.sp, color = HqTheme.colors.warn)
                 val rest = listOfNotNull(
                     if (!missed && w.date != w.originalDate) "Moved from " + LocalDate.parse(w.originalDate).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) else null,
                     exercises?.takeIf { it > 0 }?.let { "$it exercises" },
                 )
-                if (rest.isNotEmpty()) HqText((if (missed) " • " else "") + rest.joinToString(" • "), 13.sp, color = c.muted)
+                if (rest.isNotEmpty()) HqText((if (missed) " · " else "") + rest.joinToString(" · "), 13.sp, color = c.muted)
             }
         }
         trailing?.invoke()
@@ -398,7 +398,7 @@ fun RearrangeScreen(
                                     }, onClick = null)
                                 }
                             }
-                            if (here.size > 1) HqText("+${here.size - 1} more", 11.sp, color = c.muted, modifier = Modifier.align(Alignment.BottomEnd))
+                            if (here.size > 1) HqText("+${here.size - 1} more", 12.sp, color = c.muted, modifier = Modifier.align(Alignment.BottomEnd))
                         }
                     }
                     Hairline()
@@ -469,7 +469,7 @@ fun HistoryScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
                             val imported = s.scheduledId == uk.woozy.fit.data.imports.EverfitImport.MARKER
                             Column(
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(softCard())
-                                    .clickable(role = Role.Button) { onOpen(s.id) }.padding(16.dp),
+                                    .tickable(role = Role.Button) { onOpen(s.id) }.padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 CardTitle(s.name, c.ink)
@@ -479,7 +479,7 @@ fun HistoryScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
                                     val end = Instant.ofEpochMilli(s.endedMs!!).atZone(ZoneId.systemDefault())
                                     val mins = (s.endedMs!! - s.startedMs) / 60_000
                                     val len = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)} hr" else "$mins min"
-                                    HistoryLine(Icons.Rounded.Schedule, "$len • ${start.format(timeFmt).uppercase(Locale.UK)} - ${end.format(timeFmt).uppercase(Locale.UK)}")
+                                    HistoryLine(Icons.Rounded.Schedule, "$len · ${start.format(timeFmt).uppercase(Locale.UK)} - ${end.format(timeFmt).uppercase(Locale.UK)}")
                                 }
                                 HistoryLine(Icons.Rounded.FitnessCenter, "${counts[s.id] ?: 0} exercises tracked")
                                 HistoryLine(Icons.Rounded.StarBorder, "Rating: " + (s.feeling?.let { "$it/5" } ?: "N/A"))

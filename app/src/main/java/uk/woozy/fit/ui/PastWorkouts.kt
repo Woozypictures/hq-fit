@@ -51,6 +51,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 /**
  * History (GymMane style): a month calendar with the month's totals, then a card for each workout with its best
@@ -81,10 +82,10 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
             HqCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.ChevronLeft, "Previous month", tint = c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { month = month.minusMonths(1); day = null }.padding(8.dp))
+                        Icon(Icons.Rounded.ChevronLeft, "Previous month", tint = c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).tickable(role = Role.Button) { month = month.minusMonths(1); day = null }.padding(8.dp))
                         HqText(month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)), 17.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                         val atNow = month >= YearMonth.now()
-                        Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (atNow) c.track else c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).clickable(enabled = !atNow, role = Role.Button) { month = month.plusMonths(1); day = null }.padding(8.dp))
+                        Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (atNow) c.track else c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).tickable(enabled = !atNow, role = Role.Button) { month = month.plusMonths(1); day = null }.padding(8.dp))
                     }
                     val allSets = inMonth.flatMap { setsBy[it.id].orEmpty() }
                     val minutes = inMonth.filterNot(imported).sumOf { ((it.endedMs ?: it.startedMs) - it.startedMs) / 60_000 }
@@ -107,7 +108,7 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
             if (onLogPast != null) HqText("Tap an empty day to log a workout you did then.", 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 8.dp))
             shown.forEach { s ->
                 val sets = setsBy[s.id].orEmpty()
-                HqCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { onOpen(s.id) }) {
+                HqCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).tickable(role = Role.Button) { onOpen(s.id) }) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val d = dateOf(s)
@@ -115,7 +116,7 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                                 Modifier.clip(RoundedCornerShape(12.dp)).background(c.track).padding(horizontal = 10.dp, vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                HqText(d.format(DateTimeFormatter.ofPattern("EEE", Locale.UK)).uppercase(), 10.sp, FontWeight.SemiBold, c.muted)
+                                HqText(d.format(DateTimeFormatter.ofPattern("EEE", Locale.UK)).uppercase(), 12.sp, FontWeight.SemiBold, c.muted)
                                 HqText("${d.dayOfMonth}", 18.sp, FontWeight.Bold)
                             }
                             Spacer(Modifier.size(12.dp))
@@ -156,7 +157,7 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                 if (templates.isEmpty()) HqText("Make a workout in Programmes first.", 14.sp, color = c.muted)
                 templates.forEach { t ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button) { logDay = null; onLogPast?.invoke(d, t.id) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tickable(role = Role.Button) { logDay = null; onLogPast?.invoke(d, t.id) }.padding(vertical = 12.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         HqText(t.name, 16.sp, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
@@ -173,7 +174,7 @@ private fun Total(label: String, value: String, modifier: Modifier) {
     val c = HqTheme.colors
     Column(modifier) {
         HqText(value, 18.sp, FontWeight.Bold)
-        HqText(label.uppercase(), 10.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.8.sp)
+        HqText(label.uppercase(), 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.8.sp)
     }
 }
 
@@ -186,7 +187,7 @@ private fun MonthGrid(month: YearMonth, trained: Set<LocalDate>, selected: Local
     val cells = lead + month.lengthOfMonth()
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            listOf("M", "T", "W", "T", "F", "S", "S").forEach { HqText(it, 11.sp, FontWeight.SemiBold, c.muted, Modifier.weight(1f), textAlign = TextAlign.Center) }
+            listOf("M", "T", "W", "T", "F", "S", "S").forEach { HqText(it, 12.sp, FontWeight.SemiBold, c.muted, Modifier.weight(1f), textAlign = TextAlign.Center) }
         }
         (0 until (cells + 6) / 7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
@@ -200,7 +201,7 @@ private fun MonthGrid(month: YearMonth, trained: Set<LocalDate>, selected: Local
                             Box(
                                 Modifier.size(36.dp).clip(CircleShape)
                                     .background(if (sel) c.ink else if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable(enabled = on || (canLog && !d.isAfter(today)), role = Role.Button) { onPick(d) },
+                                    .tickable(enabled = on || (canLog && !d.isAfter(today)), role = Role.Button) { onPick(d) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 HqText(

@@ -83,6 +83,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 private val dayLine = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
 
@@ -117,10 +118,9 @@ fun TrainScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenTitle("Train")
-        // Everfit's Training card: "Training (this week)", the strip, a short pep line. Tap it for the full Training page.
+        // Everfit's Training card: the week strip and a one-line count. Tap it for the full Training page.
         Row(verticalAlignment = Alignment.Bottom) {
-            HqText("Training", 18.sp, FontWeight.Bold)
-            HqText(" (this week)", 12.sp, color = c.muted, modifier = Modifier.padding(bottom = 2.dp))
+            HqText("Training this week", 18.sp, FontWeight.Bold)
         }
         HqCard(Modifier.fillMaxWidth(), onClick = onTraining) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -186,14 +186,14 @@ fun WorkoutPreviewScreen(
         ) {
             Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 24.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClickLabel = "Back", onClick = onBack), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = c.onGradient, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.weight(1f))
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Move to another day") { moving = true }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClickLabel = "Move to another day") { moving = true }, contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(Icons.Rounded.EventRepeat, contentDescription = "Move to another day", tint = c.onGradient, modifier = Modifier.size(24.dp))
                     }
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Edit workout") { s?.let { onEdit(it.templateId) } }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClickLabel = "Edit workout") { s?.let { onEdit(it.templateId) } }, contentAlignment = Alignment.Center) {
                         androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Edit, contentDescription = "Edit workout", tint = c.onGradient, modifier = Modifier.size(22.dp))
                     }
                 }
@@ -234,7 +234,7 @@ fun WorkoutPreviewScreen(
                 }
                 rows.forEachIndexed { i, r ->
                     val firstOfSuperset = r.supersetGroup != null && (i == 0 || rows[i - 1].supersetGroup != r.supersetGroup)
-                    if (firstOfSuperset) HqText("SUPERSET", 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.04.em, modifier = Modifier.padding(start = 44.dp, top = 6.dp))
+                    if (firstOfSuperset) HqText("SUPERSET", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.04.em, modifier = Modifier.padding(start = 44.dp, top = 6.dp))
                     TimelineItem(r)
                 }
             }
@@ -369,7 +369,7 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
         LazyColumn(Modifier.weight(1f)) {
             items(results, key = { it.id }) { e ->
                 if (c.flat) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
-                Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.Button) { open = e.name }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = androidx.compose.ui.semantics.Role.Button) { open = e.name }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     HqText(e.name, 16.sp, FontWeight.Medium, maxLines = 2)
                     HqText(listOf(e.muscle, e.equipment).filter { it.isNotBlank() }.joinToString(" · "), 13.sp, color = c.muted)
                 }

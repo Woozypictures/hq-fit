@@ -47,6 +47,7 @@ import uk.woozy.fit.designsystem.SectionLabel
 import uk.woozy.fit.designsystem.SegmentedChoice
 import uk.woozy.fit.model.NumberEntry
 import uk.woozy.fit.model.Nutrients
+import uk.woozy.fit.designsystem.tickable
 
 private fun round1(d: Double) = Math.round(d * 10) / 10.0
 
@@ -81,14 +82,14 @@ fun RecipeScreen(db: HqFitDatabase, onBack: () -> Unit) {
                         HqText(f.name, 15.sp, FontWeight.Medium, maxLines = 2)
                         HqText("${NumberEntry.format(g)} g", 13.sp, color = c.muted)
                     }
-                    TextButton(onClick = { ingredients = ingredients.filterIndexed { j, _ -> j != i } }) { HqText("Remove", 13.sp, color = c.muted) }
+                    HqPillButton("Remove", onClick = { ingredients = ingredients.filterIndexed { j, _ -> j != i } }, style = PillStyle.Danger)
                 }
             }
             val p = picked
             if (p == null) {
                 OutlinedTextField(value = search, onValueChange = { search = it }, label = { HqText("Search your foods to add", 13.sp, color = c.muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 results.forEach { f ->
-                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { picked = f; grams = f.servingG?.let { NumberEntry.format(it) } ?: "100" }.padding(vertical = 6.dp)) {
+                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).tickable(role = Role.Button) { picked = f; grams = f.servingG?.let { NumberEntry.format(it) } ?: "100" }.padding(vertical = 6.dp)) {
                         HqText(f.name, 15.sp, maxLines = 2)
                         if (f.brand.isNotBlank()) HqText(f.brand, 12.sp, color = c.muted, maxLines = 1)
                     }

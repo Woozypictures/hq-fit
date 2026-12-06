@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import uk.woozy.fit.designsystem.HqCard
 import uk.woozy.fit.designsystem.HqText
 import uk.woozy.fit.designsystem.HqTheme
+import uk.woozy.fit.designsystem.tickable
 
 /** Page title row used by the four tabs. */
 @Composable
@@ -88,7 +89,7 @@ fun BackBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, co
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             androidx.compose.foundation.layout.Box(
                 Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.track)
-                    .clickable(role = Role.Button, onClickLabel = "Back", onClick = onBack),
+                    .tickable(role = Role.Button, onClickLabel = "Back", onClick = onBack),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(22.dp))
@@ -122,7 +123,7 @@ fun ListRow(
         .fillMaxWidth()
         .alpha(if (enabled) 1f else 0.5f)
         .heightIn(min = 56.dp)
-    val clickable = if (enabled && onClick != null) base.clickable(role = Role.Button, onClick = onClick) else base
+    val clickable = if (enabled && onClick != null) base.tickable(role = Role.Button, onClick = onClick) else base
     Row(
         modifier = clickable.padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

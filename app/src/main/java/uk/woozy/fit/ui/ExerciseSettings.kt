@@ -41,6 +41,7 @@ import uk.woozy.fit.designsystem.SectionLabel
 import uk.woozy.fit.designsystem.SegmentedChoice
 import uk.woozy.fit.model.NumberEntry
 import uk.woozy.fit.model.Progression
+import uk.woozy.fit.designsystem.tickable
 
 /**
  * "Settings for this exercise": how it progresses, its rep range and weight step, its own rest, deload,
@@ -100,7 +101,7 @@ fun ExerciseSettingsSheet(
                 Stepper("Highest", s.repsMax) { v -> save(p.copy(repsMax = v.coerceIn(s.repsMin, 50), repsMin = p.repsMin ?: s.repsMin)) }
             }
             if (p.repsMin != null || p.repsMax != null) {
-                HqText("Use the programme's", 13.sp, FontWeight.SemiBold, c.primary, Modifier.clickable(role = Role.Button) { save(p.copy(repsMin = null, repsMax = null)) }.padding(vertical = 4.dp))
+                HqText("Use the programme's", 13.sp, FontWeight.SemiBold, c.primary, Modifier.tickable(role = Role.Button) { save(p.copy(repsMin = null, repsMax = null)) }.padding(vertical = 4.dp))
             }
 
             SectionLabel("Weight step")
@@ -132,9 +133,9 @@ private fun Stepper(label: String, value: Int, onChange: (Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         HqText(label, 12.sp, color = c.muted)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Remove, "Fewer", tint = c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(value - 1) }.padding(8.dp))
+            Icon(Icons.Rounded.Remove, "Fewer", tint = c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).tickable(role = Role.Button) { onChange(value - 1) }.padding(8.dp))
             HqText("$value", 22.sp, FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp))
-            Icon(Icons.Rounded.Add, "More", tint = c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onChange(value + 1) }.padding(8.dp))
+            Icon(Icons.Rounded.Add, "More", tint = c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).tickable(role = Role.Button) { onChange(value + 1) }.padding(8.dp))
         }
     }
 }

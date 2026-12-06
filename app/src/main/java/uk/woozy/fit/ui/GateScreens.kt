@@ -65,7 +65,7 @@ fun FirstRunScreen(provider: DatabaseProvider, onDone: () -> Unit) {
     GateFrame {
         HqText("Protect your data", 26.sp, FontWeight.Bold)
         HqText(
-            "HQ Fit keeps everything on this phone, encrypted. If you change phone or this phone loses its lock, " +
+            "Woozy Fit keeps everything on this phone, encrypted. If you change phone or this phone loses its lock, " +
                 "a recovery key is the only way back in. Nobody can reset it for you.",
             15.sp,
             color = c.muted,
@@ -126,7 +126,7 @@ fun RecoveryScreen(provider: DatabaseProvider, onDone: () -> Unit) {
 
     GateFrame {
         HqText("Enter your recovery key", 26.sp, FontWeight.Bold)
-        HqText("This phone cannot open your data on its own. Type the recovery key you saved when you first set up HQ Fit.", 15.sp, color = c.muted)
+        HqText("This phone cannot open your data on its own. Type the recovery key you saved when you first set up Woozy Fit.", 15.sp, color = c.muted)
         OutlinedTextField(
             value = typed,
             onValueChange = { typed = it; wrong = false },

@@ -83,6 +83,7 @@ import uk.woozy.fit.designsystem.rememberGlassBackdrop
 import uk.woozy.fit.designsystem.HqTheme
 import uk.woozy.fit.designsystem.SectionLabel
 import uk.woozy.fit.model.ThemeMode
+import uk.woozy.fit.designsystem.tickable
 
 private object Routes {
     const val TODAY = "today"
@@ -652,12 +653,12 @@ fun HqFitRoot(
                         .padding(bottom = navInset + 10.dp + (if (restLeft > 0) 66.dp else 0.dp), start = 20.dp, end = 20.dp)
                         .widthIn(max = 520.dp).fillMaxWidth().height(56.dp)
                         .glass(backdrop, gStyle, androidx.compose.foundation.shape.CircleShape)
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Back to workout") { nav.navigate("${Routes.WORKOUT}/${a.id}") }
+                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Back to workout") { nav.navigate("${Routes.WORKOUT}/${a.id}") }
                         .padding(start = 22.dp, end = 8.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                        HqText(if (past) "LOGGING" else "IN PROGRESS", 11.sp, FontWeight.SemiBold, mc.muted, letterSpacing = 1.sp)
+                        HqText(if (past) "LOGGING" else "IN PROGRESS", 12.sp, FontWeight.SemiBold, mc.muted, letterSpacing = 1.sp)
                         HqText(a.name, 15.sp, FontWeight.SemiBold, maxLines = 1)
                     }
                     if (!past) HqText("%d:%02d".format(elapsed / 60, elapsed % 60), 15.sp, FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))

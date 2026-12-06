@@ -62,6 +62,7 @@ import uk.woozy.fit.model.Targets
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 /** Today's cards in their default order, and their names (shared with Settings > Home). */
 val TODAY_CARDS = listOf("workout", "energy", "nutrients", "water", "steps", "tasks", "checkin")
@@ -171,29 +172,29 @@ fun TodayScreen(
             }
             AvatarCircle(
                 initial = name, size = 44.dp,
-                modifier = Modifier.clickable(role = Role.Button, onClickLabel = "Settings", onClick = onSettings),
+                modifier = Modifier.tickable(role = Role.Button, onClickLabel = "Settings", onClick = onSettings),
             )
         }
 
         if (problem != null) {
             Column(
                 Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                    .background(c.primary.copy(alpha = 0.10f)).clickable(role = Role.Button, onClick = onProblem)
+                    .background(c.warn.copy(alpha = 0.14f)).tickable(role = Role.Button, onClick = onProblem)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 HqText(problem, 13.sp, FontWeight.SemiBold)
-                HqText("TAP TO FIX", 11.sp, color = c.muted, letterSpacing = 0.03.em)
+                HqText("Tap to fix", 12.sp, color = c.muted)
             }
         }
 
         if (missedCount > 0) {
             Column(
                 Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                    .background(Color(0xFFE5484D).copy(alpha = 0.14f)).clickable(role = Role.Button, onClick = onMissed)
+                    .background(c.warn.copy(alpha = 0.14f)).tickable(role = Role.Button, onClick = onMissed)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                HqText("\uD83D\uDC49 You missed $missedCount workout${if (missedCount == 1) "" else "s"}", 14.sp, FontWeight.SemiBold)
-                HqText("TAP TO CATCH UP OR MOVE ${if (missedCount == 1) "IT" else "THEM"}", 11.sp, color = c.muted, letterSpacing = 0.03.em)
+                HqText("You missed $missedCount workout${if (missedCount == 1) "" else "s"}", 14.sp, FontWeight.SemiBold)
+                HqText("Tap to catch up or move ${if (missedCount == 1) "it" else "them"}", 12.sp, color = c.muted, letterSpacing = 0.em)
             }
         }
 
@@ -258,14 +259,14 @@ fun TodayScreen(
                                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Row(Modifier.fillMaxWidth()) {
                                                     HqText(m.label, 13.sp, modifier = Modifier.weight(1f))
-                                                    HqText("${formatWhole(share * 100)}%", 13.sp, FontWeight.Medium, if (over) androidx.compose.ui.graphics.Color(0xFFE5484D) else c.muted)
+                                                    HqText("${formatWhole(share * 100)}%", 13.sp, FontWeight.Medium, if (over) c.warn else c.muted)
                                                 }
-                                                uk.woozy.fit.designsystem.HqProgressBar(share.toFloat().coerceIn(0f, 1f), if (over) androidx.compose.ui.graphics.Color(0xFFE5484D) else c.primary)
+                                                uk.woozy.fit.designsystem.HqProgressBar(share.toFloat().coerceIn(0f, 1f), if (over) c.warn else c.primary)
                                             }
                                         }
                                     }
                                 }
-                                HqText("Red means over the safe upper limit. Tap for every nutrient.", 11.sp, color = c.muted)
+                                HqText("Red means over the safe upper limit. Tap for every nutrient.", 12.sp, color = c.muted)
                             }
                         }
                         "water" -> HqCard(
@@ -274,7 +275,7 @@ fun TodayScreen(
                                 .border(2.dp, c.primary.copy(alpha = flash.value), androidx.compose.foundation.shape.RoundedCornerShape(if (c.flat) 22.dp else 18.dp)),
                         ) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                SectionLabel("Water \uD83D\uDCA7")
+                                SectionLabel("Water")
                                 Row(
                                     Modifier.fillMaxWidth().semantics { contentDescription = "Water: $waterMl of ${targets.waterMl} millilitres" },
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -297,7 +298,7 @@ fun TodayScreen(
                         }
                         "steps" -> HqCard(Modifier.fillMaxWidth(), onClick = onSteps) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SectionLabel("Steps \uD83D\uDC5F")
+                                SectionLabel("Steps")
                                 HqText("${steps?.let { formatWhole(it.toDouble()) } ?: "-"} / ${formatWhole(targets.steps.toDouble())} steps", 18.sp, FontWeight.SemiBold)
                                 Segments(((steps ?: 0L).toFloat() / targets.steps.coerceAtLeast(1)).coerceIn(0f, 1f), c.primary)
                                 // Freshness: when Health Connect last synced; amber once it is over two hours old.
@@ -321,7 +322,7 @@ fun TodayScreen(
                                 }
                                 rows.forEach { (label, done, go) ->
                                     Row(
-                                        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = go).padding(vertical = 10.dp),
+                                        Modifier.fillMaxWidth().tickable(role = Role.Button, onClick = go).padding(vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
@@ -336,7 +337,7 @@ fun TodayScreen(
                                 SectionLabel("Sunday check-in")
                                 checkIn.forEach { row ->
                                     Row(
-                                        Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { onToggleCheckIn(row.key, !row.done) }.padding(vertical = 10.dp),
+                                        Modifier.fillMaxWidth().tickable(role = Role.Checkbox) { onToggleCheckIn(row.key, !row.done) }.padding(vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
@@ -387,7 +388,7 @@ private fun FolderTile(label: String, icon: androidx.compose.ui.graphics.vector.
         Column(
             Modifier.fillMaxWidth().height(86.dp).align(Alignment.BottomCenter)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.card)
-                .clickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(12.dp),
+                .tickable(role = Role.Button, onClickLabel = label, onClick = onClick).padding(12.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             androidx.compose.material3.Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))

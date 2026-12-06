@@ -50,6 +50,7 @@ import uk.woozy.fit.model.Section
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 private fun fmt(d: Double?): String = d?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() }.orEmpty()
 
@@ -85,7 +86,7 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
                     SectionLabel(section.title)
                     HqCard(Modifier.fillMaxWidth()) {
                         rows.forEach { r ->
-                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { editing = r }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = Role.Button) { editing = r }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     HqText(r.exerciseName, 16.sp, FontWeight.Medium, maxLines = 2)
                                     HqText(editorDetail(r), 13.sp, color = c.muted)

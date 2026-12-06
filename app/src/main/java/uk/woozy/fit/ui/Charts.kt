@@ -32,8 +32,8 @@ fun LineChart(points: List<DayValue>, goal: Double?, unit: String, modifier: Mod
     val x1 = maxOf(points.maxOf { it.day }, x0 + 1.0)
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            HqText("%.1f %s".format(java.util.Locale.UK, hi, unit), 11.sp, color = c.muted)
-            if (goal != null) HqText("goal %.0f %s".format(java.util.Locale.UK, goal, unit), 11.sp, color = c.muted)
+            HqText("%.1f %s".format(java.util.Locale.UK, hi, unit), 12.sp, color = c.muted)
+            if (goal != null) HqText("goal %.0f %s".format(java.util.Locale.UK, goal, unit), 12.sp, color = c.muted)
         }
         Canvas(Modifier.fillMaxWidth().height(150.dp)) {
             val w = size.width
@@ -62,7 +62,7 @@ fun LineChart(points: List<DayValue>, goal: Double?, unit: String, modifier: Mod
             } else sorted.forEach { drawCircle(c.primary, radius = 7f, center = Offset(px(it.day), py(it.value))) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            HqText("%.1f %s".format(java.util.Locale.UK, lo, unit), 11.sp, color = c.muted)
+            HqText("%.1f %s".format(java.util.Locale.UK, lo, unit), 12.sp, color = c.muted)
         }
     }
 }
@@ -93,7 +93,7 @@ fun BarChart(values: List<Double>, labels: List<String>, target: Double? = null,
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            labels.forEach { HqText(it, 10.sp, color = c.muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            labels.forEach { HqText(it, 12.sp, color = c.muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         }
     }
 }
@@ -134,7 +134,7 @@ fun StackedMacroChart(days: List<MacroDay>, labels: List<String>, target: Double
             }
         }
         Row(Modifier.fillMaxWidth()) {
-            labels.forEach { HqText(it, 10.sp, color = c.muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+            labels.forEach { HqText(it, 12.sp, color = c.muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             listOf("Protein" to c.protein, "Carbs" to c.carbs, "Fat" to c.fat).forEach { (n, col) ->

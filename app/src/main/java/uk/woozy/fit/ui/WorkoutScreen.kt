@@ -109,6 +109,7 @@ import uk.woozy.fit.model.NumberEntry
 import uk.woozy.fit.model.RecordType
 import uk.woozy.fit.model.Section
 import uk.woozy.fit.model.formatDuration
+import uk.woozy.fit.designsystem.tickable
 
 private const val REP_STEP = 1.0
 
@@ -456,7 +457,7 @@ fun ActiveWorkoutScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = "Close, keep running", tint = c.onGradient,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onLeave).padding(8.dp),
+                        modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClick = onLeave).padding(8.dp),
                     )
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         HqText(
@@ -481,7 +482,7 @@ fun ActiveWorkoutScreen(
                     Box {
                         Icon(
                             Icons.Rounded.MoreVert, contentDescription = "Workout options", tint = c.onGradient,
-                            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { menu = true }.padding(8.dp),
+                            modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { menu = true }.padding(8.dp),
                         )
                         uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             uk.woozy.fit.designsystem.GlassDropdownItem(
@@ -525,10 +526,10 @@ fun ActiveWorkoutScreen(
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        HqText("Rest ${clock(restLeft + 999)}", if (c.flat) 24.sp else 15.sp, FontWeight.Bold, c.onGradient, Modifier.weight(1f).clickable(role = Role.Button, onClickLabel = "Change rest") { restSheet = true }, letterSpacing = if (c.flat) (-0.5).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
+                        HqText("Rest ${clock(restLeft + 999)}", if (c.flat) 24.sp else 15.sp, FontWeight.Bold, c.onGradient, Modifier.weight(1f).tickable(role = Role.Button, onClickLabel = "Change rest") { restSheet = true }, letterSpacing = if (c.flat) (-0.5).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
                         HqText(
                             "Skip", 14.sp, FontWeight.SemiBold, c.onGradient,
-                            Modifier.clip(CircleShape).clickable(role = Role.Button) { restEnd = 0; RestTimer.cancel(context) }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            Modifier.clip(CircleShape).tickable(role = Role.Button) { restEnd = 0; RestTimer.cancel(context) }.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
@@ -571,7 +572,7 @@ fun ActiveWorkoutScreen(
                             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Rounded.Close, contentDescription = "Back to section overview", tint = c.muted,
-                                    modifier = Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) { phases[sec] = SectionPhase.INTRO }.padding(10.dp),
+                                    modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { phases[sec] = SectionPhase.INTRO }.padding(10.dp),
                                 )
                                 HqText(title, 16.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                                 Spacer(Modifier.size(44.dp))
@@ -611,9 +612,7 @@ fun ActiveWorkoutScreen(
                                     if (pg.size > 1) HqText("Superset", 12.sp, FontWeight.SemiBold, c.primary)
                                     pg.forEach { g -> androidx.compose.runtime.key(g.first().position) { ExerciseBlock(g) } }
                                     if (pg.size > 1 && !allDone) {
-                                        TextButton(onClick = { tick(view); scope.launch { pg.forEach { g -> markAllDone(db, g) } } }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                                            HqText("Mark all supersets", 14.sp, FontWeight.SemiBold, c.primary)
-                                        }
+                                        HqPillButton("Mark all supersets", onClick = { scope.launch { pg.forEach { g -> markAllDone(db, g) } } }, style = PillStyle.Tonal, modifier = Modifier.align(Alignment.CenterHorizontally))
                                     }
                                     if (i == pages.lastIndex) {
                                         HqPillButton(
@@ -733,7 +732,7 @@ fun ActiveWorkoutScreen(
         countdownSec?.takeIf { countdown > 0 }?.let { sec ->
             val firstName = sets.filter { it.section == sec }.minByOrNull { it.position }?.exerciseName.orEmpty()
             Box(
-                Modifier.fillMaxSize().background(c.page).clickable(role = Role.Button, onClickLabel = "Start now") { countdown = 0 },
+                Modifier.fillMaxSize().background(c.page).tickable(role = Role.Button, onClickLabel = "Start now") { countdown = 0 },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(32.dp)) {
@@ -804,7 +803,7 @@ fun ActiveWorkoutScreen(
                     else { restEnd = System.currentTimeMillis() + pick.toLong() * 1000; RestTimer.start(context, restEnd, "Rest", extend = true) }
                     restSheet = false
                 }, modifier = Modifier.fillMaxWidth())
-                TextButton(onClick = { restEnd = 0; RestTimer.cancel(context); restSheet = false }) { HqText("Skip rest", 15.sp, FontWeight.SemiBold, c.muted) }
+                HqPillButton("Skip rest", onClick = { restEnd = 0; RestTimer.cancel(context); restSheet = false }, style = PillStyle.Tonal)
             }
         }
     }
@@ -880,7 +879,7 @@ private fun ExerciseCard(
     HqCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(top = 12.dp, bottom = 4.dp)) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Show how to do it", onClick = onInfo), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tickable(role = Role.Button, onClickLabel = "Show how to do it", onClick = onInfo), verticalAlignment = Alignment.CenterVertically) {
                     if (showThumb) ExerciseThumb(first.exerciseName, 44.dp, Modifier.padding(end = 10.dp))
                 Column(Modifier.weight(1f)) {
                     HqText(first.exerciseName, 16.sp, FontWeight.SemiBold, maxLines = 2)
@@ -899,7 +898,7 @@ private fun ExerciseCard(
             if (nextLine != null) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     HqText(nextLine, 13.sp, FontWeight.Medium, c.ink, Modifier.weight(1f), maxLines = 2)
-                    if (onUseTarget != null) TextButton(onClick = onUseTarget) { HqText("Use", 14.sp, FontWeight.SemiBold, c.primary) }
+                    if (onUseTarget != null) HqPillButton("Use", onClick = onUseTarget, style = PillStyle.Tonal)
                 }
             }
             ExerciseIconRow(
@@ -973,13 +972,13 @@ private fun ExerciseCard(
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     HqText(
                         plates.orEmpty(), 13.sp, color = if (onPlates != null) c.primary else c.muted,
-                        modifier = Modifier.weight(1f).then(if (onPlates != null && plates != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClickLabel = "Plate calculator", onClick = onPlates).padding(vertical = 6.dp) else Modifier),
+                        modifier = Modifier.weight(1f).then(if (onPlates != null && plates != null) Modifier.clip(RoundedCornerShape(8.dp)).tickable(role = Role.Button, onClickLabel = "Plate calculator", onClick = onPlates).padding(vertical = 6.dp) else Modifier),
                     )
-                    if (onWarmup != null) TextButton(onClick = onWarmup) { HqText("Add warm-up", 14.sp, FontWeight.SemiBold, c.primary) }
+                    if (onWarmup != null) HqPillButton("Add warm-up", onClick = onWarmup, style = PillStyle.Tonal)
                 }
             }
             if (group.any { !it.done }) {
-                TextButton(onClick = onMarkAll, modifier = Modifier.padding(horizontal = 8.dp)) { HqText("Mark all complete", 14.sp, FontWeight.SemiBold, c.primary) }
+                HqPillButton("Mark all complete", onClick = onMarkAll, style = PillStyle.Tonal, modifier = Modifier.padding(horizontal = 8.dp))
             }
             if (first.durationSec != null) Spacer(Modifier.height(8.dp))
         }
@@ -1013,10 +1012,10 @@ private fun TimedRow(set: SetLogEntity, onToggle: (SetLogEntity) -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Box(
                         Modifier.clip(CircleShape).background(if (running) c.track else c.primary)
-                            .clickable(role = Role.Button) { if (left <= 0) left = total; running = !running }
+                            .tickable(role = Role.Button) { if (left <= 0) left = total; running = !running }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) { HqText(if (running) "Pause" else if (left < total) "Resume" else "Start", 14.sp, FontWeight.SemiBold, if (running) c.ink else c.onPrimary) }
-                    if (left < total && !running) HqText("Reset", 14.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.padding(start = 12.dp).clickable(role = Role.Button) { left = total })
+                    if (left < total && !running) HqText("Reset", 14.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.padding(start = 12.dp).tickable(role = Role.Button) { left = total })
                 }
                 if (total > 0) uk.woozy.fit.designsystem.HqProgressBar(1f - left / total.toFloat(), c.primary, Modifier.padding(top = 8.dp, end = 12.dp), height = 4.dp)
             } else HqText(if (set.done) "Done" else "Not done", 15.sp, color = if (set.done) c.primary else c.muted)
@@ -1212,7 +1211,7 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                 savedAs?.let { "Saved as \u201c$it\u201d. Schedule it in Programmes." } ?: "Save as a workout",
                 14.sp, FontWeight.SemiBold, if (savedAs == null) c.primary else c.muted,
                 Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).clip(CircleShape)
-                    .clickable(enabled = savedAs == null, role = Role.Button) { naming = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    .tickable(enabled = savedAs == null, role = Role.Button) { naming = true }.padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
     }
@@ -1246,7 +1245,7 @@ private fun RatingBars(label: String, value: Int?, color: androidx.compose.ui.gr
             (1..5).forEach { i ->
                 Box(
                     Modifier.weight(1f).height(28.dp).clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClickLabel = "$label ${words[i - 1]}") { onChange(if (value == i) null else i) },
+                        .tickable(role = Role.Button, onClickLabel = "$label ${words[i - 1]}") { onChange(if (value == i) null else i) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(if (value != null && i <= value) color else c.track))
@@ -1312,7 +1311,7 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
                     item(key = "swaps") { uk.woozy.fit.designsystem.SectionLabel("Suggested swaps", Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp)) }
                     items(swaps, key = { "s" + it.id }) { e ->
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(e) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = Role.Button) { onPick(e) }.padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ExerciseThumb(e.name, 40.dp, Modifier.padding(end = 12.dp))
@@ -1326,7 +1325,7 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
                 }
                 items(results, key = { it.id }) { e ->
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(e) }
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = Role.Button) { onPick(e) }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1447,7 +1446,7 @@ private fun SectionComplete(title: String, count: Int, last: Boolean, onEdit: ()
                 HqText("Swipe to complete workout", 15.sp, FontWeight.SemiBold, c.muted)
             }
         }
-        TextButton(onClick = onEdit, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) { HqText("Edit", 14.sp, FontWeight.SemiBold, c.primary) }
+        HqPillButton("Edit", onClick = onEdit, style = PillStyle.Tonal, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))
     }
 }
 
@@ -1473,7 +1472,7 @@ private fun ExerciseIconRow(
     fun Tool(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: androidx.compose.ui.graphics.Color = c.muted, onClick: () -> Unit) {
         Icon(
             icon, contentDescription = label, tint = tint,
-            modifier = Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(10.dp),
+            modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button, onClick = onClick).padding(10.dp),
         )
     }
     Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {

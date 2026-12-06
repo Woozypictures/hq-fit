@@ -244,7 +244,7 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                                     HqText("Goal", 12.sp, color = c.muted)
                                                     HqText("${BodyGoal.kg.toInt()} kg", 20.sp, FontWeight.Bold)
                                                     HqText("${formatOne(kotlin.math.abs(d.latestKg - BodyGoal.kg))} kg to go \u00b7 ${(done * 100).toInt()}% of the way", 13.sp, color = c.muted)
-                                                    if (kotlin.math.abs(d.latestKg - BodyGoal.kg) <= 0.2) HqText("At goal \uD83C\uDF89", 13.sp, color = c.ok)
+                                                    if (kotlin.math.abs(d.latestKg - BodyGoal.kg) <= 0.2) HqText("At goal", 13.sp, color = c.ok)
                                                 }
                                             }
                                             @Composable fun Delta(label: String, kg: Double?, modifier: Modifier) {
@@ -360,7 +360,7 @@ private fun ConsistencyMap(start: LocalDate, values: List<Double>) {
     val top = values.filter { it > 0 }.sorted().let { v -> if (v.isEmpty()) 1.0 else v[(v.size * 0.9).toInt().coerceAtMost(v.lastIndex)] }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf("M", "", "W", "", "F", "", "S").forEach { HqText(it, 9.sp, color = c.muted, modifier = Modifier.height(14.dp)) }
+            listOf("M", "", "W", "", "F", "", "S").forEach { HqText(it, 12.sp, color = c.muted, modifier = Modifier.height(16.dp)) }
         }
         (0 until 12).forEach { wk ->
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

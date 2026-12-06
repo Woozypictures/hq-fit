@@ -43,6 +43,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK).withZone(ZoneId.systemDefault())
 
@@ -76,12 +77,12 @@ fun RecordsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
                             bottomStart = if (i == rows.lastIndex) 22.dp else 0.dp, bottomEnd = if (i == rows.lastIndex) 22.dp else 0.dp,
                         )
                         Row(
-                            Modifier.fillMaxWidth().clip(shape).background(c.card).heightIn(min = 64.dp).clickable(role = Role.Button) { onOpen(r.exerciseId) }
+                            Modifier.fillMaxWidth().clip(shape).background(c.card).heightIn(min = 64.dp).tickable(role = Role.Button) { onOpen(r.exerciseId) }
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                muscleOf[r.exerciseId]?.takeIf { it.isNotBlank() }?.let { HqText(it.uppercase(), 11.sp, FontWeight.SemiBold, c.muted) }
+                                muscleOf[r.exerciseId]?.takeIf { it.isNotBlank() }?.let { HqText(it.uppercase(), 12.sp, FontWeight.SemiBold, c.muted) }
                                 HqText(r.exerciseName, 16.sp, FontWeight.Medium, maxLines = 2)
                                 HqText("${r.sessions} time${if (r.sessions == 1) "" else "s"}", 13.sp, color = c.muted)
                             }
@@ -130,7 +131,7 @@ fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Uni
                         HqText(next?.let { uk.woozy.fit.model.Progression.label(it) } ?: "No target yet", 20.sp, FontWeight.Bold)
                         next?.let { HqText(it.why, 13.sp, color = c.primary) }
                     }
-                    HqText("Settings", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clickable(role = Role.Button) { settingsOpen = true }.padding(8.dp))
+                    HqText("Settings", 14.sp, FontWeight.SemiBold, c.primary, Modifier.tickable(role = Role.Button) { settingsOpen = true }.padding(8.dp))
                 }
             }
             }
@@ -145,7 +146,7 @@ fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Uni
                             HistoryRange.entries.forEach { r ->
                                 val on = r == range
                                 HqText(r.label, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) c.primary else c.muted,
-                                    modifier = Modifier.clickable(role = Role.Button) { range = r }.padding(horizontal = 6.dp, vertical = 8.dp))
+                                    modifier = Modifier.tickable(role = Role.Button) { range = r }.padding(horizontal = 6.dp, vertical = 8.dp))
                             }
                         }
                         if (chart.isEmpty()) HqText("Nothing in this period.", 13.sp, color = c.muted)

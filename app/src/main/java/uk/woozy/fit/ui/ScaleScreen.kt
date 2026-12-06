@@ -17,6 +17,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +62,7 @@ import java.text.SimpleDateFormat
 import java.time.DayOfWeek
 import java.util.Date
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 private fun scalePermissions(): Array<String> =
     if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -202,7 +204,7 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
             HqCard(Modifier.fillMaxWidth()) {
                 ui.devices.forEach { d ->
                     Row(
-                        Modifier.fillMaxWidth().clickable {
+                        Modifier.fillMaxWidth().tickable {
                             prefs.edit().putString("addr", d.address).putString("name", d.name).apply()
                             savedAddress = d.address; savedName = d.name
                             withPermission { session.connect(d.address) }
@@ -210,7 +212,7 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         HqText(d.name, 15.sp, FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 12.dp), maxLines = 2)
-                        HqText("${d.rssi} dBm", 13.sp, color = c.muted)
+                        HqText(if (d.rssi >= -60) "Strong signal" else if (d.rssi >= -80) "Good signal" else "Weak signal", 13.sp, color = c.muted)
                     }
                 }
             }
@@ -256,9 +258,9 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
                     onSelect = { saveReminder(reminder.copy(day = days[it])) },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = { saveReminder(reminder.copy(hour = (reminder.hour + 23) % 24)) }) { HqText("-", 18.sp) }
+                    HqPillButton("-", onClick = { saveReminder(reminder.copy(hour = (reminder.hour + 23) % 24)) }, style = PillStyle.Tonal)
                     HqText("%02d:00".format(reminder.hour), 16.sp, FontWeight.Medium)
-                    TextButton(onClick = { saveReminder(reminder.copy(hour = (reminder.hour + 1) % 24)) }) { HqText("+", 18.sp) }
+                    HqPillButton("+", onClick = { saveReminder(reminder.copy(hour = (reminder.hour + 1) % 24)) }, style = PillStyle.Tonal)
                 }
             }
         }
@@ -266,7 +268,7 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
         SectionLabel("Recent weights")
         HqCard(Modifier.fillMaxWidth()) {
             if (weights.isEmpty()) {
-                Column(Modifier.padding(16.dp)) { HqText("Nothing yet.", 14.sp, color = c.muted) }
+                Column(Modifier.padding(16.dp)) { HqText("No weigh-ins yet. Step on the scale or type one in above.", 14.sp, color = c.muted) }
             }
             weights.take(8).forEachIndexed { i, w ->
                 val prev = weights.getOrNull(i + 1)
@@ -294,13 +296,20 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
             }
         }
 
-        SectionLabel("Packet log")
+        // The pairing log is for fixing problems, so it stays folded away until asked for.
+        var showLog by remember { mutableStateOf(false) }
         HqCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                HqText("If the scale does not pair, send this log to be fixed. Weight only; body composition is not read.", 12.sp, color = c.muted)
-                Spacer(Modifier.height(4.dp))
-                if (ui.log.isEmpty()) HqText("Empty.", 12.sp, color = c.muted)
-                ui.log.takeLast(60).forEach { HqText(it, 11.sp) }
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).tickable(onClickLabel = if (showLog) "Hide pairing log" else "Show pairing log") { showLog = !showLog }, verticalAlignment = Alignment.CenterVertically) {
+                    HqText("Pairing log", 14.sp, FontWeight.Medium, modifier = Modifier.weight(1f))
+                    HqText(if (showLog) "Hide" else "Show", 13.sp, FontWeight.SemiBold, c.primary)
+                }
+                if (showLog) {
+                    HqText("If the scale won't pair, send this log to be fixed. Weight only; body composition isn't read.", 12.sp, color = c.muted)
+                    Spacer(Modifier.height(4.dp))
+                    if (ui.log.isEmpty()) HqText("Nothing logged yet.", 12.sp, color = c.muted)
+                    ui.log.takeLast(60).forEach { HqText(it, 12.sp) }
+                }
             }
         }
         Spacer(Modifier.height(8.dp))

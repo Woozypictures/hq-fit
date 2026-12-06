@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import uk.woozy.fit.designsystem.HqPillButton
+import uk.woozy.fit.designsystem.PillStyle
 import uk.woozy.fit.designsystem.HqText
 import uk.woozy.fit.designsystem.HqTheme
 
@@ -58,7 +59,7 @@ fun SheetDialog(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             if (danger) HqText("This can't be undone.", 12.sp, color = c.warn)
-            TextButton(onClick = onDismiss) { HqText(dismiss, 15.sp, FontWeight.Medium, c.muted) }
+            HqPillButton(dismiss, onClick = onDismiss, style = PillStyle.Tonal, modifier = Modifier.fillMaxWidth())
         }
     }
 }

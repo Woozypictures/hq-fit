@@ -405,7 +405,7 @@ private fun EditableCell(text: String, color: Color, active: Boolean, onClick: (
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(if (active) c.track else Color.Transparent)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.tickable(role = Role.Button, onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         // Ghost text: last time's figure in grey until you type or tick; a tick accepts it.
@@ -469,7 +469,7 @@ fun SetRow(
                 HqText(
                     previous, 13.sp, FontWeight.Medium, c.muted,
                     Modifier.clip(RoundedCornerShape(8.dp)).background(c.track.copy(alpha = 0.6f))
-                        .clickable(role = Role.Button, onClickLabel = "Use last time's numbers") { crispTick(view); onPreviousClick() }
+                        .tickable(role = Role.Button, onClickLabel = "Use last time's numbers") { crispTick(view); onPreviousClick() }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     maxLines = 1,
                 )
@@ -560,7 +560,7 @@ private fun KeyText(label: String, modifier: Modifier, onClick: () -> Unit) {
             .height(52.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(c.page)
-            .clickable(role = Role.Button, onClick = onClick),
+            .tickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         HqText(label, 22.sp, FontWeight.Medium)
@@ -575,7 +575,7 @@ private fun KeyIcon(icon: ImageVector, description: String, modifier: Modifier, 
             .height(52.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(c.page)
-            .clickable(role = Role.Button, onClick = onClick),
+            .tickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = description, tint = c.ink, modifier = Modifier.size(24.dp))
@@ -621,7 +621,7 @@ fun HqBottomBar(
                 .shadow(6.dp, CircleShape)
                 .clip(CircleShape)
                 .background(c.primary)
-                .clickable(role = Role.Button, onClickLabel = "Quick add", onClick = onCentre),
+                .tickable(role = Role.Button, onClickLabel = "Quick add", onClick = onCentre),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Rounded.Add, contentDescription = "Quick add", tint = c.onPrimary, modifier = Modifier.size(30.dp))
@@ -708,7 +708,7 @@ fun CalorieHero(eaten: Double, burned: Double?, target: Double) {
         androidx.compose.runtime.LaunchedEffect(Unit) { MacroMode.load(ctx) }
         val eatenView = !MacroMode.remaining
         Row(
-            Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Switch between eaten and left") { MacroMode.set(ctx, eatenView) },
+            Modifier.clip(RoundedCornerShape(12.dp)).tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Switch between eaten and left") { MacroMode.set(ctx, eatenView) },
             verticalAlignment = Alignment.Bottom,
         ) {
             HqText(formatWhole(countUp(if (eatenView) eaten else kotlin.math.abs(left))), 56.sp, FontWeight.Bold, letterSpacing = (-2).sp)
@@ -787,7 +787,7 @@ fun SyncStatusPill(
     }
     Row(
         modifier.clip(CircleShape).background(c.track.copy(alpha = if (c.dark) 0.8f else 0.7f))
-            .clickable(role = Role.Button, onClickLabel = "Sync now", enabled = !syncing, onClick = onSync)
+            .tickable(role = Role.Button, onClickLabel = "Sync now", enabled = !syncing, onClick = onSync)
             .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

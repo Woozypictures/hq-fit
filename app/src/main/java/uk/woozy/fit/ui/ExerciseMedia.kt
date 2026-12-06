@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import uk.woozy.fit.data.db.HqFitDatabase
 import uk.woozy.fit.designsystem.HqText
 import uk.woozy.fit.designsystem.HqTheme
+import uk.woozy.fit.designsystem.tickable
 
 /**
  * Exercise stills from free-exercise-db (Unlicense), loaded from GitHub the first time and then cached on the
@@ -92,7 +93,7 @@ fun ExerciseHero(name: String, onClick: () -> Unit, modifier: Modifier = Modifie
         contentDescription = "$name. Tap for how to do it",
         contentScale = ContentScale.Crop,
         modifier = modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(14.dp)).background(c.track)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+            .tickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
     )
 }
 
@@ -134,7 +135,7 @@ fun ExerciseDetailSheet(
         val e = entity ?: return@produceState
         value = if (e.muscle.isBlank()) emptyList() else db.exercises().similar(e.muscle, e.equipment, e.id, 5)
     }
-    @Composable fun Label(t: String) = HqText(t, 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.06.em)
+    @Composable fun Label(t: String) = HqText(t, 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.06.em)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -144,7 +145,7 @@ fun ExerciseDetailSheet(
             Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            if (!isOwn) HqText("\u2190 Back to $name", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(RoundedCornerShape(12.dp)).clickable { current = name }.padding(vertical = 4.dp))
+            if (!isOwn) HqText("\u2190 Back to $name", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(RoundedCornerShape(12.dp)).tickable { current = name }.padding(vertical = 4.dp))
             HqText(current, 22.sp, FontWeight.Bold, maxLines = 3)
             if (id != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,7 +164,7 @@ fun ExerciseDetailSheet(
             if (isOwn && (onEditNote != null || !note.isNullOrBlank())) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.5f))
-                        .then(if (onEditNote != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Edit note", onClick = onEditNote) else Modifier)
+                        .then(if (onEditNote != null) Modifier.tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Edit note", onClick = onEditNote) else Modifier)
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -174,7 +175,7 @@ fun ExerciseDetailSheet(
             if (e != null && !(timed && isOwn) && !e.muscle.contains("cardio", ignoreCase = true)) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.5f))
-                        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Settings for this exercise") { settingsOpen = true }
+                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Settings for this exercise") { settingsOpen = true }
                         .padding(14.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
@@ -219,7 +220,7 @@ fun ExerciseDetailSheet(
                 Label("SIMILAR")
                 similar.forEach { s ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = androidx.compose.ui.semantics.Role.Button) { current = s.name }.padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tickable(role = androidx.compose.ui.semantics.Role.Button) { current = s.name }.padding(vertical = 8.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                     ) {
                         HqText(s.name, 15.sp, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)

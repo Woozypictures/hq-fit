@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.runtime.mutableStateOf
+import uk.woozy.fit.designsystem.tickable
 
 import androidx.compose.runtime.setValue
 
@@ -112,7 +113,7 @@ fun SettingsScreen(
                     leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, contentDescription = null, tint = c.muted) },
                     trailingIcon = {
                         if (query.isNotEmpty()) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "Clear search", tint = c.muted,
-                            modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = androidx.compose.ui.semantics.Role.Button) { query = "" }.padding(8.dp))
+                            modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = androidx.compose.ui.semantics.Role.Button) { query = "" }.padding(8.dp))
                     },
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -132,11 +133,12 @@ fun SettingsScreen(
             }
             if (open == "general") HqCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HqText("Theme", 13.sp, FontWeight.Medium, c.muted)
-                    val modes = ThemeMode.entries
+                    // Same words and order as HQ and the desktop: the look syncs across all three.
+                    HqText("Appearance", 13.sp, FontWeight.Medium, c.muted)
+                    val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
                     SegmentedChoice(
-                        options = listOf("Light", "Dark", "System"),
-                        selectedIndex = modes.indexOf(themeMode),
+                        options = listOf("Match phone", "Light", "Dark"),
+                        selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0),
                         onSelect = { onThemeMode(modes[it]) },
                     )
                     HqText("Colour scheme", 13.sp, FontWeight.Medium, c.muted)
@@ -214,14 +216,14 @@ fun AboutBlock(appName: String, repo: String) {
         SOCIALS.forEach { url ->
             HqText(
                 url, 14.sp, FontWeight.Medium, c.primary,
-                modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                modifier = Modifier.fillMaxWidth().tickable(role = androidx.compose.ui.semantics.Role.Button) {
                     runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }.padding(vertical = 6.dp),
             )
         }
         HqText(
             "Licence AGPL-3.0 \u00b7 source at github.com/Woozypictures/$repo", 13.sp, color = c.muted,
-            modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) {
+            modifier = Modifier.fillMaxWidth().tickable(role = androidx.compose.ui.semantics.Role.Button) {
                 runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/Woozypictures/$repo")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }.padding(vertical = 4.dp),
         )
@@ -270,7 +272,7 @@ private fun HomeCardsPage() {
                     androidx.compose.material3.Icon(
                         androidx.compose.material.icons.Icons.Rounded.KeyboardArrowUp, "Move ${TODAY_CARD_NAMES[k]} up", tint = if (i > 0) c.ink else c.track,
                         modifier = Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                            .clickable(enabled = i > 0, role = androidx.compose.ui.semantics.Role.Button) { prefs.saveOrder(prefs.order.toMutableList().apply { add(i - 1, removeAt(i)) }) }.padding(4.dp),
+                            .tickable(enabled = i > 0, role = androidx.compose.ui.semantics.Role.Button) { prefs.saveOrder(prefs.order.toMutableList().apply { add(i - 1, removeAt(i)) }) }.padding(4.dp),
                     )
                     uk.woozy.fit.designsystem.HapticSwitch(checked = on, onCheckedChange = { prefs.saveHidden(if (it) prefs.hidden - k else prefs.hidden + k) })
                 }

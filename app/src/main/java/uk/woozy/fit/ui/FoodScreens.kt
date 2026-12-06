@@ -85,6 +85,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import uk.woozy.fit.designsystem.tickable
 
 /** Targets as saved in the database, falling back to the starting values. */
 @Composable
@@ -166,18 +167,18 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous day", tint = c.ink,
-                modifier = Modifier.size(48.dp).clickable(role = Role.Button) { dateText = date.minusDays(1).toString() }.padding(12.dp),
+                modifier = Modifier.size(48.dp).tickable(role = Role.Button) { dateText = date.minusDays(1).toString() }.padding(12.dp),
             )
             // Tap the date to jump to any day.
             HqText(
                 if (date == LocalDate.now()) "Today" else date.format(longDate),
                 16.sp, FontWeight.SemiBold, c.primary,
-                Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Pick a date") { picking = true }.wrapContentHeight(),
+                Modifier.weight(1f).heightIn(min = 48.dp).tickable(role = Role.Button, onClickLabel = "Pick a date") { picking = true }.wrapContentHeight(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", tint = c.ink,
-                modifier = Modifier.size(48.dp).clickable(role = Role.Button) { dateText = date.plusDays(1).toString() }.padding(12.dp),
+                modifier = Modifier.size(48.dp).tickable(role = Role.Button) { dateText = date.plusDays(1).toString() }.padding(12.dp),
             )
         }
 
@@ -191,7 +192,7 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                         uk.woozy.fit.designsystem.MacroColumn("Net carbs", Nutrients.netCarbs(totals), targets.netCarbsG.toDouble(), c.carbs, Modifier.weight(1f))
                         uk.woozy.fit.designsystem.MacroColumn("Fat", totals[Nutrients.FAT] ?: 0.0, targets.fatG.toDouble(), c.fat, Modifier.weight(1f))
                     }
-                    TextButton(onClick = { onNutrients(dateText) }) { HqText("All nutrients", 14.sp, FontWeight.SemiBold, c.primary) }
+                    HqPillButton("All nutrients", onClick = { onNutrients(dateText) }, style = PillStyle.Tonal)
                 }
             } else
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -203,7 +204,7 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                     HqRing(progress = (eaten / targets.energyKcal).toFloat().coerceIn(0f, 1f), color = if (left < 0) c.warn else c.primary, diameter = 112.dp, stroke = 12.dp) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             HqText(formatWhole(if (rem) kotlin.math.abs(left) else eaten), 22.sp, FontWeight.Bold)
-                            HqText(if (rem) (if (left < 0) "kcal over" else "kcal left") else "kcal eaten", 11.sp, color = c.muted)
+                            HqText(if (rem) (if (left < 0) "kcal over" else "kcal left") else "kcal eaten", 12.sp, color = c.muted)
                         }
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -214,7 +215,7 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                 MacroBar("Protein", totals[Nutrients.PROTEIN] ?: 0.0, targets.proteinG.toDouble(), "g", c.protein)
                 MacroBar("Net carbs", Nutrients.netCarbs(totals), targets.netCarbsG.toDouble(), "g", c.carbs)
                 MacroBar("Fat", totals[Nutrients.FAT] ?: 0.0, targets.fatG.toDouble(), "g", c.fat)
-                TextButton(onClick = { onNutrients(dateText) }) { HqText("All nutrients", 14.sp, FontWeight.SemiBold, c.primary) }
+                HqPillButton("All nutrients", onClick = { onNutrients(dateText) }, style = PillStyle.Tonal)
             }
         }
 
@@ -223,7 +224,7 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
             Column {
                 // The whole row opens the water card; adding is done with the buttons inside, so a stray tap never adds water.
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = if (waterOpen) "Collapse water" else "Expand water") { waterOpen = !waterOpen },
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = Role.Button, onClickLabel = if (waterOpen) "Collapse water" else "Expand water") { waterOpen = !waterOpen },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = c.carbs, modifier = Modifier.size(22.dp)) }
@@ -258,12 +259,12 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
-                            Modifier.size(56.dp).clickable(role = Role.Button, onClickLabel = "Add to ${meal.title}") { onAdd(meal, dateText) },
+                            Modifier.size(56.dp).tickable(role = Role.Button, onClickLabel = "Add to ${meal.title}") { onAdd(meal, dateText) },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Rounded.Add, contentDescription = "Add to ${meal.title}", tint = c.primary, modifier = Modifier.size(22.dp)) }
                         Row(
                             // An empty meal has nothing to fold: the row adds to it instead and shows no chevron.
-                            Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = if (rows.isEmpty()) "Add to ${meal.title}" else if (open) "Collapse ${meal.title}" else "Expand ${meal.title}") { if (rows.isEmpty()) onAdd(meal, dateText) else open = !open }.padding(end = 12.dp),
+                            Modifier.weight(1f).heightIn(min = 56.dp).tickable(role = Role.Button, onClickLabel = if (rows.isEmpty()) "Add to ${meal.title}" else if (open) "Collapse ${meal.title}" else "Expand ${meal.title}") { if (rows.isEmpty()) onAdd(meal, dateText) else open = !open }.padding(end = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             HqText(meal.title, 16.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -276,7 +277,7 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                     if (open) rows.forEachIndexed { idx, e ->
                         if (c.flat) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button) { editing = e }.padding(horizontal = 16.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 52.dp).tickable(role = Role.Button) { editing = e }.padding(horizontal = 16.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -426,7 +427,7 @@ fun AddFoodScreen(
             trailingIcon = {
                 Icon(
                     Icons.Rounded.QrCodeScanner, contentDescription = "Scan barcode", tint = c.primary,
-                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable(role = Role.Button, onClick = onScan).padding(10.dp),
+                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = Role.Button, onClick = onScan).padding(10.dp),
                 )
             },
             shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
@@ -450,7 +451,7 @@ fun AddFoodScreen(
         ) {
             @Composable fun Tile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
                 Column(
-                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+                    Modifier.weight(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).tickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Box(
@@ -500,7 +501,7 @@ fun AddFoodScreen(
                 items(drafts.size, key = { i -> "off-" + (drafts[i].barcode ?: drafts[i].name) + "-" + i }, contentType = { "food" }) { i ->
                     val d = drafts[i]
                     Column(
-                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) {
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = Role.Button) {
                             scope.launch { picked = uk.woozy.fit.data.db.Foods.saveDraft(db, d, System.currentTimeMillis()) }
                         }.padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
@@ -514,7 +515,7 @@ fun AddFoodScreen(
             }
             items(results, key = { it.id }) { f ->
                 androidx.compose.foundation.layout.Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { picked = f }.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = Role.Button) { picked = f }.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -535,7 +536,7 @@ fun AddFoodScreen(
                         if (isFav) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                         contentDescription = if (isFav) "Remove from favourites" else "Add to favourites",
                         tint = if (isFav) c.primary else c.muted,
-                        modifier = Modifier.size(44.dp).clickable(role = Role.Button) {
+                        modifier = Modifier.size(44.dp).tickable(role = Role.Button) {
                             favs = if (isFav) favs - f.id else favs + f.id
                             saveFavourites(favContext, favs)
                         }.padding(10.dp),
@@ -607,7 +608,7 @@ private fun ReviewSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HqText(f.name, 15.sp, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 2)
-                        TextButton(onClick = { onRemove(f.id) }) { HqText("Remove", 13.sp, color = c.muted) }
+                        HqPillButton("Remove", onClick = { onRemove(f.id) }, style = PillStyle.Danger)
                     }
                     NumberField("Amount (g)", grams[f.id] ?: NumberEntry.format(f.servingG ?: 100.0)) { grams[f.id] = it }
                     val kcal = (Nutrients.decode(f.per100)[Nutrients.ENERGY] ?: 0.0) * gramsFor(f) / 100.0
