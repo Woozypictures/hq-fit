@@ -29,6 +29,18 @@ import uk.woozy.fit.ui.LoadingScreen
 import uk.woozy.fit.ui.RecoveryScreen
 
 class MainActivity : ComponentActivity() {
+    // Opening and leaving Woozy Fit asks HQ to sync now: desktop changes come in, and what you logged goes out to the
+    // desktop, without waiting for HQ's next scheduled refresh. Only HQ (same signing key) can receive it.
+    private var lastPing = 0L
+    private fun pingHq() {
+        val now = System.currentTimeMillis()
+        if (now - lastPing < 15_000) return
+        lastPing = now
+        runCatching { sendBroadcast(android.content.Intent("uk.woozy.hq.action.SYNC").setPackage("uk.woozy.hq")) }
+    }
+    override fun onStart() { super.onStart(); pingHq() }
+    override fun onStop() { lastPing = 0L; pingHq(); super.onStop() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

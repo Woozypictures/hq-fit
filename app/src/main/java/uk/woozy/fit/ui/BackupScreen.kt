@@ -144,6 +144,7 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 HqText("Plain CSV files. These are not encrypted.", 13.sp, color = c.muted)
                 HqPillButton("Weights", style = PillStyle.Outline, onClick = { export("hqfit-weights.csv") { CsvExport.weights(db.weights().observeAllOnce()) } })
+                HqPillButton("Measurements", style = PillStyle.Outline, onClick = { export("hqfit-measurements.csv") { CsvExport.measurements(db.measurements().since(0L)) } })
                 HqPillButton("Food diary", style = PillStyle.Outline, onClick = { export("hqfit-diary.csv") { CsvExport.diary(db.diary().between("0000-01-01", "9999-12-31")) } })
                 HqPillButton("Workout sets", style = PillStyle.Outline, onClick = {
                     export("hqfit-sets.csv") {

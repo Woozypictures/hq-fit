@@ -170,7 +170,7 @@ private suspend fun loadProgress(db: HqFitDatabase): ProgressData {
 
 /** Progress: weight against the goal, calories, and training. Needs the data to exist; an empty card says what feeds it. */
 @Composable
-fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit, onPast: () -> Unit = {}, onLibrary: () -> Unit = {}) {
+fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit, onPast: () -> Unit = {}, onLibrary: () -> Unit = {}, onMeasure: () -> Unit = {}, onPhotos: () -> Unit = {}) {
     var reportOpen by remember { mutableStateOf(false) }
     if (reportOpen) ReportSheet(db) { reportOpen = false }
     val c = HqTheme.colors
@@ -204,15 +204,16 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
             }
         }
 
-        val cards = rememberCardPrefs("progress", listOf("weight", "calories", "training", "consistency", "muscles", "strength"))
+        val cards = rememberCardPrefs("progress", listOf("weight", "body", "calories", "training", "consistency", "muscles", "strength"))
         var editing by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler(editing) { editing = false }
         CardColumn(
-            cards, mapOf("weight" to "Weight", "calories" to "Calories", "training" to "Training", "consistency" to "Consistency", "muscles" to "Muscles", "strength" to "Strength"),
+            cards, mapOf("weight" to "Weight", "body" to "Body", "calories" to "Calories", "training" to "Training", "consistency" to "Consistency", "muscles" to "Muscles", "strength" to "Strength"),
             editing = editing, onEditing = { editing = it },
         ) { key ->
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (key) {
+                    "body" -> BodyCard(db, onMeasure, onPhotos)
                     "weight" -> {
                                 SectionLabel("Weight")
                                 HqCard(Modifier.fillMaxWidth()) {

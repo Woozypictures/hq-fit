@@ -30,6 +30,8 @@
         android:name="uk.woozy.hq.permission.READ_AVATAR"
         android:protectionLevel="signature" />
     <uses-permission android:name="uk.woozy.hq.permission.READ_AVATAR" />
+    <!-- Held so Fit can ask HQ to sync (HQ's SyncReceiver requires it). -->
+    <uses-permission android:name="uk.woozy.fit.permission.READ_SUMMARY" />
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
         <package android:name="com.sec.android.app.shealth" />
@@ -75,6 +77,16 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
+        <!-- Lets the camera app write one progress photo into Fit's private cache. Not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
         <provider
             android:name=".SummaryProvider"
             android:authorities="uk.woozy.fit.summary"

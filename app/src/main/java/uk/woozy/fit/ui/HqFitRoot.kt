@@ -114,6 +114,8 @@ private object Routes {
     const val PREVIEW = "preview"
     const val LIBRARY = "library"
     const val TIMELINE = "timeline"
+    const val MEASURE = "measure"
+    const val PHOTOS = "photos"
 }
 
 /** Today, Train, (+), Diary, Progress. The + sits between the second and third tab. */
@@ -403,6 +405,7 @@ fun HqFitRoot(
                         "mood" to "Log your mood", "metrics" to "Take body metrics", "photo" to "Progress photo",
                     ).map { (k, l) -> CheckInRow(k, l, ticks.any { it.item == k && it.done }) } else null,
                     onToggleCheckIn = { k, v -> scope.launch { db.checkIns().put(uk.woozy.fit.data.db.CheckInEntity(sundayDate, k, v)) } },
+                    onOpenCheckIn = { k -> nav.navigate(if (k == "photo") Routes.PHOTOS else Routes.MEASURE) },
                     targets = targets,
                     buttonLabel = if (active != null) "Resume workout" else if (todays == null && doneToday != null) "View summary" else "View workout",
                     workoutCaption = when {
@@ -505,7 +508,7 @@ fun HqFitRoot(
             ) { backStack ->
                 CustomFoodScreen(db = db, barcode = backStack.arguments?.getString("barcode"), onBack = { nav.popBackStack() })
             }
-            capped(Routes.PROGRESS) { ProgressScreen(db = db, onRecords = { nav.navigate(Routes.RECORDS) }, onScale = { nav.navigate(Routes.SCALE) }, onPast = { nav.navigate(Routes.PAST) }, onLibrary = { nav.navigate(Routes.LIBRARY) }) }
+            capped(Routes.PROGRESS) { ProgressScreen(db = db, onRecords = { nav.navigate(Routes.RECORDS) }, onScale = { nav.navigate(Routes.SCALE) }, onPast = { nav.navigate(Routes.PAST) }, onLibrary = { nav.navigate(Routes.LIBRARY) }, onMeasure = { nav.navigate(Routes.MEASURE) }, onPhotos = { nav.navigate(Routes.PHOTOS) }) }
             capped(Routes.SETTINGS) {
                 SettingsScreen(
                     themeMode = themeMode,
@@ -528,6 +531,8 @@ fun HqFitRoot(
             capped(Routes.BACKUP) { BackupScreen(db = db, container = container, onBack = { nav.popBackStack() }) }
             capped(Routes.HEALTH) { HealthScreen(db = db, onBack = { nav.popBackStack() }) }
             capped(Routes.SCALE) { ScaleScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped(Routes.MEASURE) { MeasurementsScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped(Routes.PHOTOS) { ProgressPhotosScreen(db = db, onBack = { nav.popBackStack() }) }
             capped(Routes.DESIGN) { DesignScreen(onBack = { nav.popBackStack() }) }
             capped(
                 "${Routes.PREVIEW}/{id}",

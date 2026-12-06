@@ -57,6 +57,12 @@ object Seed {
     val nutrients: List<NutrientEntity> =
         nutrientRows.mapIndexed { i, r -> NutrientEntity(r.key, r.name, r.unit, r.grp, r.hc, i) }
 
+    val microTargets: List<TargetEntity> = listOf(
+        "vit_a" to 700.0, "thiamin" to 1.0, "riboflavin" to 1.3, "niacin" to 17.0, "vit_b6" to 1.4, "vit_b12" to 1.5,
+        "folate" to 200.0, "vit_c" to 40.0, "vit_d" to 10.0, "calcium" to 700.0, "phosphorus" to 550.0, "magnesium" to 300.0,
+        "potassium" to 3500.0, "iron" to 8.7, "zinc" to 9.5, "copper" to 1.2, "selenium" to 75.0, "iodine" to 140.0, "fibre" to 30.0,
+    ).map { (k, v) -> TargetEntity(k, v, "goal") } + listOf(TargetEntity("sodium", 2400.0, "max"), TargetEntity("sat_fat", 30.0, "max"))
+
     fun targets(t: Targets = Targets()): List<TargetEntity> = listOf(
         TargetEntity("energy", t.energyKcal.toDouble(), "goal"),
         TargetEntity("protein", t.proteinG.toDouble(), "goal"),
@@ -88,6 +94,13 @@ object Seed {
                 .filter { it.programmeId == null && it.status == "planned" && it.templateName == "Fullbody A" }
                 .forEach { db.schedule().deletePlannedById(it.id) }
             db.meta().put(MetaEntity("cleanup_1113", "1"))
+        }
+        // Vitamin and mineral targets: UK reference nutrient intakes for men aged 19 to 50, plus the salt and saturated fat
+        // maximums and the fibre goal. Only where there is no target yet, so nothing edited is overwritten.
+        if (db.meta().get("micro_rni") == null) {
+            val have = db.targets().all().map { it.key }.toSet()
+            db.targets().upsertAll(microTargets.filter { it.key !in have })
+            db.meta().put(MetaEntity("micro_rni", "1"))
         }
         if (catalogue != null && db.meta().get("exercises") == null) {
             db.exercises().insertAll(ExerciseCatalogue.parse(catalogue()))

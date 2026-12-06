@@ -9,7 +9,7 @@ import androidx.room.RoomDatabase
  * migration, and the exported schema JSON under core/data/schemas shows every step.
  */
 /** The Room schema version. Backups record it, so there is one place to bump. */
-const val DB_VERSION = 9
+const val DB_VERSION = 10
 
 @Database(
     entities = [
@@ -31,9 +31,11 @@ const val DB_VERSION = 9
         RecurringFoodEntity::class,
         CheckInEntity::class,
         ExercisePrefEntity::class,
+        MeasurementEntity::class,
+        ProgressPhotoEntity::class,
     ],
     version = DB_VERSION,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10)],
     exportSchema = true,
 )
 abstract class HqFitDatabase : RoomDatabase() {
@@ -52,4 +54,6 @@ abstract class HqFitDatabase : RoomDatabase() {
     abstract fun recurring(): RecurringDao
     abstract fun checkIns(): CheckInDao
     abstract fun exercisePrefs(): ExercisePrefDao
+    abstract fun measurements(): MeasurementDao
+    abstract fun photos(): PhotoDao
 }

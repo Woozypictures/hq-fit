@@ -1,6 +1,7 @@
 package uk.woozy.fit.data.backup
 
 import uk.woozy.fit.data.db.DiaryEntryEntity
+import uk.woozy.fit.data.db.MeasurementEntity
 import uk.woozy.fit.data.db.SetLogEntity
 import uk.woozy.fit.data.db.WeightEntryEntity
 import uk.woozy.fit.data.db.WorkoutSessionEntity
@@ -22,6 +23,11 @@ object CsvExport {
     fun weights(rows: List<WeightEntryEntity>, zone: ZoneId = ZoneId.systemDefault()): String =
         line("date_time", "kg", "source") + rows.sortedBy { it.epochMs }.joinToString("") {
             line(Instant.ofEpochMilli(it.epochMs).atZone(zone).toLocalDateTime().withNano(0), num(it.kg), it.source)
+        }
+
+    fun measurements(rows: List<MeasurementEntity>, zone: ZoneId = ZoneId.systemDefault()): String =
+        line("date_time", "part", "cm") + rows.sortedBy { it.epochMs }.joinToString("") {
+            line(Instant.ofEpochMilli(it.epochMs).atZone(zone).toLocalDateTime().withNano(0), it.part, num(it.cm))
         }
 
     fun diary(rows: List<DiaryEntryEntity>): String =

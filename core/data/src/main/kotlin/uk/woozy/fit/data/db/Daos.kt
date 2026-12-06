@@ -562,3 +562,39 @@ interface ExercisePrefDao {
     @androidx.room.Upsert
     suspend fun upsert(row: ExercisePrefEntity)
 }
+
+@Dao
+interface MeasurementDao {
+    @Insert
+    suspend fun add(row: MeasurementEntity): Long
+
+    @Query("DELETE FROM measurement WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM measurement ORDER BY epochMs")
+    fun observeAll(): Flow<List<MeasurementEntity>>
+
+    @Query("SELECT * FROM measurement WHERE epochMs >= :fromMs ORDER BY epochMs")
+    suspend fun since(fromMs: Long): List<MeasurementEntity>
+
+    @Query("SELECT COUNT(*) FROM measurement WHERE part = :part AND epochMs BETWEEN :a AND :b")
+    suspend fun countBetween(part: String, a: Long, b: Long): Int
+}
+
+@Dao
+interface PhotoDao {
+    @Insert
+    suspend fun add(row: ProgressPhotoEntity): Long
+
+    @Query("DELETE FROM progress_photo WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT id, epochMs, pose, thumb FROM progress_photo ORDER BY epochMs DESC")
+    fun observeThumbs(): Flow<List<PhotoThumb>>
+
+    @Query("SELECT jpeg FROM progress_photo WHERE id = :id")
+    suspend fun full(id: Long): ByteArray?
+
+    @Query("SELECT COUNT(*) FROM progress_photo")
+    suspend fun count(): Int
+}

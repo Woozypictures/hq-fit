@@ -264,3 +264,35 @@ data class CheckInEntity(
     val item: String,
     val done: Boolean,
 )
+
+/** A body measurement, in centimetres. [part] is one of [Measure.PARTS]. Added in schema 10. */
+@Entity(tableName = "measurement", indices = [Index("epochMs"), Index("part")])
+data class MeasurementEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochMs: Long,
+    val part: String,
+    val cm: Double,
+)
+
+/**
+ * A progress photo, kept inside the encrypted database (so it is in every backup and never leaves the phone).
+ * [jpeg] is at most about 1,440 px on the long side; [thumb] is a small copy for lists. Added in schema 10.
+ */
+@Entity(tableName = "progress_photo", indices = [Index("epochMs")])
+class ProgressPhotoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val epochMs: Long,
+    /** "front", "side" or "back". */
+    val pose: String,
+    val thumb: ByteArray,
+    val jpeg: ByteArray,
+)
+
+/** The list view of a photo, without the full picture. */
+class PhotoThumb(val id: Long, val epochMs: Long, val pose: String, val thumb: ByteArray)
+
+/** Body measurement names, in the order they are shown. */
+object Measure {
+    val PARTS = listOf("waist", "chest", "hips", "neck", "arm", "thigh", "calf")
+    val NAMES = mapOf("waist" to "Waist", "chest" to "Chest", "hips" to "Hips", "neck" to "Neck", "arm" to "Arm", "thigh" to "Thigh", "calf" to "Calf")
+}

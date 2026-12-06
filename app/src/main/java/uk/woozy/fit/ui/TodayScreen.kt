@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -96,6 +98,7 @@ fun TodayScreen(
     burnedKcal: Double? = null,
     checkIn: List<CheckInRow>? = null,
     onToggleCheckIn: (String, Boolean) -> Unit = { _, _ -> },
+    onOpenCheckIn: (String) -> Unit = {},
     refreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     name: String = "Mahesh",
@@ -336,13 +339,23 @@ fun TodayScreen(
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 SectionLabel("Sunday check-in")
                                 checkIn.forEach { row ->
+                                    // Metrics and photo open their screens (saving there ticks them); the box still ticks by hand.
+                                    val opens = row.key == "metrics" || row.key == "photo"
                                     Row(
-                                        Modifier.fillMaxWidth().tickable(role = Role.Checkbox) { onToggleCheckIn(row.key, !row.done) }.padding(vertical = 10.dp),
+                                        Modifier.fillMaxWidth().padding(vertical = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     ) {
-                                        androidx.compose.material3.Checkbox(checked = row.done, onCheckedChange = null)
-                                        HqText(row.label, 16.sp)
+                                        Box(Modifier.size(48.dp).tickable(role = Role.Checkbox, onClickLabel = if (row.done) "Untick" else "Tick") { onToggleCheckIn(row.key, !row.done) }, contentAlignment = Alignment.Center) {
+                                            androidx.compose.material3.Checkbox(checked = row.done, onCheckedChange = null)
+                                        }
+                                        Row(
+                                            Modifier.weight(1f).heightIn(min = 48.dp).tickable(role = if (opens) Role.Button else Role.Checkbox) { if (opens) onOpenCheckIn(row.key) else onToggleCheckIn(row.key, !row.done) },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            HqText(row.label, 16.sp, modifier = Modifier.weight(1f))
+                                            if (opens) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.muted)
+                                        }
                                     }
                                 }
                             }

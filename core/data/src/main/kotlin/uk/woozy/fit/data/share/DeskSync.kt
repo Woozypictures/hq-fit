@@ -112,6 +112,9 @@ object DeskSync {
         val wFrom = today.minusDays(400).atStartOfDay(zone).toInstant().toEpochMilli()
         out.put("body", JSONObject().put("weights", JSONArray(db.weights().since(wFrom).map { w ->
             JSONArray().put(w.epochMs).put(w.kg).put(w.fatPct ?: JSONObject.NULL).put(w.id).put(w.source)
+        })).put("measures", JSONArray(db.measurements().since(wFrom).map { m ->
+            // [time, part, cm, id]. Progress photos are never sent: they stay on the phone.
+            JSONArray().put(m.epochMs).put(m.part).put(m.cm).put(m.id)
         })))
         return out
     }
@@ -134,6 +137,18 @@ object DeskSync {
                 .put("f", e.foodId ?: JSONObject.NULL).put("n", slim(e.nutrients)).put("rep", e.recurringId != null))
         }
         o.put("diary", days)
+        // Every nutrient, summed per day, and the vitamin and mineral targets, for the desktop's Vitamins and minerals card.
+        val totals = JSONObject()
+        db.diary().between(from.toString(), today.toString()).groupBy { it.date }.forEach { (d, rows) ->
+            val sum = HashMap<String, Double>()
+            rows.forEach { r -> Nutrients.decode(r.nutrients).forEach { (k, v) -> sum[k] = (sum[k] ?: 0.0) + v } }
+            totals.put(d, Nutrients.encode(sum.mapValues { Math.round(it.value * 100.0) / 100.0 }))
+        }
+        o.put("totals", totals)
+        val micro = JSONObject()
+        db.targets().all().filter { it.key !in setOf("energy", "protein", "carbs", "fat", "steps", "water") && !it.key.contains("weight") && !it.key.startsWith("water_") }
+            .forEach { micro.put(it.key, JSONArray().put(it.value).put(it.kind)) }
+        o.put("microTargets", micro)
         val water = JSONObject()
         for (i in 0..13) {
             val d = today.minusDays(i.toLong())
@@ -209,6 +224,14 @@ object DeskSync {
                             db.weights().insert(WeightEntryEntity(epochMs = at, kg = Math.round(kg * 10.0) / 10.0, source = "manual", fatPct = dblOrNull(op, "fat")))
                     }
                     "weight.delete" -> db.weights().delete(op.getLong("wid"))
+                    "measure.add" -> {
+                        val part = op.getString("part"); require(part in uk.woozy.fit.data.db.Measure.PARTS) { "unknown measurement" }
+                        val cm = op.getDouble("cm"); require(cm in 10.0..300.0) { "measurement out of range" }
+                        val at = op.optLong("t", nowMs)
+                        if (db.measurements().countBetween(part, at - 60_000L, at + 60_000L) == 0)
+                            db.measurements().add(uk.woozy.fit.data.db.MeasurementEntity(epochMs = at, part = part, cm = Math.round(cm * 10.0) / 10.0))
+                    }
+                    "measure.delete" -> db.measurements().delete(op.getLong("mid"))
                     "food.create" -> food(db, JSONObject().put("food", op.getJSONObject("food").put("src", "custom")), nowMs)
                     "water.add" -> {
                         val ml = op.getInt("ml")
