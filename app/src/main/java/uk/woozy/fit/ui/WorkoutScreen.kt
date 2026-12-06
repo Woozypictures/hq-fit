@@ -242,6 +242,7 @@ fun ActiveWorkoutScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     var lastDeleted by remember { mutableStateOf<SetLogEntity?>(null) }
     var lastDup by remember { mutableStateOf<SetLogEntity?>(null) }
+    var lastMarked by remember { mutableStateOf<List<SetLogEntity>?>(null) }
     LaunchedEffect(lastDup) { if (lastDup != null) { delay(6000); lastDup = null } }
     var plateFor by remember { mutableStateOf<Double?>(null) }
     var plateBar by remember { mutableStateOf(20.0) }
@@ -371,8 +372,8 @@ fun ActiveWorkoutScreen(
     LaunchedEffect(pager.settledPage, sectionKeys.size) {
         if (sectionKeys.isNotEmpty() && pager.settledPage == finishIndex) {
             if (isDone) onLeave()
-            else if (notTicked > 0) confirmFinish = true
-            else { RestTimer.cancel(context); Sessions.finish(db, sessionId, System.currentTimeMillis()); onFinished() }
+            // A swipe can be an accident, so it always asks first, even with every set ticked.
+            else confirmFinish = true
         }
     }
 
@@ -442,7 +443,7 @@ fun ActiveWorkoutScreen(
                 onInfo = { infoFor = first.exerciseName },
                 onHistory = { onHistory(first.exerciseId) },
                 onNote = { noteFor = first.position to first.note },
-                onMarkAll = { tick(view); scope.launch { markAllDone(db, group) } },
+                onMarkAll = { tick(view); scope.launch { lastMarked = markAllDone(db, group).takeIf { it.isNotEmpty() } } },
                 plates = plates,
                 onWarmup = warm,
                 nextLine = nextLine,
@@ -615,7 +616,7 @@ fun ActiveWorkoutScreen(
                                     if (pg.size > 1) HqText("Superset", 12.sp, FontWeight.SemiBold, c.primary)
                                     pg.forEach { g -> androidx.compose.runtime.key(g.first().position) { ExerciseBlock(g) } }
                                     if (pg.size > 1 && !allDone) {
-                                        HqPillButton("Mark all supersets", onClick = { scope.launch { pg.forEach { g -> markAllDone(db, g) } } }, style = PillStyle.Tonal, modifier = Modifier.align(Alignment.CenterHorizontally))
+                                        HqPillButton("Mark all supersets", onClick = { scope.launch { lastMarked = pg.flatMap { g -> markAllDone(db, g) }.takeIf { it.isNotEmpty() } } }, style = PillStyle.Tonal, modifier = Modifier.align(Alignment.CenterHorizontally))
                                     }
                                     if (i == pages.lastIndex) {
                                         HqPillButton(
@@ -713,6 +714,17 @@ fun ActiveWorkoutScreen(
                 .padding(bottom = if (editing != null) 330.dp else if (restLeft > 0 && c.flat) 96.dp else 24.dp),
             action = "Undo",
             onAction = { lastDeleted?.let { gone -> scope.launch { db.sessions().restoreSet(gone) } }; lastDeleted = null },
+        )
+        // Mark all complete can be undone too, for a few seconds.
+        LaunchedEffect(lastMarked) { if (lastMarked != null) { kotlinx.coroutines.delay(6000); lastMarked = null } }
+        var markText by remember { mutableStateOf("") }
+        lastMarked?.let { markText = "${it.size} set${if (it.size == 1) "" else "s"} ticked" }
+        uk.woozy.fit.designsystem.GlassToast(
+            markText, lastMarked != null && lastDeleted == null && lastDup == null, backdrop, gStyleT,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                .padding(bottom = if (editing != null) 330.dp else if (restLeft > 0 && c.flat) 96.dp else 24.dp),
+            action = "Undo",
+            onAction = { lastMarked?.let { before -> scope.launch { unmarkAll(db, before) } }; lastMarked = null },
         )
         var dupText by remember { mutableStateOf("Set duplicated") }
         lastDup?.let { dupText = "Set ${it.setIndex} added" }
@@ -824,7 +836,7 @@ fun ActiveWorkoutScreen(
         SheetDialog(
             onDismissRequest = { confirmFinish = false; scope.launch { pager.animateScrollToPage((finishIndex - 1).coerceAtLeast(0)) } },
             title = "Finish workout?",
-            message = "$notTicked sets are not ticked. They will not count.",
+            message = if (notTicked > 0) "$notTicked set${if (notTicked == 1) " is" else "s are"} not ticked. They won't count." else "Every set is ticked. It goes into your history.",
             confirm = "Finish",
             onConfirm = {
                 confirmFinish = false
@@ -1356,14 +1368,25 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
 
 private enum class SectionPhase { INTRO, ACTIVE, COMPLETE }
 
-/** Ticks every remaining set of one exercise, filling the target reps where none were typed. No rest timer. */
-private suspend fun markAllDone(db: HqFitDatabase, group: List<SetLogEntity>) {
+/** Ticks every remaining set of one exercise, filling the target reps where none were typed. No rest timer.
+ *  Returns the sets as they were, so the change can be undone. */
+private suspend fun markAllDone(db: HqFitDatabase, group: List<SetLogEntity>): List<SetLogEntity> {
     val now = System.currentTimeMillis()
-    group.filter { !it.done }.forEach { set ->
+    val before = group.filter { !it.done }
+    before.forEach { set ->
         if (set.durationSec == null && set.reps == null) {
             db.sessions().updateValues(set.id, set.weightKg, set.targetRepsMax ?: set.targetRepsMin)
         }
         db.sessions().updateDone(set.id, true, now)
+    }
+    return before
+}
+
+/** Puts sets back as they were before Mark all complete. */
+private suspend fun unmarkAll(db: HqFitDatabase, before: List<SetLogEntity>) {
+    before.forEach { set ->
+        db.sessions().updateValues(set.id, set.weightKg, set.reps)
+        db.sessions().updateDone(set.id, false, set.doneAtMs)
     }
 }
 

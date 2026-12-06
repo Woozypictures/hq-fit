@@ -315,8 +315,14 @@ fun HqFitRoot(
         val backdrop = rememberGlassBackdrop()
         val gc = HqTheme.colors
         val gStyle = remember(gc) { glassStyle(gc.dark, gc.ink, gc.muted) }
-        val navInset = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + GlassNavHeight + GlassNavLift
+        // 840 dp and wider (tablet): the left glass sidebar replaces the pill, the same as HQ.
+        val wideNav = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+        var sideOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        val sideW = if (wideNav) uk.woozy.fit.designsystem.sidebarWidth(sideOpen) else 0.dp
+        val sysBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navInset = if (wideNav) sysBottom + 12.dp else sysBottom + GlassNavHeight + GlassNavLift
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
         // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
         androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
@@ -608,7 +614,7 @@ fun HqFitRoot(
         if (route in tabRoutes) {
             uk.woozy.fit.designsystem.GlassTopFade(backdrop, gc.page, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
             uk.woozy.fit.designsystem.GlassBottomFade(gc.page, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
-            GlassPillNav(
+            if (!wideNav) GlassPillNav(
                 items = barItems.map { GlassItem(it.label, it.icon) },
                 selected = tabRoutes.indexOf(route),
                 onSelect = { nav.navigateTab(tabRoutes[it]) },
@@ -712,6 +718,21 @@ fun HqFitRoot(
                     else nav.navigateTab(Routes.TRAIN)
                 },
             ),
+        )
+        }
+        // The sidebar sits beside the content on every page except a running workout, which keeps the full screen.
+        if (wideNav && route?.startsWith(Routes.WORKOUT) != true) uk.woozy.fit.designsystem.GlassSidebar(
+            width = sideW, open = sideOpen, onToggle = { sideOpen = !sideOpen },
+            items = barItems.map { GlassItem(it.label, it.icon) },
+            colours = emptyList(),
+            selected = tabRoutes.indexOf(route),
+            onSelect = { nav.navigateTab(tabRoutes[it]) },
+            subPages = { emptyList() }, selectedSub = "", onSub = {},
+            onSettings = { nav.navigate(Routes.SETTINGS) },
+            backdrop = backdrop, style = gStyle,
+            brand = "Woozy Fit",
+            actionIcon = Icons.Rounded.Add, actionLabel = "Add", onAction = { if (route !in tabRoutes) nav.navigateTab(Routes.TODAY); quickAdd = !quickAdd },
+            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterStart),
         )
         }
     }
