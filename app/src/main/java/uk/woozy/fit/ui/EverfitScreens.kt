@@ -252,7 +252,6 @@ private fun PlanCard(w: ScheduledWorkoutEntity, today: LocalDate, exercises: Int
             .padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (trailing == null) HqText("⠇", 18.sp, color = c.muted, modifier = Modifier.padding(end = 8.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             CardTitle(w.templateName, c.ink)
             if (trailing == null) Row {

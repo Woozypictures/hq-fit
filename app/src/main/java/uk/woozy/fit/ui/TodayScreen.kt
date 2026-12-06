@@ -311,7 +311,7 @@ fun TodayScreen(
                         "tasks" -> HqCard(Modifier.fillMaxWidth()) {
                             val rows = listOf(
                                 Triple("Log your meals", eaten > 0, onDiary),
-                                Triple("Drink your water", waterMl >= targets.waterMl, {}),
+                                Triple("Drink your water", waterMl >= targets.waterMl, onDiary),
                                 Triple("Weigh in", weighedToday, onScale),
                             )
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -80,7 +80,7 @@ fun SettingsScreen(
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     androidx.activity.compose.BackHandler(open.isNotEmpty() || query.isNotEmpty()) { if (open.isNotEmpty()) open = "" else query = "" }
-    val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About and design", "home" to "Home")
+    val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About", "home" to "Home")
 
     // Every row Settings can show, with extra words so search finds the setting inside each page.
     data class Entry(val group: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val words: String, val go: () -> Unit)
@@ -92,10 +92,10 @@ fun SettingsScreen(
         Entry("You and targets", Icons.Rounded.Person, "Profile", "Name and height", "name height age you", onProfile),
         Entry("You and targets", Icons.Rounded.Flag, "Targets", "Energy, macros, steps, water, nutrients", "calories kcal energy macros protein carbs fat fibre steps water nutrients goals", onTargets),
         Entry("You and targets", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
-        Entry("Data and help", Icons.Rounded.FavoriteBorder, "Health Connect", "Permissions, steps, sleep, sync", "health connect samsung watch steps sleep sync permissions", onHealth),
-        Entry("Data and help", Icons.Rounded.Backup, "Backup, restore and import", "Encrypted backups, CSV export, Cronometer import", "backup restore export csv import cronometer everfit drive", onBackup),
-        Entry("Data and help", Icons.Rounded.Link, "HQ connection", "What HQ can read from this app", "hq connection widget desktop share", onHqConnection),
-        Entry("Data and help", Icons.Rounded.Palette, "About and design", "Version, socials, design components", "about version socials instagram youtube design components gallery", { open = "advanced" }),
+        Entry("Data and connections", Icons.Rounded.FavoriteBorder, "Health Connect", "Permissions, steps, sleep, sync", "health connect samsung watch steps sleep sync permissions", onHealth),
+        Entry("Data and connections", Icons.Rounded.Backup, "Backup, restore and import", "Encrypted backups, CSV export, Cronometer import", "backup restore export csv import cronometer everfit drive", onBackup),
+        Entry("Data and connections", Icons.Rounded.Link, "HQ connection", "What HQ can read from this app", "hq connection widget desktop share", onHqConnection),
+        Entry("Data and connections", Icons.Rounded.Palette, "About", "Version and socials", "about version socials instagram youtube design components gallery", { open = "advanced" }),
     )
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -170,7 +170,7 @@ fun SettingsScreen(
             if (open == "home") HomeCardsPage()
             if (open == "advanced") {
                 HqCard(Modifier.fillMaxWidth()) { AboutBlock("Woozy Fit", "hq-fit") }
-                HqCard(Modifier.fillMaxWidth()) { HqCardlessRows { ListRow(Icons.Rounded.Palette, "Design components", "Every component, in this theme", onClick = onDesign) } }
+                // The component gallery is a build tool, so it is no longer listed here. onDesign stays for the route.
             }
         }
     }

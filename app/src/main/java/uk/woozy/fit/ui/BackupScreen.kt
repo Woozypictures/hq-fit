@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import uk.woozy.fit.designsystem.HqText
 import uk.woozy.fit.designsystem.HqTheme
 import uk.woozy.fit.designsystem.PillStyle
 import uk.woozy.fit.designsystem.SectionLabel
+import uk.woozy.fit.designsystem.tickable
 
 /** Backups, restore and CSV export. */
 @Composable
@@ -137,68 +139,6 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
             }
         }
 
-        SectionLabel("Import from Cronometer")
-        HqCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HqText("Choose the daily summary CSV from Cronometer. Each logged day becomes one entry with that day's totals. Safe to run twice.", 13.sp, color = c.muted)
-                HqPillButton("Choose daily summary file", style = PillStyle.Outline, onClick = { pickCronometer.launch(arrayOf("*/*")) })
-            }
-        }
-
-        SectionLabel("Import Feelfit weights")
-        HqCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HqText("Adds weigh-ins from Feelfit, Sept 2020 to July 2026. Feelfit cannot export, so this is a sample of days (about 200), enough for the weight chart and trend. Days that already have a weight are skipped. Safe to run twice.", 13.sp, color = c.muted)
-                HqPillButton("Import Feelfit weights", style = PillStyle.Outline, onClick = {
-                    scope.launch {
-                        message = try {
-                            val text = withContext(Dispatchers.IO) { context.assets.open("feelfit_weights.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
-                            val n = uk.woozy.fit.data.imports.FeelfitWeightsImport.import(db, text)
-                            if (n == 0) "Nothing new: those weights are already here" else "Added $n weigh-ins"
-                        } catch (e: Exception) {
-                            "Import failed: ${e.javaClass.simpleName}"
-                        }
-                    }
-                })
-            }
-        }
-
-        SectionLabel("Import Cronometer custom foods")
-        HqCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HqText("Adds the 65 custom foods from your Cronometer account (shop and restaurant items) with their label figures. Where Cronometer had no weight, one serving counts as a single unit. Safe to run twice.", 13.sp, color = c.muted)
-                HqPillButton("Import custom foods", style = PillStyle.Outline, onClick = {
-                    scope.launch {
-                        message = try {
-                            val text = withContext(Dispatchers.IO) { context.assets.open("cronometer_foods.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
-                            val n = uk.woozy.fit.data.imports.CronometerFoodsImport.import(db, text)
-                            if (n == 0) "Nothing new: those foods are already here" else "Added $n custom foods"
-                        } catch (e: Exception) {
-                            "Import failed: ${e.javaClass.simpleName}"
-                        }
-                    }
-                })
-            }
-        }
-
-        SectionLabel("Import from Everfit")
-        HqCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HqText("Adds your past Everfit strength workouts (weights and reps) so history, previous values and records work from day one. Cardio and bodyweight-only entries were not captured. Safe to run twice.", 13.sp, color = c.muted)
-                HqPillButton("Import Everfit history", style = PillStyle.Outline, onClick = {
-                    scope.launch {
-                        message = try {
-                            val text = withContext(Dispatchers.IO) { context.assets.open("everfit_history.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
-                            val n = uk.woozy.fit.data.imports.EverfitImport.import(db, text)
-                            if (n == 0) "Nothing new: Everfit history is already imported" else "Imported $n workouts from Everfit"
-                        } catch (e: Exception) {
-                            "Import failed: ${e.javaClass.simpleName}"
-                        }
-                    }
-                })
-            }
-        }
-
         SectionLabel("Export to a spreadsheet")
         HqCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -211,6 +151,81 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
                         CsvExport.sets(sessions, sessions.flatMap { db.sessions().sets(it.id) })
                     }
                 })
+            }
+        }
+
+        // One-off moves from the old apps. Folded away so the everyday backup tools come first.
+        var showOld by remember { mutableStateOf(false) }
+        HqCard(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).tickable(onClickLabel = if (showOld) "Hide old imports" else "Show old imports") { showOld = !showOld }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    HqText("Old imports", 15.sp, FontWeight.Medium)
+                    HqText("Cronometer, Feelfit and Everfit. Each is safe to run twice.", 13.sp, color = c.muted)
+                }
+                HqText(if (showOld) "Hide" else "Show", 13.sp, FontWeight.SemiBold, c.primary)
+            }
+        }
+        if (showOld) {
+            SectionLabel("Import from Cronometer")
+            HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqText("Choose the daily summary CSV from Cronometer. Each logged day becomes one entry with that day's totals. Safe to run twice.", 13.sp, color = c.muted)
+                    HqPillButton("Choose daily summary file", style = PillStyle.Outline, onClick = { pickCronometer.launch(arrayOf("*/*")) })
+                }
+            }
+
+            SectionLabel("Import Feelfit weights")
+            HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqText("Adds weigh-ins from Feelfit, Sept 2020 to July 2026. Feelfit cannot export, so this is a sample of days (about 200), enough for the weight chart and trend. Days that already have a weight are skipped. Safe to run twice.", 13.sp, color = c.muted)
+                    HqPillButton("Import Feelfit weights", style = PillStyle.Outline, onClick = {
+                        scope.launch {
+                            message = try {
+                                val text = withContext(Dispatchers.IO) { context.assets.open("feelfit_weights.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
+                                val n = uk.woozy.fit.data.imports.FeelfitWeightsImport.import(db, text)
+                                if (n == 0) "Nothing new: those weights are already here" else "Added $n weigh-ins"
+                            } catch (e: Exception) {
+                                "Import failed: ${e.javaClass.simpleName}"
+                            }
+                        }
+                    })
+                }
+            }
+
+            SectionLabel("Import Cronometer custom foods")
+            HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqText("Adds the 65 custom foods from your Cronometer account (shop and restaurant items) with their label figures. Where Cronometer had no weight, one serving counts as a single unit. Safe to run twice.", 13.sp, color = c.muted)
+                    HqPillButton("Import custom foods", style = PillStyle.Outline, onClick = {
+                        scope.launch {
+                            message = try {
+                                val text = withContext(Dispatchers.IO) { context.assets.open("cronometer_foods.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
+                                val n = uk.woozy.fit.data.imports.CronometerFoodsImport.import(db, text)
+                                if (n == 0) "Nothing new: those foods are already here" else "Added $n custom foods"
+                            } catch (e: Exception) {
+                                "Import failed: ${e.javaClass.simpleName}"
+                            }
+                        }
+                    })
+                }
+            }
+
+            SectionLabel("Import from Everfit")
+            HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqText("Adds your past Everfit strength workouts (weights and reps) so history, previous values and records work from day one. Cardio and bodyweight-only entries were not captured. Safe to run twice.", 13.sp, color = c.muted)
+                    HqPillButton("Import Everfit history", style = PillStyle.Outline, onClick = {
+                        scope.launch {
+                            message = try {
+                                val text = withContext(Dispatchers.IO) { context.assets.open("everfit_history.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
+                                val n = uk.woozy.fit.data.imports.EverfitImport.import(db, text)
+                                if (n == 0) "Nothing new: Everfit history is already imported" else "Imported $n workouts from Everfit"
+                            } catch (e: Exception) {
+                                "Import failed: ${e.javaClass.simpleName}"
+                            }
+                        }
+                    })
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
