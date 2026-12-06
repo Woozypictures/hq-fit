@@ -256,3 +256,7 @@ Not checked: anything on a real phone or tablet.
 ## Rearranging keeps the columns, 6 Dec 2026 (late)
 - On tablet and desktop, rearranging no longer switches to one column. The handle drags a card anywhere; it swaps with the card under its centre and the others glide. Shared GridDrag in Rearrange.kt (HQ and Fit), the same logic in the desktop's glue.js.
 - Checked: CI build, desktop in Playwright (drag across columns, order saved). Not checked on a real phone or tablet.
+
+## Muscle map redrawn, 6 Dec 2026 (late)
+- Muscle shapes over a body outline, with a thin gap between muscles. BodyShapes.kt is identical in both apps apart from the package line; the desktop has the same path data. All made by hq/tools/body_shapes.py: change the shapes there and regenerate all three.
+- Checked: CI build, desktop light and dark in Playwright. Not checked on a real phone or tablet.

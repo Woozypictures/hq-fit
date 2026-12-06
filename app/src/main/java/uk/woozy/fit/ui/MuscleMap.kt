@@ -122,58 +122,11 @@ fun MuscleCard(db: HqFitDatabase) {
     }
 }
 
-/** Front and back figures side by side, each region filled from [base] towards [hot] by its value (0 to 1). */
+/** Front and back figures side by side, the same shapes as HQ and the desktop (BodyShapes.kt). */
 @Composable
 fun BodyMap(values: Map<String, Float>, hot: Color, modifier: Modifier = Modifier) {
     val c = HqTheme.colors
     val base = c.track
-    val skin = lerp(c.track, c.muted, 0.18f)
-    Canvas(modifier) {
-        // Unit space: two 100 x 200 figures with a 20-unit gap, scaled to fit.
-        val u = minOf(size.width / 220f, size.height / 200f)
-        val ox = (size.width - 220f * u) / 2f
-        fun col(region: String): Color { val v = values[region] ?: 0f; return if (v <= 0f) base else lerp(base, hot, 0.25f + 0.75f * v) }
-        for (side in 0..1) {
-            val dx = ox + side * 120f * u
-            fun P(x: Float, y: Float) = Offset(dx + x * u, y * u)
-            fun oval(region: String?, cx: Float, cy: Float, rx: Float, ry: Float) =
-                drawOval(if (region == null) skin else col(region), P(cx - rx, cy - ry), Size(2 * rx * u, 2 * ry * u))
-            fun box(region: String?, l: Float, t: Float, r: Float, b: Float, rad: Float) =
-                drawRoundRect(if (region == null) skin else col(region), P(l, t), Size((r - l) * u, (b - t) * u), CornerRadius(rad * u))
-            fun poly(region: String, vararg pts: Float) {
-                val p = Path().apply { moveTo(dx + pts[0] * u, pts[1] * u); var i = 2; while (i < pts.size) { lineTo(dx + pts[i] * u, pts[i + 1] * u); i += 2 }; close() }
-                drawPath(p, col(region))
-            }
-            // Head, neck, hands, feet: plain.
-            oval(null, 50f, 14f, 10f, 12f)
-            box(null, 45f, 24f, 55f, 33f, 3f)
-            oval(null, 18f, 106f, 4f, 6f); oval(null, 82f, 106f, 4f, 6f)
-            oval(null, 42f, 194f, 6f, 4f); oval(null, 58f, 194f, 6f, 4f)
-            box(null, 37f, 94f, 63f, 104f, 5f) // pelvis
-            if (side == 0) {
-                poly("traps", 45f, 30f, 36f, 36f, 45f, 36f); poly("traps", 55f, 30f, 64f, 36f, 55f, 36f)
-                oval("shoulders", 29f, 42f, 9f, 8f); oval("shoulders", 71f, 42f, 9f, 8f)
-                box("chest", 36f, 36f, 49.3f, 56f, 6f); box("chest", 50.7f, 36f, 64f, 56f, 6f)
-                oval("biceps", 24f, 62f, 5.5f, 11f); oval("biceps", 76f, 62f, 5.5f, 11f)
-                oval("forearms", 20f, 87f, 4.8f, 13f); oval("forearms", 80f, 87f, 4.8f, 13f)
-                box("obliques", 35f, 59f, 40.5f, 92f, 4f); box("obliques", 59.5f, 59f, 65f, 92f, 4f)
-                box("abs", 41.5f, 58f, 58.5f, 93f, 5f)
-                oval("adductors", 47.6f, 114f, 2.6f, 12f); oval("adductors", 52.4f, 114f, 2.6f, 12f)
-                oval("quads", 41.5f, 126f, 7.5f, 22f); oval("quads", 58.5f, 126f, 7.5f, 22f)
-                oval(null, 42f, 151f, 4.5f, 3.5f); oval(null, 58f, 151f, 4.5f, 3.5f) // knees
-                oval("calves", 42f, 172f, 5.5f, 16f); oval("calves", 58f, 172f, 5.5f, 16f)
-            } else {
-                box("upperback", 37f, 42f, 63f, 62f, 6f)
-                poly("traps", 50f, 27f, 35f, 38f, 50f, 60f, 65f, 38f)
-                oval("shoulders", 29f, 42f, 9f, 8f); oval("shoulders", 71f, 42f, 9f, 8f)
-                poly("lats", 36f, 50f, 46f, 62f, 45f, 84f, 38f, 78f, 34f, 62f); poly("lats", 64f, 50f, 54f, 62f, 55f, 84f, 62f, 78f, 66f, 62f)
-                box("lowerback", 44f, 70f, 56f, 93f, 4f)
-                oval("triceps", 24f, 61f, 5.5f, 11f); oval("triceps", 76f, 61f, 5.5f, 11f)
-                oval("forearms", 20f, 87f, 4.8f, 13f); oval("forearms", 80f, 87f, 4.8f, 13f)
-                oval("glutes", 43f, 104f, 8f, 9f); oval("glutes", 57f, 104f, 8f, 9f)
-                oval("hamstrings", 42f, 133f, 7f, 19f); oval("hamstrings", 58f, 133f, 7f, 19f)
-                oval("calves", 42f, 170f, 6.5f, 14f); oval("calves", 58f, 170f, 6.5f, 14f)
-            }
-        }
-    }
+    val skin = lerp(c.card, c.track, 0.5f)
+    Canvas(modifier) { drawBodyMap(values, hot, skin, base, c.card) }
 }
