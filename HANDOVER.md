@@ -252,3 +252,7 @@ Not checked: no phone or tablet test.
 
 Checked: CI green; desktop in Playwright; emulator screenshots (62 screens, phone and tablet).
 Not checked: anything on a real phone or tablet.
+
+## Rearranging keeps the columns, 6 Dec 2026 (late)
+- On tablet and desktop, rearranging no longer switches to one column. The handle drags a card anywhere; it swaps with the card under its centre and the others glide. Shared GridDrag in Rearrange.kt (HQ and Fit), the same logic in the desktop's glue.js.
+- Checked: CI build, desktop in Playwright (drag across columns, order saved). Not checked on a real phone or tablet.

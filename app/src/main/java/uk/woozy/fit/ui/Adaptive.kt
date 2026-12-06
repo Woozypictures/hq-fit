@@ -160,8 +160,8 @@ fun rememberCardPrefs(page: String, defaults: List<String>): CardPrefs {
 
 /**
  * HQ's rearranging, for HQ Fit pages. Long-press any card to start: cards wiggle, a handle in the top corner drags a
- * card up or down, and each card can be hidden (hidden cards are listed at the bottom to show again). Tap Done to
- * finish. On a wide screen the cards sit in two columns, except while rearranging, when they line up in one.
+ * card anywhere, and each card can be hidden (hidden cards are listed at the bottom to show again). Tap Done to
+ * finish. On a wide screen the cards sit in two columns, and stay that way while rearranging.
  * [available] leaves out cards that have nothing to show right now (they keep their place in the order).
  */
 @Composable
@@ -175,28 +175,25 @@ fun CardColumn(
 ) {
     val c = HqTheme.colors
     val vis = prefs.order.filter { it !in prefs.hidden && available(it) }
-    val heights = remember { mutableStateMapOf<String, Int>() }
-    var dragging by remember { mutableStateOf<String?>(null) }
-    var offset by remember { mutableStateOf(0f) }
-    val gap = with(LocalDensity.current) { 16.dp.toPx() }
+    val grid = remember { GridDrag() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     fun settle() {
         scope.launch {
-            androidx.compose.animation.core.animate(offset, 0f, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) { v, _ -> offset = v }
-            dragging = null
+            grid.settle()
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
         }
     }
 
     @Composable
     fun one(key: String) {
-        val isDragging = dragging == key
-        // No wiggle: the card you pick up lifts and tilts, the others glide out of the way on springs.
+        val isDragging = grid.key == key
+        // No wiggle: the card you pick up lifts, tilts and follows the finger anywhere, across columns too; the others
+        // glide out of the way on springs.
         Box(
-            Modifier.onSizeChanged { heights[key] = it.height }
+            Modifier.gridSlot(grid, key)
                 .animatePlacement(editing && !isDragging)
-                .liftWhileDragging(isDragging) { if (dragging == key) offset else 0f }
+                .liftWhileDragging(isDragging) { if (grid.key == key) grid.offset else Offset.Zero }
                 .zIndex(if (isDragging) 1f else 0f)
                 .then(if (!editing) Modifier.onLongPress { onEditing(true) } else Modifier),
         ) {
@@ -212,29 +209,19 @@ fun CardColumn(
                 Box(
                     Modifier.size(44.dp).clip(CircleShape).background(c.card.copy(alpha = 0.92f)).pointerInput(key) {
                         detectDragGestures(
-                            onDragStart = { dragging = key; offset = 0f; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                            onDragStart = { grid.start(key); haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
                             onDragEnd = { settle() },
                             onDragCancel = { settle() },
                         ) { change, drag ->
                             change.consume()
-                            offset += drag.y
-                            val now = prefs.order.filter { it !in prefs.hidden && available(it) }
-                            val i = now.indexOf(key)
-                            val other = when {
-                                offset > 0 && i < now.lastIndex -> now[i + 1]
-                                offset < 0 && i > 0 -> now[i - 1]
-                                else -> null
-                            }
+                            grid.offset += drag
+                            val other = grid.target(prefs.order.filter { it !in prefs.hidden && available(it) })
                             if (other != null) {
-                                val oh = (heights[other] ?: 0) + gap
-                                if (kotlin.math.abs(offset) > oh / 2) {
-                                    val o = prefs.order.toMutableList()
-                                    val a = o.indexOf(key); val b = o.indexOf(other)
-                                    o.removeAt(a); o.add(b, key)
-                                    prefs.saveOrder(o)
-                                    offset += if (offset > 0) -oh else oh
-                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                }
+                                val o = prefs.order.toMutableList()
+                                val a = o.indexOf(key); val b = o.indexOf(other)
+                                o.removeAt(a); o.add(b, key)
+                                prefs.saveOrder(o)
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                             }
                         }
                     },
@@ -249,8 +236,9 @@ fun CardColumn(
         if (editing) {
             HqText("Drag the handle to move a card. Tap the eye to hide one. Tap Done when finished.", 12.sp, color = c.muted)
         }
-        if (isWide() && !editing) {
-            // Two columns: each card goes in the shorter one, in order, and an empty card takes no slot. Same as HQ.
+        if (isWide()) {
+            // Two columns, kept while rearranging so a card can be dragged into the other one. Each card goes in the
+            // shorter column, in order, and an empty card takes no slot. Same as HQ.
             Masonry(2, 16.dp, 16.dp, Modifier.fillMaxWidth()) {
                 vis.forEach { k -> androidx.compose.runtime.key(k) { one(k) } }
             }
