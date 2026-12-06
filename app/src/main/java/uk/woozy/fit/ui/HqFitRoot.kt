@@ -329,7 +329,7 @@ fun HqFitRoot(
             popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
         ) {
             capped(Routes.TODAY) {
-                HomeScaleListener(db) { kg -> toastText = "\u2696\uFE0F Weighed ${"%.1f".format(kg)} kg, saved"; refreshToast = System.currentTimeMillis() }
+                HomeScaleListener(db) { kg -> toastText = "Weighed ${"%.1f".format(kg)} kg, saved"; refreshToast = System.currentTimeMillis() }
                 TodayScreen(
                     name = remember { ProfilePrefs.name(syncContext) },
                     onPlace = { key ->
@@ -362,10 +362,12 @@ fun HqFitRoot(
                     onRefresh = {
                         scope.launch {
                             refreshing = true
-                            runCatching { uk.woozy.fit.health.HealthSync.run(syncContext, db, uk.woozy.fit.health.HealthGateway(syncContext)) }
+                            val ok = runCatching { uk.woozy.fit.health.HealthSync.run(syncContext, db, uk.woozy.fit.health.HealthGateway(syncContext)) }.isSuccess
                             refreshTick++
                             refreshing = false
-                            toastText = "Last refreshed " + java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.LocalTime.now())
+                            // Only claim "refreshed" when the Health Connect read worked.
+                            toastText = if (ok && problem == null) "Refreshed " + java.time.format.DateTimeFormatter.ofPattern("HH:mm").format(java.time.LocalTime.now())
+                                else "Health Connect didn't refresh. Showing saved data."
                             refreshToast = System.currentTimeMillis()
                         }
                     },
@@ -691,21 +693,21 @@ fun HqFitRoot(
                 GlassMenuItem("Add water", Icons.Rounded.WaterDrop) {
                     quickAdd = false
                     scope.launch { db.water().insert(WaterEntryEntity(epochMs = System.currentTimeMillis(), ml = targets.waterGlassMl)) }
-                    // Show it: go to Home, scroll to Water and flash it, and say what was added.
+                    // Show it: go to Home, scroll to Water and flash it, and offer Undo.
                     if (route != Routes.TODAY) nav.navigateTab(Routes.TODAY)
                     waterFocus = System.currentTimeMillis()
-                    toastText = "\uD83D\uDCA7 ${targets.waterGlassMl} ml of water added"
-                    refreshToast = System.currentTimeMillis()
+                    undoHost.offer("${targets.waterGlassMl} ml of water added") { undoWater(db, syncContext, dayFrom, dayTo) }
                 },
                 GlassMenuItem("Quick add", Icons.Rounded.EditNote) {
                     quickAdd = false
                     nav.navigate("${Routes.ADD}/${guessMeal(java.time.LocalTime.now().hour).key}/$todayText?quick=true")
                 },
-                GlassMenuItem("Start workout", Icons.Rounded.PlayArrow) {
+                GlassMenuItem(if (active != null) "Back to workout" else "Today's workout", Icons.Rounded.PlayArrow) {
                     quickAdd = false
                     val a = active
                     if (a != null) nav.navigate("${Routes.WORKOUT}/${a.id}")
-                    else if (todays != null) startOrResume(todays)
+                    // Open today's workout first (it has Start), so a stray tap never starts a timed session.
+                    else if (todays != null) nav.navigate("${Routes.PREVIEW}/${todays.id}")
                     else nav.navigateTab(Routes.TRAIN)
                 },
             ),

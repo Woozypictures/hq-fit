@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -138,6 +139,21 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
         value = db.nutrients().all().associate { it.key to (it.name to it.unit) }
     }
     var editing by remember { mutableStateOf<DiaryEntryEntity?>(null) }
+    var picking by remember { mutableStateOf(false) }
+    if (picking) {
+        val utc = java.time.ZoneOffset.UTC
+        val state = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(utc).toInstant().toEpochMilli())
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = { picking = false },
+            confirmButton = {
+                HqPillButton("Go to day", onClick = {
+                    state.selectedDateMillis?.let { dateText = java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate().toString() }
+                    picking = false
+                }, modifier = Modifier.padding(end = 12.dp, bottom = 8.dp))
+            },
+            dismissButton = { HqPillButton("Cancel", onClick = { picking = false }, style = PillStyle.Tonal, modifier = Modifier.padding(end = 8.dp, bottom = 8.dp)) },
+        ) { androidx.compose.material3.DatePicker(state) }
+    }
 
     val totals = Diary.totals(entries)
     val eaten = totals[Nutrients.ENERGY] ?: 0.0
@@ -152,9 +168,12 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                 Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Previous day", tint = c.ink,
                 modifier = Modifier.size(48.dp).clickable(role = Role.Button) { dateText = date.minusDays(1).toString() }.padding(12.dp),
             )
+            // Tap the date to jump to any day.
             HqText(
                 if (date == LocalDate.now()) "Today" else date.format(longDate),
-                16.sp, FontWeight.SemiBold, c.primary, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                16.sp, FontWeight.SemiBold, c.primary,
+                Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Pick a date") { picking = true }.wrapContentHeight(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
             Icon(
                 Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next day", tint = c.ink,
@@ -202,17 +221,13 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
         var waterOpen by rememberSaveable { mutableStateOf(false) }
         HqCard(Modifier.fillMaxWidth()) {
             Column {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(56.dp).clickable(role = Role.Button, onClickLabel = "Add ${targets.waterGlassMl} ml of water") {
-                            scope.launch { db.water().insert(WaterEntryEntity(epochMs = waterStamp(date), ml = targets.waterGlassMl)) }
-                        },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Rounded.WaterDrop, contentDescription = "Add water", tint = c.carbs, modifier = Modifier.size(22.dp)) }
-                    Row(
-                        Modifier.weight(1f).heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = if (waterOpen) "Collapse water" else "Expand water") { waterOpen = !waterOpen }.padding(end = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                // The whole row opens the water card; adding is done with the buttons inside, so a stray tap never adds water.
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClickLabel = if (waterOpen) "Collapse water" else "Expand water") { waterOpen = !waterOpen },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = c.carbs, modifier = Modifier.size(22.dp)) }
+                    Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         HqText("Water", 16.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         HqText("${formatWhole(waterMl.toDouble())} / ${formatWhole(targets.waterMl.toDouble())} ml", 14.sp, color = c.muted)
                         Spacer(Modifier.size(4.dp))
@@ -303,7 +318,7 @@ private fun EntrySheet(db: HqFitDatabase, entry: DiaryEntryEntity, names: Map<St
             HqText(entry.name, 20.sp, FontWeight.Bold, maxLines = 3)
             if (entry.grams != null) {
                 OutlinedTextField(
-                    value = grams, onValueChange = { grams = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    value = grams, onValueChange = { grams = decimalText(it) },
                     label = { HqText("Amount (g)", 13.sp, color = c.muted) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
@@ -634,7 +649,7 @@ internal fun AmountSheet(
             if (food.brand.isNotBlank()) HqText(food.brand, 14.sp, color = c.muted, maxLines = 1)
             if (food.incomplete) HqText("Incomplete data: the source left out some figures, so totals may be low.", 13.sp, color = c.muted)
             OutlinedTextField(
-                value = grams, onValueChange = { grams = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                value = grams, onValueChange = { grams = decimalText(it) },
                 label = { HqText("Amount (g)", 13.sp, color = c.muted) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
             )
@@ -683,7 +698,9 @@ private fun QuickAddSheet(db: HqFitDatabase, meal: Meal, date: String, onDismiss
             NumberField("Carbs (g)", cb) { cb = it }
             NumberField("Fat (g)", f) { f = it }
             HqText("Leave calories empty to work them out from protein, carbs and fat.", 12.sp, color = c.muted)
-            HqPillButton("Add", onClick = {
+            val anyNumber = listOf(kcal, p, cb, f).any { (it.toDoubleOrNull() ?: 0.0) > 0 }
+            if (!anyNumber) HqText("Enter calories or at least one macro to add it.", 13.sp, color = c.muted)
+            HqPillButton("Add", enabled = anyNumber, onClick = {
                 val map = buildMap {
                     kcal.toDoubleOrNull()?.let { put(Nutrients.ENERGY, it) }
                     p.toDoubleOrNull()?.let { put(Nutrients.PROTEIN, it) }
@@ -703,7 +720,7 @@ private fun QuickAddSheet(db: HqFitDatabase, meal: Meal, date: String, onDismiss
 fun NumberField(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
-        onValueChange = { onChange(it.filter { ch -> ch.isDigit() || ch == '.' }) },
+        onValueChange = { onChange(decimalText(it)) },
         label = { HqText(label, 13.sp, color = HqTheme.colors.muted) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
@@ -746,7 +763,8 @@ fun CustomFoodScreen(db: HqFitDatabase, barcode: String?, onBack: () -> Unit) {
             Spacer(Modifier.height(4.dp))
         }
         Column(Modifier.padding(16.dp)) {
-            HqPillButton("Save food", onClick = {
+            if (name.isBlank()) HqText("Give the food a name to save it.", 13.sp, color = c.muted, modifier = Modifier.padding(bottom = 8.dp))
+            HqPillButton("Save food", enabled = name.isNotBlank(), onClick = {
                 if (name.isNotBlank()) {
                     val per = values.value.mapNotNull { (k, v) -> v.toDoubleOrNull()?.let { k to it } }.toMap()
                     val withEnergy = if ((per[Nutrients.ENERGY] ?: 0.0) > 0) per else per + (Nutrients.ENERGY to Nutrients.energyFromMacros(per))

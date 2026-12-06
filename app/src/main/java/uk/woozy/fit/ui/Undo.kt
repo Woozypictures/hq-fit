@@ -11,3 +11,13 @@ class UndoHost(private val show: (String, suspend () -> Unit) -> Unit) {
 }
 
 val LocalUndo = staticCompositionLocalOf { UndoHost { _, _ -> } }
+
+/**
+ * Cleans a typed amount: a comma counts as a decimal point ("1,5" is 1.5) and only the first point is kept,
+ * so a stray comma never turns 1.5 g into 15 g.
+ */
+fun decimalText(raw: String): String {
+    val t = raw.replace(',', '.').filter { it.isDigit() || it == '.' }
+    val i = t.indexOf('.')
+    return if (i < 0) t else t.substring(0, i + 1) + t.substring(i + 1).replace(".", "")
+}
