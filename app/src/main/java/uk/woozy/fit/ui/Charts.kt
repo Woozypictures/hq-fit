@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import kotlin.math.roundToLong
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +38,10 @@ fun LineChart(points: List<DayValue>, goal: Double?, unit: String, modifier: Mod
             HqText("%.1f %s".format(java.util.Locale.UK, hi, unit), 12.sp, color = c.muted)
             if (goal != null) HqText("goal %.0f %s".format(java.util.Locale.UK, goal, unit), 12.sp, color = c.muted)
         }
-        Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+        val sorted0 = points.sortedBy { it.day }
+        val desc = "Chart of ${points.size} readings from %.1f to %.1f %s, latest %.1f".format(java.util.Locale.UK, points.minOf { it.value }, points.maxOf { it.value }, unit, sorted0.last().value) +
+            (goal?.let { ", goal %.0f".format(java.util.Locale.UK, it) } ?: "")
+        Canvas(Modifier.fillMaxWidth().height(150.dp).semantics { contentDescription = desc }) {
             val w = size.width
             val h = size.height
             fun px(d: Double) = (((d - x0) / (x1 - x0)) * (w - 12f) + 6f).toFloat()
@@ -74,7 +80,8 @@ fun BarChart(values: List<Double>, labels: List<String>, target: Double? = null,
     if (values.isEmpty()) return
     val top = maxOf(values.max(), target ?: 0.0, 1.0)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(120.dp)) {
+        val desc = labels.zip(values).joinToString(", ") { (l, v) -> "$l ${v.roundToLong()}" } + (target?.let { ", target ${it.roundToLong()}" } ?: "")
+        Canvas(Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = desc }) {
             val slot = size.width / values.size
             val barW = slot * 0.62f
             values.forEachIndexed { i, v ->
@@ -108,7 +115,8 @@ fun StackedMacroChart(days: List<MacroDay>, labels: List<String>, target: Double
     if (days.isEmpty()) return
     val top = maxOf(days.maxOf { it.kcal }, target ?: 0.0, 1.0)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Canvas(Modifier.fillMaxWidth().height(140.dp)) {
+        val desc = labels.zip(days).joinToString(", ") { (l, d) -> "$l ${d.kcal.roundToLong()} kcal" } + (target?.let { ", target ${it.roundToLong()}" } ?: "")
+        Canvas(Modifier.fillMaxWidth().height(140.dp).semantics { contentDescription = desc }) {
             val slot = size.width / days.size
             val barW = slot * 0.62f
             days.forEachIndexed { i, d ->

@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -79,9 +80,16 @@ fun MuscleCard(db: HqFitDatabase) {
                 d.week.lastHit.mapValues { (_, at) -> (1f - (now - at) / (72f * 3_600_000f)).coerceIn(0f, 1f) }
             } else load.sets.mapValues { (_, v) -> (v / full).toFloat().coerceIn(0f, 1f) }
             val hot = if (tab == 2) c.warn else c.primary
-            BodyMap(values, hot, Modifier.fillMaxWidth().aspectRatio(1.3f))
+            // The lines below say the same in words, so the drawing itself is skipped by screen readers.
+            BodyMap(values, hot, Modifier.fillMaxWidth().aspectRatio(1.3f).clearAndSetSemantics { })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
                 HqText("Front", 12.sp, color = c.muted); HqText("Back", 12.sp, color = c.muted)
+            }
+            // Key: what the shading means on this view. Same as HQ and the desktop.
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HqText(if (tab == 2) "Rested" else "None", 12.sp, color = c.muted)
+                Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.track, androidx.compose.ui.graphics.lerp(c.track, hot, 0.25f), hot))))
+                HqText(when (tab) { 0 -> "10+ sets"; 1 -> "10+ sets a week"; else -> "Just trained" }, 12.sp, color = c.muted)
             }
             if (tab == 2) {
                 val recovering = d.week.lastHit.filter { now - it.value < 48 * 3_600_000L }.keys.sortedByDescending { d.week.lastHit[it] }.map { Muscles.NAMES[it] ?: it }

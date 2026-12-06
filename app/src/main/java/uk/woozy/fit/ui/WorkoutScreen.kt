@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -936,7 +939,14 @@ private fun ExerciseCard(
                                 }
                             },
                         ) {
-                            Box(Modifier.background(c.card).combinedClickable(onClick = {}, onLongClick = { setMenu = true })) {
+                            // Swiping is hidden, so the same actions are in the long-press menu and offered to screen readers.
+                            Box(Modifier.background(c.card).combinedClickable(onClick = {}, onLongClick = { setMenu = true }, onLongClickLabel = "Set options")
+                                .semantics {
+                                    customActions = listOfNotNull(
+                                        CustomAccessibilityAction("Duplicate set") { onDuplicateSet(set); true },
+                                        if (group.size > 1) CustomAccessibilityAction("Delete set") { onDeleteSet(set); true } else null,
+                                    )
+                                }) {
                                 SetRow(
                                     number = when (set.setType) { "warmup" -> "W"; "drop" -> "D"; "failure" -> "F"; else -> set.setIndex.toString() },
                                     previous = previous[set.exerciseId to set.setIndex].orEmpty() + (set.rpe?.let { "  @${NumberEntry.format(it)}" } ?: ""),
@@ -955,6 +965,8 @@ private fun ExerciseCard(
                                     onPreviousClick = if (prevVals[set.exerciseId to set.setIndex]?.first != null) ({ onCopyPrevious(set) }) else null,
                                 )
                                 uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = setMenu, onDismissRequest = { setMenu = false }) {
+                                    uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Duplicate set", 15.sp) }, onClick = { setMenu = false; onDuplicateSet(set) })
+                                    if (group.size > 1) uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Delete set", 15.sp, color = c.warn) }, onClick = { setMenu = false; onDeleteSet(set) })
                                     listOf("normal" to "Normal set", "warmup" to "Warm-up set", "drop" to "Drop set", "failure" to "Failure set").forEach { (k, label) ->
                                         uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText(label, 15.sp) }, onClick = { setMenu = false; onSetType(set, k) })
                                     }
