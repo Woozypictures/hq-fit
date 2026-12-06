@@ -257,6 +257,12 @@ fun HqFitRoot(
     var quickAdd by remember { mutableStateOf(false) }
     var refreshToast by remember { mutableStateOf(0L) }
     var toastText by remember { mutableStateOf("") }
+    // App-wide Undo: deletes anywhere offer it here (see Undo.kt).
+    var undoText by remember { mutableStateOf("") }
+    var undoAction by remember { mutableStateOf<(suspend () -> Unit)?>(null) }
+    var undoTick by remember { mutableStateOf(0L) }
+    val undoHost = remember { UndoHost { text, act -> undoText = text; undoAction = act; undoTick = System.nanoTime() } }
+    LaunchedEffect(undoTick) { if (undoTick > 0) { kotlinx.coroutines.delay(6000); undoAction = null } }
     var waterFocus by remember { mutableStateOf(0L) }
     val calendarFlow = remember(db, today) {
         db.schedule().observeBetween(today.with(DayOfWeek.MONDAY).toString(), today.plusDays(70).toString())
@@ -273,6 +279,7 @@ fun HqFitRoot(
     }
     // Reload targets whenever the screen changes, so an edit in Targets shows straight away.
     val targets = rememberTargets(db, route)
+    LaunchedEffect(route) { BodyGoal.load(db) }
     val todayText = today.toString()
     val dayFlow = remember(db, todayText) { db.diary().observeDay(todayText) }
     val dayEntries by dayFlow.collectAsState(initial = emptyList())
@@ -313,7 +320,7 @@ fun HqFitRoot(
         androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
-        androidx.compose.runtime.CompositionLocalProvider(LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse) {
         NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize().nestedScroll(titleCollapse.connection),
             // Snappy with a slight transition: a short crossfade.
             enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)) },
@@ -660,8 +667,15 @@ fun HqFitRoot(
             }
         }
         if (route in tabRoutes) uk.woozy.fit.designsystem.GlassToast(
-            toastText, showToast, backdrop, gStyle,
+            toastText, showToast && undoAction == null, backdrop, gStyle,
             Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = navInset + 12.dp),
+        )
+        uk.woozy.fit.designsystem.GlassToast(
+            undoText, undoAction != null, backdrop, gStyle,
+            if (route in tabRoutes) Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = navInset + 12.dp)
+            else Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp),
+            action = "Undo",
+            onAction = { val a = undoAction; undoAction = null; if (a != null) scope.launch { a() } },
         )
         if (route in tabRoutes) uk.woozy.fit.designsystem.GlassPopupMenu(
             visible = quickAdd, onDismiss = { quickAdd = false }, backdrop = backdrop, style = gStyle, bottomInset = navInset,

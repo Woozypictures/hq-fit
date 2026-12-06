@@ -166,7 +166,11 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 // ---------------------------------------------------------------- buttons
 
-enum class PillStyle { Filled, Outline, OnGradient }
+/**
+ * Filled: the main action. Outline: a second action. Tonal: a small inline action (replaces plain text buttons).
+ * Danger: a delete or other action that removes something.
+ */
+enum class PillStyle { Filled, Outline, OnGradient, Tonal, Danger }
 
 /** Pill button: 48 dp tall, fully rounded. */
 @Composable
@@ -184,8 +188,14 @@ fun HqPillButton(
         PillStyle.Filled -> { background = c.primary; foreground = c.onPrimary }
         PillStyle.Outline -> { background = Color.Transparent; foreground = c.primary }
         PillStyle.OnGradient -> { background = c.onGradient; foreground = c.gradientStart }
+        PillStyle.Tonal -> { background = c.primary.copy(alpha = 0.10f); foreground = c.primary }
+        PillStyle.Danger -> { background = Color.Transparent; foreground = c.warn }
     }
-    val outline = if (style == PillStyle.Outline) Modifier.border(1.5.dp, c.primary, CircleShape) else Modifier
+    val outline = when (style) {
+        PillStyle.Outline -> Modifier.border(1.5.dp, c.primary, CircleShape)
+        PillStyle.Danger -> Modifier.border(1.5.dp, c.warn, CircleShape)
+        else -> Modifier
+    }
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
@@ -194,10 +204,31 @@ fun HqPillButton(
             .background(background)
             .then(outline)
             .pressable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = if (style == PillStyle.Tonal) 16.dp else 24.dp),
         contentAlignment = Alignment.Center,
     ) {
         HqText(text, 15.sp, FontWeight.SemiBold, foreground, maxLines = 1)
+    }
+}
+
+/**
+ * The one chip used for picking among several options (meals, ranges, filters). Filled when chosen, a haptic tick on
+ * tap, and announced as selected or not. Same shape and sizes as HQ's chip.
+ */
+@Composable
+fun HqChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = HqTheme.colors
+    val view = androidx.compose.ui.platform.LocalView.current
+    Box(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .clip(CircleShape)
+            .background(if (selected) c.primary else c.track)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = { crispTick(view); onClick() })
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        HqText(text, 14.sp, FontWeight.SemiBold, if (selected) c.onPrimary else c.ink, maxLines = 1)
     }
 }
 
@@ -210,6 +241,7 @@ fun SegmentedChoice(
     modifier: Modifier = Modifier,
 ) {
     val c = HqTheme.colors
+    val view = androidx.compose.ui.platform.LocalView.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -226,7 +258,7 @@ fun SegmentedChoice(
                     .heightIn(min = 40.dp)
                     .clip(CircleShape)
                     .background(if (on) c.primary else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(i) }),
+                    .selectable(selected = on, role = Role.RadioButton, onClick = { crispTick(view); onSelect(i) }),
                 contentAlignment = Alignment.Center,
             ) {
                 HqText(label, 14.sp, FontWeight.SemiBold, if (on) c.onPrimary else c.muted)

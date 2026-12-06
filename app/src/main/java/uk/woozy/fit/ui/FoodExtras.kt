@@ -193,7 +193,7 @@ fun TargetsEditorScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val values = remember { mutableStateOf(existing.mapValues { NumberEntry.format(it.value.value) }) }
     val kinds = remember { mutableStateOf(existing.mapValues { it.value.kind }) }
     var saved by remember { mutableStateOf(false) }
-    val core = listOf("energy" to "Energy (kcal)", "protein" to "Protein (g)", "carbs" to "Net carbs (g)", "fat" to "Fat (g)", "steps" to "Steps", "water_glasses" to "Water glasses a day", "water_glass_ml" to "Millilitres per glass")
+    val core = listOf("energy" to "Energy (kcal)", "protein" to "Protein (g)", "carbs" to "Net carbs (g)", "fat" to "Fat (g)", "steps" to "Steps", "goal_weight" to "Goal weight (kg)", "water_glasses" to "Water glasses a day", "water_glass_ml" to "Millilitres per glass")
     val coreKeys = core.map { it.first }.toSet()
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {

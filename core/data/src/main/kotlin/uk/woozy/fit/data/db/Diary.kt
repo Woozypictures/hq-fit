@@ -44,10 +44,41 @@ object Diary {
         db.diary().update(entryId, grams, Nutrients.encode(scaled), meal.key)
     }
 
+    /**
+     * A day where a repeating food was deleted is remembered, so opening that day again doesn't add it back.
+     * Stored as an inactive recurring_food row (foodId = -rule id, meal = SKIP) so no schema change is needed.
+     */
+    const val SKIP = "skip"
+
+    /** What [delete] removed, so [restore] can put it back exactly. */
+    data class Removed(val entry: DiaryEntryEntity, val stoppedRule: Boolean)
+
+    /**
+     * Deletes a diary entry. A repeating food is skipped for that day only, or stopped for good when [stopRepeat].
+     * Returns null when the entry no longer exists.
+     */
+    suspend fun delete(db: HqFitDatabase, entryId: Long, stopRepeat: Boolean = false): Removed? {
+        val e = db.diary().get(entryId) ?: return null
+        val rule = e.recurringId
+        if (rule != null) {
+            if (stopRepeat) db.recurring().stop(rule)
+            else db.recurring().insert(RecurringFoodEntity(foodId = -rule, grams = 0.0, meal = SKIP, active = false, fromDate = e.date))
+        }
+        db.diary().delete(entryId)
+        return Removed(e, stopRepeat && rule != null)
+    }
+
+    /** Undo for [delete]: the same entry with the same id, and the repeat switched back on if it was stopped. */
+    suspend fun restore(db: HqFitDatabase, r: Removed) {
+        if (db.diary().get(r.entry.id) == null) db.diary().insert(r.entry)
+        if (r.stoppedRule) r.entry.recurringId?.let { db.recurring().resume(it) }
+    }
+
     /** Adds today's automatic entries once per rule per day. Safe to call every time the diary opens. */
     suspend fun applyRepeats(db: HqFitDatabase, date: String, nowMs: Long) {
+        val skipped = db.recurring().all().filter { it.meal == SKIP && it.fromDate == date }.map { -it.foodId }.toSet()
         db.recurring().activeOn(date).forEach { rule ->
-            if (db.diary().countForRule(date, rule.id) == 0) {
+            if (rule.id !in skipped && db.diary().countForRule(date, rule.id) == 0) {
                 val food = db.foods().get(rule.foodId) ?: return@forEach
                 log(db, food, rule.grams, date, Meal.fromKey(rule.meal), nowMs, recurringId = rule.id)
             }

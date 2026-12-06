@@ -528,6 +528,12 @@ interface RecurringDao {
 
     @Query("UPDATE recurring_food SET active = 0 WHERE id = :id")
     suspend fun stop(id: Long)
+
+    @Query("UPDATE recurring_food SET active = 1 WHERE id = :id")
+    suspend fun resume(id: Long)
+
+    @Query("SELECT * FROM recurring_food WHERE id = :id")
+    suspend fun get(id: Long): RecurringFoodEntity?
 }
 
 @Dao

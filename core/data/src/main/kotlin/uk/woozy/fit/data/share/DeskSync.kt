@@ -201,7 +201,7 @@ object DeskSync {
                         val e = db.diary().get(eid) ?: error("entry not found")
                         Diary.changeAmount(db, eid, dblOrNull(op, "g") ?: e.grams ?: 0.0, Meal.fromKey(op.optString("meal", e.meal)))
                     }
-                    "food.delete" -> db.diary().delete(op.getLong("eid"))
+                    "food.delete" -> Diary.delete(db, op.getLong("eid"), stopRepeat = op.optBoolean("stop"))
                     "weight.add" -> {
                         val kg = op.getDouble("kg"); require(kg in 20.0..400.0) { "weight out of range" }
                         val at = op.optLong("t", nowMs)

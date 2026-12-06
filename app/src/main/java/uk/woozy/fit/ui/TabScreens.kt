@@ -99,7 +99,13 @@ private data class ProgressData(
     val firstKg: Double? = null, val firstDate: LocalDate? = null, val kg30: Double? = null, val kg7: Double? = null, val lastDate: LocalDate? = null,
 )
 
-internal const val GOAL_KG = 80.0
+/** Goal weight, set in Settings > Targets ("Goal weight (kg)"). 80 kg until one is saved. */
+internal object BodyGoal {
+    var kg by androidx.compose.runtime.mutableStateOf(80.0)
+    suspend fun load(db: uk.woozy.fit.data.db.HqFitDatabase) {
+        db.targets().all().firstOrNull { it.key == "goal_weight" }?.value?.takeIf { it in 30.0..300.0 }?.let { kg = it }
+    }
+}
 
 private suspend fun loadProgress(db: HqFitDatabase): ProgressData {
     val zone = ZoneId.systemDefault()
@@ -111,7 +117,7 @@ private suspend fun loadProgress(db: HqFitDatabase): ProgressData {
     val recent = weights.filter { it.day >= weights.maxOfOrNull { w -> w.day }?.minus(60.0) ?: 0.0 }
     val slope = Trend.slopePerDay(recent)
     val latest = all.firstOrNull()?.kg
-    val goalDate = if (latest != null && slope != null) Trend.daysToGoal(latest, slope, GOAL_KG)?.takeIf { it < 1500 }?.let { today.plusDays(it.toLong()) } else null
+    val goalDate = if (latest != null && slope != null) Trend.daysToGoal(latest, slope, BodyGoal.kg)?.takeIf { it < 1500 }?.let { today.plusDays(it.toLong()) } else null
 
     val days = (13 downTo 0).map { today.minusDays(it.toLong()) }
     // Average of logged days, this week (last 7 days) against the 7 before.
@@ -216,7 +222,7 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                 val start = d.firstKg ?: d.latestKg
 
-                                                val done = ((start - d.latestKg) / (start - GOAL_KG).let { if (it == 0.0) 1.0 else it }).toFloat().coerceIn(0f, 1f)
+                                                val done = ((start - d.latestKg) / (start - BodyGoal.kg).let { if (it == 0.0) 1.0 else it }).toFloat().coerceIn(0f, 1f)
                                                 Box(contentAlignment = Alignment.Center) {
                                                     val halo = c.primary.copy(alpha = 0.55f)
                                                     androidx.compose.foundation.Canvas(Modifier.size(132.dp)) {
@@ -236,9 +242,9 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                                 Column(Modifier.weight(1f).padding(start = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     d.lastDate?.let { HqText("Last weighed " + it.format(DateTimeFormatter.ofPattern("d MMM", Locale.UK)), 12.sp, color = c.muted) }
                                                     HqText("Goal", 12.sp, color = c.muted)
-                                                    HqText("${GOAL_KG.toInt()} kg", 20.sp, FontWeight.Bold)
-                                                    HqText("${formatOne(kotlin.math.abs(d.latestKg - GOAL_KG))} kg to go \u00b7 ${(done * 100).toInt()}% of the way", 13.sp, color = c.muted)
-                                                    if (kotlin.math.abs(d.latestKg - GOAL_KG) <= 0.2) HqText("At goal \uD83C\uDF89", 13.sp, color = c.ok)
+                                                    HqText("${BodyGoal.kg.toInt()} kg", 20.sp, FontWeight.Bold)
+                                                    HqText("${formatOne(kotlin.math.abs(d.latestKg - BodyGoal.kg))} kg to go \u00b7 ${(done * 100).toInt()}% of the way", 13.sp, color = c.muted)
+                                                    if (kotlin.math.abs(d.latestKg - BodyGoal.kg) <= 0.2) HqText("At goal \uD83C\uDF89", 13.sp, color = c.ok)
                                                 }
                                             }
                                             @Composable fun Delta(label: String, kg: Double?, modifier: Modifier) {
@@ -248,7 +254,7 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                                     else {
                                                         val diff = d.latestKg - kg
                                                         // Green when it moves towards the goal, amber when away.
-                                                        val good = (GOAL_KG < d.latestKg && diff <= 0) || (GOAL_KG >= d.latestKg && diff >= 0)
+                                                        val good = (BodyGoal.kg < d.latestKg && diff <= 0) || (BodyGoal.kg >= d.latestKg && diff >= 0)
                                                         HqText((if (diff > 0) "+" else "") + formatOne(diff) + " kg", 18.sp, FontWeight.SemiBold, if (kotlin.math.abs(diff) < 0.05) c.ink else if (good) c.ok else c.warn)
                                                     }
                                                 }
@@ -258,12 +264,12 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                                 Delta("30 days", d.kg30, Modifier.weight(1f))
                                                 Delta("7 days", d.kg7, Modifier.weight(1f))
                                             }
-                                            LineChart(d.weights, GOAL_KG, "kg")
+                                            LineChart(d.weights, BodyGoal.kg, "kg")
                                             val s = d.slopePerDay
                                             HqText(
                                                 when {
                                                     s == null -> "Trend needs three weigh-ins across at least a week."
-                                                    d.goalDate != null -> "Trend ${formatOne(s * 7)} kg a week. At this pace you reach ${GOAL_KG.toInt()} kg around ${d.goalDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK))}."
+                                                    d.goalDate != null -> "Trend ${formatOne(s * 7)} kg a week. At this pace you reach ${BodyGoal.kg.toInt()} kg around ${d.goalDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK))}."
                                                     else -> "Trend ${formatOne(s * 7)} kg a week, not heading to the goal."
                                                 },
                                                 13.sp, color = c.muted,

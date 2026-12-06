@@ -193,8 +193,12 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
                         editing = null
                     }
                 })
-                HqPillButton("Remove exercise", style = PillStyle.Outline, modifier = Modifier.fillMaxWidth(), onClick = {
-                    scope.launch { db.templates().deleteItem(r.id); editing = null }
+                val undo = LocalUndo.current
+                HqPillButton("Remove exercise", style = PillStyle.Danger, modifier = Modifier.fillMaxWidth(), onClick = {
+                    scope.launch { db.templates().deleteItem(r.id); editing = null; undo.offer("${r.exerciseName.take(24)} removed") {
+                        db.templates().insertItem(TemplateItemEntity(id = r.id, templateId = templateId, section = r.section, position = r.position, exerciseId = r.exerciseId,
+                            sets = r.sets, repsMin = r.repsMin, repsMax = r.repsMax, durationSec = r.durationSec, weightKg = r.weightKg, restSec = r.restSec, supersetGroup = r.supersetGroup, note = r.note))
+                    } }
                 })
             }
         }

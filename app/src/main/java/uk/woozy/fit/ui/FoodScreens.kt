@@ -316,18 +316,31 @@ private fun EntrySheet(db: HqFitDatabase, entry: DiaryEntryEntity, names: Map<St
                     onDone()
                 }
             }, modifier = Modifier.fillMaxWidth())
-            HqPillButton("Delete", onClick = { scope.launch { db.diary().delete(entry.id); runCatching { uk.woozy.fit.health.HealthGateway(appContext).let { g -> if (g.available) g.deleteMeals(listOf(entry.id)) } }; onDone() } }, modifier = Modifier.fillMaxWidth(), style = PillStyle.Outline)
+            val undo = LocalUndo.current
+            val repeating = entry.recurringId != null
+            fun remove(stop: Boolean) {
+                scope.launch {
+                    val gone = Diary.delete(db, entry.id, stopRepeat = stop)
+                    runCatching { uk.woozy.fit.health.HealthGateway(appContext).let { g -> if (g.available) g.deleteMeals(listOf(entry.id)) } }
+                    onDone()
+                    // Health Connect gets the entry back on the next sync.
+                    if (gone != null) undo.offer(if (stop) "Repeat stopped" else "${entry.name.take(24)} deleted") { Diary.restore(db, gone) }
+                }
+            }
+            if (repeating) HqText("Added by \u201CLog this every day\u201D. Delete it from this day, or stop it repeating.", 13.sp, color = c.muted)
+            HqPillButton(if (repeating) "Delete from this day" else "Delete", onClick = { remove(false) }, modifier = Modifier.fillMaxWidth(), style = PillStyle.Danger)
+            if (repeating) HqPillButton("Stop repeating", onClick = { remove(true) }, modifier = Modifier.fillMaxWidth(), style = PillStyle.Danger)
         }
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun MealChoice(selected: Meal, onSelect: (Meal) -> Unit) {
-    uk.woozy.fit.designsystem.SegmentedChoice(
-        options = Meal.entries.map { it.title.take(5) },
-        selectedIndex = Meal.entries.indexOf(selected),
-        onSelect = { onSelect(Meal.entries[it]) },
-    )
+    // Full meal names in wrapping chips (five equal segments cut them to "Dinne", "Suppl").
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Meal.entries.forEach { m -> uk.woozy.fit.designsystem.HqChip(m.title, m == selected) { onSelect(m) } }
+    }
 }
 
 @Composable
@@ -635,10 +648,12 @@ internal fun AmountSheet(
                 }
             }
             NutrientList(scaled, names)
-            HqPillButton("Log to ${meal.title}", onClick = {
+            if (g <= 0) HqText("Enter an amount to log it.", 13.sp, color = c.muted)
+            HqPillButton("Log to ${meal.title}", enabled = g > 0, onClick = {
                 if (g > 0) scope.launch { Diary.log(db, food, g, date, meal, System.currentTimeMillis()); onLogged() }
             }, modifier = Modifier.fillMaxWidth())
-            HqPillButton("Log this every day", onClick = {
+            HqText("\u201CLog this every day\u201D adds it to ${meal.title} each day from now. Open the entry in your diary to stop it.", 12.sp, color = c.muted)
+            HqPillButton("Log this every day", enabled = g > 0, onClick = {
                 if (g > 0) scope.launch {
                     db.recurring().insert(RecurringFoodEntity(foodId = food.id, grams = g, meal = meal.key, fromDate = date))
                     Diary.applyRepeats(db, date, System.currentTimeMillis())

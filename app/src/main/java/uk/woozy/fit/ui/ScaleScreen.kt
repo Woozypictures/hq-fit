@@ -74,6 +74,7 @@ private fun hasAll(c: Context, perms: Array<String>) = perms.all { ContextCompat
 fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
     val context = LocalContext.current
+    val undo = LocalUndo.current
     val scope = rememberCoroutineScope()
     val prefs = remember { context.getSharedPreferences("scale", Context.MODE_PRIVATE) }
     var savedAddress by remember { mutableStateOf(prefs.getString("addr", null)) }
@@ -124,7 +125,7 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
                 val first = weights.lastOrNull()
                 val heightCm = ProfilePrefs.heightCm(context)
                 val start = first?.kg ?: shown
-                val toGoal = if (shown != null && start != null) ((start - shown) / (start - GOAL_KG).let { if (it == 0.0) 1.0 else it }).toFloat().coerceIn(0f, 1f) else 0f
+                val toGoal = if (shown != null && start != null) ((start - shown) / (start - BodyGoal.kg).let { if (it == 0.0) 1.0 else it }).toFloat().coerceIn(0f, 1f) else 0f
                 val live = ui.liveKg != null
                 // Breathes only while the scale is settling or scanning; still otherwise (no idle frames).
                 val glowA = remember { androidx.compose.animation.core.Animatable(0.45f) }
@@ -168,7 +169,7 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
                 }
                 val tiles = listOf(
                     "Change" to if (shown != null && first != null && weights.size > 1) (if (shown - first.kg >= 0) "+" else "") + formatOne(shown - first.kg) else "-",
-                    "To goal" to if (shown != null) formatOne(kotlin.math.abs(shown - GOAL_KG)) else "-",
+                    "To goal" to if (shown != null) formatOne(kotlin.math.abs(shown - BodyGoal.kg)) else "-",
                     "BMI" to if (shown != null && heightCm != null) formatOne(shown / ((heightCm / 100.0) * (heightCm / 100.0))) else "-",
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -281,7 +282,14 @@ fun ScaleScreen(db: HqFitDatabase, onBack: () -> Unit) {
                         }
                         HqText(SimpleDateFormat("EEE d MMM, HH:mm", Locale.UK).format(Date(w.epochMs)) + " · " + w.source, 12.sp, color = c.muted)
                     }
-                    TextButton(onClick = { scope.launch { db.weights().delete(w.id); runCatching { uk.woozy.fit.health.HealthGateway(context.applicationContext).let { g -> if (g.available) g.deleteWeights(listOf(w.id)) } } } }) { HqText("Delete", 13.sp, color = c.muted) }
+                    HqPillButton("Delete", style = PillStyle.Danger, onClick = {
+                        scope.launch {
+                            db.weights().delete(w.id)
+                            runCatching { uk.woozy.fit.health.HealthGateway(context.applicationContext).let { g -> if (g.available) g.deleteWeights(listOf(w.id)) } }
+                            // Health Connect gets it back on the next sync.
+                            undo.offer("${formatOne(w.kg)} kg deleted") { db.weights().insert(w) }
+                        }
+                    })
                 }
             }
         }
