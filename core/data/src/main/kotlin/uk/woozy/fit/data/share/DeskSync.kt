@@ -135,7 +135,7 @@ object DeskSync {
         db.diary().between(from.toString(), today.toString()).forEach { e ->
             val arr = days.optJSONArray(e.date) ?: JSONArray().also { days.put(e.date, it) }
             arr.put(JSONObject().put("id", e.id).put("meal", e.meal).put("name", e.name).put("g", e.grams ?: JSONObject.NULL)
-                .put("f", e.foodId ?: JSONObject.NULL).put("n", slim(e.nutrients)).put("rep", e.recurringId != null))
+                .put("f", e.foodId ?: JSONObject.NULL).put("n", e.nutrients).put("rep", e.recurringId != null))
         }
         o.put("diary", days)
         // Every nutrient, summed per day, and the vitamin and mineral targets, for the desktop's Vitamins and minerals card.
@@ -265,10 +265,10 @@ object DeskSync {
         val f = op.getJSONObject("food")
         val name = f.getString("name").trim()
         val src = f.optString("src", "custom")
-        if (src == "cofid") db.foods().byNameSource(name, "cofid")?.let { return it }
+        if (src == "cofid" || src == "usda" || src == "offuk") db.foods().byNameSource(name, src)?.let { return it }
         if (src == "custom") db.foods().byNameSource(name, "custom")?.let { if (it.per100 == f.optString("n")) return it }
         val row = FoodEntity(
-            name = name, brand = f.optString("brand"), source = if (src == "cofid") "cofid" else "custom",
+            name = name, brand = f.optString("brand"), source = if (src == "cofid" || src == "usda" || src == "offuk") src else "custom",
             servingG = dblOrNull(f, "sg"), servingLabel = f.optString("sl"), per100 = f.optString("n"), createdMs = nowMs,
         )
         return row.copy(id = db.foods().insert(row))

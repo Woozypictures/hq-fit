@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import uk.woozy.fit.data.crypto.KeyVault
@@ -86,7 +87,10 @@ class DatabaseProvider(private val context: Context) {
             .openHelperFactory(SupportOpenHelperFactory(key))
             .build()
         Seed.run(built, catalogue = { context.assets.open("exercises.tsv").bufferedReader() }, cofid = { context.assets.open("cofid.tsv").bufferedReader() })
+        val lists = listOf("usda.tsv" to "usda_2026_10", "off_uk.tsv" to "offuk_2026_12").filter { (f, _) -> runCatching { context.assets.open(f).close() }.isSuccess }
+                .associate { (f, k) -> k to { context.assets.open(f).bufferedReader() } }
         db = built
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch { runCatching { Seed.loadFoodLists(built, lists) } }
     }
 
     private fun deleteFiles() {

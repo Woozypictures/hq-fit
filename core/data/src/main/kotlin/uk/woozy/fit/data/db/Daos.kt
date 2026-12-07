@@ -462,8 +462,11 @@ interface FoodDao {
     @Query("SELECT * FROM food WHERE barcode = :barcode LIMIT 1")
     suspend fun byBarcode(barcode: String): FoodEntity?
 
-    @Query("SELECT * FROM food WHERE name LIKE '%' || :text || '%' OR brand LIKE '%' || :text || '%' ORDER BY (source = 'custom') DESC, name LIMIT 60")
+    @Query("SELECT * FROM food WHERE name LIKE '%' || :text || '%' OR brand LIKE '%' || :text || '%' ORDER BY (source IN ('custom', 'recipe')) DESC, (name LIKE :text || '%') DESC, length(name), name LIMIT 80")
     suspend fun search(text: String): List<FoodEntity>
+
+    @Query("DELETE FROM food WHERE source = :source AND id NOT IN (SELECT foodId FROM diary_entry WHERE foodId IS NOT NULL)")
+    suspend fun deleteSource(source: String)
 
     /** Foods eaten before, most recently logged first. */
     @Query("SELECT f.* FROM food f JOIN diary_entry d ON d.foodId = f.id WHERE f.name LIKE '%' || :text || '%' OR f.brand LIKE '%' || :text || '%' GROUP BY f.id ORDER BY MAX(d.createdMs) DESC LIMIT 40")

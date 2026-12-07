@@ -116,6 +116,28 @@ object Seed {
         }
     }
 
+    /** USDA FoodData Central and Open Food Facts UK, built by tools/fooddb. Each list loads once per version, in the background after the database opens. */
+    suspend fun loadFoodLists(db: HqFitDatabase, extra: Map<String, () -> BufferedReader>) {
+        for ((key, open) in extra) {
+            if (db.meta().get(key) != null) continue
+            val source = if (key.startsWith("usda")) "usda" else "offuk"
+            db.foods().deleteSource(source)
+            parseFoodList(open(), source).chunked(2000).forEach { db.foods().insertAll(it) }
+            db.meta().put(MetaEntity(key, "1"))
+        }
+    }
+
+    /** Reads a food list: id, name, brand, serving g, serving label, per-100 g nutrients. */
+    fun parseFoodList(reader: BufferedReader, source: String, now: Long = System.currentTimeMillis()): List<FoodEntity> =
+        reader.useLines { lines ->
+            lines.mapNotNull { line ->
+                val p = line.split('\t')
+                if (p.size < 6 || p[1].isBlank() || p[5].isBlank()) null
+                else FoodEntity(name = p[1], brand = p[2], barcode = if (source == "offuk") p[0].ifBlank { null } else null, source = source,
+                    servingG = p[3].toDoubleOrNull(), servingLabel = p[4], per100 = p[5], createdMs = now)
+            }.toList()
+        }
+
     /** Reads cofid.tsv (code, name, per-100 g nutrients), see tools/build_cofid.py. */
     fun parseCofid(reader: BufferedReader, now: Long = System.currentTimeMillis()): List<FoodEntity> =
         reader.useLines { lines ->
