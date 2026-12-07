@@ -121,6 +121,8 @@ object DeskSync {
     }
 
     private val KEYS = listOf(Nutrients.ENERGY, Nutrients.PROTEIN, Nutrients.CARBS, Nutrients.FIBRE, Nutrients.FAT, Nutrients.SUGARS, Nutrients.SAT_FAT, Nutrients.SODIUM)
+    private const val MEALS = "saved_meals"
+
     /** Food lists shipped with the app; a desktop log of one of these finds the same row instead of making a copy. */
     private val LISTS = setOf("cofid", "usda", "offuk", "cnf", "nevo", "afcd", "fdcb")
 
@@ -165,8 +167,9 @@ object DeskSync {
         db.foods().own(150).forEach { foods.putIfAbsent(it.id, it) }
         o.put("foods", JSONArray(foods.values.map { f ->
             JSONObject().put("id", f.id).put("name", f.name).put("brand", f.brand).put("src", f.source)
-                .put("sg", f.servingG ?: JSONObject.NULL).put("sl", f.servingLabel).put("n", slim(f.per100))
+                .put("sg", f.servingG ?: JSONObject.NULL).put("sl", f.servingLabel).put("n", f.per100)
         }))
+        o.put("meals", runCatching { JSONArray(db.meta().get(MEALS) ?: "[]") }.getOrDefault(JSONArray()))
         return o
     }
 
@@ -239,6 +242,29 @@ object DeskSync {
                     "dinner.set" -> PlanShare.setDinner(db, op.getString("date"), op.optString("name"), if (op.has("f") && !op.isNull("f")) op.getLong("f") else null)
                     "dinner.log" -> require(PlanShare.logDinner(db, op.getString("date"), nowMs)) { "no saved recipe for that dinner" }
                     "food.create" -> food(db, JSONObject().put("food", op.getJSONObject("food").put("src", "custom")), nowMs)
+                    "food.repeat" -> {
+                        // Log this every day from the day after the entry (the entry itself already covers its own day).
+                        val e = db.diary().get(op.getLong("eid")) ?: error("entry not found")
+                        val fid = e.foodId ?: error("only foods from your database can repeat")
+                        db.recurring().insert(uk.woozy.fit.data.db.RecurringFoodEntity(foodId = fid, grams = e.grams ?: error("no amount"), meal = e.meal, fromDate = LocalDate.parse(e.date).plusDays(1).toString()))
+                    }
+                    "recipe.create" -> {
+                        // A recipe from diary entries: their nutrients added up, per 100 g of the total weight, split into servings.
+                        val rows = (0 until op.getJSONArray("eids").length()).mapNotNull { db.diary().get(op.getJSONArray("eids").getLong(it)) }
+                        val grams = rows.sumOf { it.grams ?: 0.0 }
+                        require(rows.isNotEmpty() && grams > 0) { "nothing to make a recipe from" }
+                        val sum = HashMap<String, Double>()
+                        rows.forEach { r -> Nutrients.decode(r.nutrients).forEach { (k, v) -> sum[k] = (sum[k] ?: 0.0) + v } }
+                        val n = op.optInt("servings", 1).coerceAtLeast(1)
+                        db.foods().insert(FoodEntity(name = op.getString("name").trim(), source = "recipe", servingG = grams / n,
+                            servingLabel = if (n > 1) "1 of $n servings" else "whole recipe", per100 = Nutrients.encode(sum.mapValues { it.value * 100.0 / grams }), createdMs = nowMs))
+                    }
+                    "meal.save" -> {
+                        // A saved meal: the foods and amounts, logged together later.
+                        val all = runCatching { JSONArray(db.meta().get(MEALS) ?: "[]") }.getOrDefault(JSONArray())
+                        all.put(JSONObject().put("name", op.getString("name").trim()).put("items", op.getJSONArray("items")))
+                        db.meta().put(MetaEntity(MEALS, all.toString()))
+                    }
                     "water.add" -> {
                         val ml = op.getInt("ml")
                         val date = LocalDate.parse(op.optString("date", LocalDate.now().toString()))
