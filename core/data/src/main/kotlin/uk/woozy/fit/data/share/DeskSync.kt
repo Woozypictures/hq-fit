@@ -121,6 +121,9 @@ object DeskSync {
     }
 
     private val KEYS = listOf(Nutrients.ENERGY, Nutrients.PROTEIN, Nutrients.CARBS, Nutrients.FIBRE, Nutrients.FAT, Nutrients.SUGARS, Nutrients.SAT_FAT, Nutrients.SODIUM)
+    /** Food lists shipped with the app; a desktop log of one of these finds the same row instead of making a copy. */
+    private val LISTS = setOf("cofid", "usda", "offuk", "cnf", "nevo", "afcd", "fdcb")
+
     private fun slim(per: String): String = Nutrients.decode(per).filterKeys { it in KEYS }.let { Nutrients.encode(it) }
 
     /** Diary for the last 14 days, targets, water, and your own and recent foods for the desktop food log. */
@@ -265,10 +268,10 @@ object DeskSync {
         val f = op.getJSONObject("food")
         val name = f.getString("name").trim()
         val src = f.optString("src", "custom")
-        if (src == "cofid" || src == "usda" || src == "offuk") db.foods().byNameSource(name, src)?.let { return it }
+        if (src in LISTS) db.foods().byNameSource(name, src)?.let { return it }
         if (src == "custom") db.foods().byNameSource(name, "custom")?.let { if (it.per100 == f.optString("n")) return it }
         val row = FoodEntity(
-            name = name, brand = f.optString("brand"), source = if (src == "cofid" || src == "usda" || src == "offuk") src else "custom",
+            name = name, brand = f.optString("brand"), source = if (src in LISTS) src else "custom",
             servingG = dblOrNull(f, "sg"), servingLabel = f.optString("sl"), per100 = f.optString("n"), createdMs = nowMs,
         )
         return row.copy(id = db.foods().insert(row))

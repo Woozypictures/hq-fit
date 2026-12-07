@@ -87,7 +87,7 @@ class DatabaseProvider(private val context: Context) {
             .openHelperFactory(SupportOpenHelperFactory(key))
             .build()
         Seed.run(built, catalogue = { context.assets.open("exercises.tsv").bufferedReader() }, cofid = { context.assets.open("cofid.tsv").bufferedReader() })
-        val lists = listOf("usda.tsv" to "usda_2026_10", "off_uk.tsv" to "offuk_2026_12").filter { (f, _) -> runCatching { context.assets.open(f).close() }.isSuccess }
+        val lists = listOf("usda.tsv" to "usda_2026_10", "off_uk.tsv" to "offuk_2026_12", "cnf.tsv" to "cnf_2015", "nevo.tsv" to "nevo_2025", "afcd.tsv" to "afcd_r3", "branded.tsv" to "fdcb_2026_10").filter { (f, _) -> runCatching { context.assets.open(f).close() }.isSuccess }
                 .associate { (f, k) -> k to { context.assets.open(f).bufferedReader() } }
         db = built
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO).launch { runCatching { Seed.loadFoodLists(built, lists) } }

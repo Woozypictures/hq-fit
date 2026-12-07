@@ -1,0 +1,8 @@
+Food data sources
+
+UK CoFID: McCance and Widdowson's The Composition of Foods Integrated Dataset, Public Health England.
+USDA FoodData Central: U.S. Department of Agriculture, Agricultural Research Service.
+Canadian Nutrient File, Health Canada, 2015.
+Based on data from NEVO online version 2025/9.0, RIVM, Bilthoven.
+Australian Food Composition Database Release 3, Food Standards Australia New Zealand.
+Open Food Facts, under the Open Database License.

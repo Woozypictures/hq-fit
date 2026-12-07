@@ -120,7 +120,7 @@ object Seed {
     suspend fun loadFoodLists(db: HqFitDatabase, extra: Map<String, () -> BufferedReader>) {
         for ((key, open) in extra) {
             if (db.meta().get(key) != null) continue
-            val source = if (key.startsWith("usda")) "usda" else "offuk"
+            val source = key.substringBefore('_')
             db.foods().deleteSource(source)
             parseFoodList(open(), source).chunked(2000).forEach { db.foods().insertAll(it) }
             db.meta().put(MetaEntity(key, "1"))
