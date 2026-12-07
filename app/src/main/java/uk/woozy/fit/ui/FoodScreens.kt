@@ -291,6 +291,7 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
                 }
             }
         }
+        DinnerPlanCard(db, date)
         Spacer(Modifier.height(8.dp))
     }
 

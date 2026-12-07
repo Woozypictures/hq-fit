@@ -136,6 +136,9 @@ interface MetaDao {
 
     @Query("SELECT value FROM meta WHERE `key` = :key")
     suspend fun get(key: String): String?
+
+    @Query("SELECT value FROM meta WHERE `key` = :key")
+    fun observe(key: String): kotlinx.coroutines.flow.Flow<String?>
 }
 
 /** A template line joined with its exercise, ready to show. */
@@ -477,6 +480,9 @@ interface FoodDao {
 
     @Query("SELECT * FROM food WHERE source IN ('custom', 'cronometer', 'off') ORDER BY createdMs DESC LIMIT :limit")
     suspend fun own(limit: Int): List<FoodEntity>
+
+    @Query("SELECT * FROM food WHERE source = 'recipe' ORDER BY name")
+    suspend fun recipes(): List<FoodEntity>
 
     @Query("SELECT f.* FROM food f JOIN diary_entry d ON d.foodId = f.id GROUP BY f.id ORDER BY MAX(d.createdMs) DESC LIMIT :limit")
     suspend fun recentlyLogged(limit: Int): List<FoodEntity>

@@ -109,6 +109,7 @@ object DeskSync {
         out.put("tmp", JSONObject().also { o -> tmpMap(db).forEach { (k, v) -> o.put(k, v) } })
         db.sessions().active()?.let { out.put("active", JSONObject().put("name", it.name).put("start", it.startedMs)) }
         out.put("nutrition", nutrition(db, nowMs, today, zone))
+        out.put("plan", PlanShare.export(db, nowMs, zone))
         val wFrom = today.minusDays(400).atStartOfDay(zone).toInstant().toEpochMilli()
         out.put("body", JSONObject().put("weights", JSONArray(db.weights().since(wFrom).map { w ->
             JSONArray().put(w.epochMs).put(w.kg).put(w.fatPct ?: JSONObject.NULL).put(w.id).put(w.source)
@@ -232,6 +233,8 @@ object DeskSync {
                             db.measurements().add(uk.woozy.fit.data.db.MeasurementEntity(epochMs = at, part = part, cm = Math.round(cm * 10.0) / 10.0))
                     }
                     "measure.delete" -> db.measurements().delete(op.getLong("mid"))
+                    "dinner.set" -> PlanShare.setDinner(db, op.getString("date"), op.optString("name"), if (op.has("f") && !op.isNull("f")) op.getLong("f") else null)
+                    "dinner.log" -> require(PlanShare.logDinner(db, op.getString("date"), nowMs)) { "no saved recipe for that dinner" }
                     "food.create" -> food(db, JSONObject().put("food", op.getJSONObject("food").put("src", "custom")), nowMs)
                     "water.add" -> {
                         val ml = op.getInt("ml")

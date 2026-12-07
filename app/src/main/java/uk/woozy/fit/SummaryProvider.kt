@@ -111,6 +111,8 @@ class SummaryProvider : ContentProvider() {
         val json = when (method) {
             "desk_export" -> runBlocking { DeskSync.export(db, now) }.toString()
             "desk_apply" -> runBlocking { DeskSync.apply(db, extras?.getString("ops") ?: "[]", now) }.toString()
+            // Dinners, this week's workouts and six months of trends, for HQ's planning cards.
+            "plan" -> runBlocking { uk.woozy.fit.data.share.PlanShare.export(db, now) }.toString()
             else -> return null
         }
         return Bundle().apply { putString("json", json) }
