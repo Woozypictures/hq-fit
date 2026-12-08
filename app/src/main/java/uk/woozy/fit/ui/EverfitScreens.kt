@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.EventRepeat
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -298,14 +300,29 @@ fun TrainingScreen(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             HqText("Training", 30.sp, FontWeight.Bold, modifier = Modifier.padding(bottom = 12.dp))
+            // Swipe the week strip, or use the arrows, to go back up to 12 weeks or ahead up to 10. The days below follow it.
+            val back = 12
+            val weekPager = rememberPagerState(initialPage = back) { back + 11 }
+            val scope = rememberCoroutineScope()
+            val shown = monday.plusWeeks((weekPager.currentPage - back).toLong())
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous week", tint = if (weekPager.currentPage > 0) c.ink else c.track,
+                    modifier = Modifier.size(44.dp).clip(CircleShape).tickable(enabled = weekPager.currentPage > 0, role = Role.Button) { scope.launch { weekPager.animateScrollToPage(weekPager.currentPage - 1) } }.padding(10.dp))
+                HqText(
+                    if (shown == monday) "This week" else shown.format(DateTimeFormatter.ofPattern("d MMM", Locale.UK)) + " - " + shown.plusDays(6).format(DateTimeFormatter.ofPattern("d MMM", Locale.UK)),
+                    15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).tickable(enabled = shown != monday, role = Role.Button, onClickLabel = "Back to this week") { scope.launch { weekPager.animateScrollToPage(back) } }.padding(vertical = 10.dp), textAlign = TextAlign.Center,
+                )
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next week", tint = if (weekPager.currentPage < weekPager.pageCount - 1) c.ink else c.track,
+                    modifier = Modifier.size(44.dp).clip(CircleShape).tickable(enabled = weekPager.currentPage < weekPager.pageCount - 1, role = Role.Button) { scope.launch { weekPager.animateScrollToPage(weekPager.currentPage + 1) } }.padding(10.dp))
+            }
             HqCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 16.dp)) {
-                    EverfitWeek(monday, today, byDate, doneDates, onDay = { d -> byDate[d.toString()]?.firstOrNull()?.let { onOpen(it.id) } })
+                HorizontalPager(state = weekPager, modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)) { p ->
+                    EverfitWeek(monday.plusWeeks((p - back).toLong()), today, byDate, doneDates, onDay = { d -> byDate[d.toString()]?.firstOrNull()?.let { onOpen(it.id) } })
                 }
             }
             Spacer(Modifier.height(16.dp))
-            (0..20).forEach { i ->
-                val day = monday.plusDays(i.toLong())
+            (0..(if (shown < monday) 13 else 20)).forEach { i ->
+                val day = shown.plusDays(i.toLong())
                 val entries = byDate[day.toString()].orEmpty()
                 val daySessions = byDay[day.toString()].orEmpty()
                 Hairline()
@@ -343,8 +360,11 @@ fun RearrangeScreen(
 ) {
     val c = HqTheme.colors
     val today = rememberToday()
-    val days = remember(today) { (0..27).map { today.plusDays(it.toLong()) } }
-    val planned = calendar.filter { it.status == "planned" && LocalDate.parse(it.date) >= today }
+    // Missed workouts from the last two weeks show above today, so one can be dragged onto today or later.
+    val missedFrom = calendar.filter { it.status == "planned" && LocalDate.parse(it.date) < today }.minOfOrNull { LocalDate.parse(it.date) }?.coerceAtLeast(today.minusDays(14)) ?: today
+    val days = remember(today, missedFrom) { generateSequence(missedFrom) { it.plusDays(1) }.takeWhile { it <= today.plusDays(27) }.toList() }
+    val todayIdx = days.indexOf(today).coerceAtLeast(0)
+    val planned = calendar.filter { it.status == "planned" && LocalDate.parse(it.date) >= missedFrom }
     val byDate = planned.groupBy { it.date }
     val rowH = 92.dp
     val rowPx = with(LocalDensity.current) { rowH.toPx() }
@@ -356,7 +376,10 @@ fun RearrangeScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         TopBar("Rearrange", onBack, centred = true)
         Hairline()
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState(), enabled = dragId == null)) {
+        val listScroll = rememberScrollState()
+        // Open on today, with any missed days just above it.
+        LaunchedEffect(todayIdx) { if (todayIdx > 1) listScroll.scrollTo(((todayIdx - 1) * rowPx).roundToInt()) }
+        Column(Modifier.weight(1f).verticalScroll(listScroll, enabled = dragId == null)) {
             days.forEachIndexed { idx, day ->
                 val here = byDate[day.toString()].orEmpty()
                 val holdsDrag = here.any { it.id == dragId }
@@ -374,10 +397,11 @@ fun RearrangeScreen(
                                 }) {
                                     PlanCard(w, today, null, trailing = {
                                         // Dragging needs a finger; screen readers get the same move as actions on the handle.
+                                        // Nothing moves into the past; a missed workout moved onto a busy day does not push the other one back.
                                         fun moveTo(target: Int) {
-                                            if (target !in days.indices || target == idx) return
+                                            if (target !in days.indices || target == idx || target < todayIdx) return
                                             val to = days[target].toString(); val other = byDate[to]?.firstOrNull()
-                                            scope.launch { onMove(w.id, to); if (other != null) onMove(other.id, day.toString()) }
+                                            scope.launch { onMove(w.id, to); if (other != null && idx >= todayIdx) onMove(other.id, day.toString()) }
                                         }
                                         Box(
                                             Modifier.size(40.dp).semantics {
@@ -390,17 +414,11 @@ fun RearrangeScreen(
                                                     onDragStart = { dragId = w.id; dragY = 0f; haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                                                     onDragCancel = { dragId = null; dragY = 0f },
                                                     onDragEnd = {
-                                                        val target = (idx + (dragY / rowPx).roundToInt()).coerceIn(0, days.lastIndex)
-                                                        val id = w.id
+                                                        val target = (idx + (dragY / rowPx).roundToInt()).coerceIn(todayIdx, days.lastIndex)
                                                         dragId = null; dragY = 0f
                                                         if (target != idx) {
                                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            val to = days[target].toString()
-                                                            val other = byDate[to]?.firstOrNull()
-                                                            scope.launch {
-                                                                onMove(id, to)
-                                                                if (other != null) onMove(other.id, day.toString())
-                                                            }
+                                                            moveTo(target)
                                                         }
                                                     },
                                                 ) { change, amount -> change.consume(); dragY += amount.y }

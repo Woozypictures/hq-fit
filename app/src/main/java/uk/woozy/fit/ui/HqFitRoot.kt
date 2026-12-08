@@ -439,16 +439,18 @@ fun HqFitRoot(
                 )
             }
             capped(Routes.TRAINING) {
-                val sessions by produceState(emptyList<uk.woozy.fit.data.db.WorkoutSessionEntity>(), db, calendar) {
+                // Training looks back too (12 weeks), so earlier weeks and missed workouts show.
+                val longCal by remember(db, today) { db.schedule().observeBetween(today.with(DayOfWeek.MONDAY).minusWeeks(12).toString(), today.plusDays(70).toString()) }.collectAsState(initial = calendar)
+                val sessions by produceState(emptyList<uk.woozy.fit.data.db.WorkoutSessionEntity>(), db, longCal) {
                     val zone = java.time.ZoneId.systemDefault()
-                    val from = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).atStartOfDay(zone).toInstant().toEpochMilli()
+                    val from = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).minusWeeks(12).atStartOfDay(zone).toInstant().toEpochMilli()
                     value = db.sessions().doneSince(from)
                 }
-                val counts by produceState(emptyMap<Long, Int>(), db, calendar) {
-                    value = calendar.map { it.templateId }.distinct().associateWith { t -> db.templates().items(t).size }
+                val counts by produceState(emptyMap<Long, Int>(), db, longCal) {
+                    value = longCal.map { it.templateId }.distinct().associateWith { t -> db.templates().items(t).size }
                 }
                 TrainingScreen(
-                    calendar = calendar, sessions = sessions, exerciseCounts = counts,
+                    calendar = longCal, sessions = sessions, exerciseCounts = counts,
                     onBack = { nav.popBackStack() },
                     onOpen = { nav.navigate("${Routes.PREVIEW}/$it") },
                     onOpenSession = { nav.navigate("${Routes.SUMMARY}/$it") },
@@ -457,7 +459,8 @@ fun HqFitRoot(
                 )
             }
             capped(Routes.REARRANGE) {
-                RearrangeScreen(calendar = calendar, onBack = { nav.popBackStack() }, onMove = { id, date -> db.schedule().move(id, date) })
+                val recent by remember(db, today) { db.schedule().observeBetween(today.minusDays(14).toString(), today.plusDays(70).toString()) }.collectAsState(initial = calendar)
+                RearrangeScreen(calendar = recent, onBack = { nav.popBackStack() }, onMove = { id, date -> db.schedule().move(id, date) })
             }
             capped(Routes.DIARY) {
                 DiaryScreen(db = db, onAdd = { meal, date -> nav.navigate("${Routes.ADD}/${meal.key}/$date") }, onNutrients = { nav.navigate("${Routes.NUTRIENTS}/$it") })

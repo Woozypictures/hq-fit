@@ -1,8 +1,12 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -38,6 +42,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -272,16 +277,13 @@ fun ActiveWorkoutScreen(
                     val order = sets.sortedWith(compareBy({ it.position }, { it.setIndex }))
                     val nx = order.firstOrNull { it.id != set.id && !it.done && it.position == set.position }
                         ?: order.firstOrNull { it.id != set.id && !it.done && it.position > set.position }
+                    // The notification says only what is next: the exercise and its load, kept short.
                     val nextLine = nx?.let { n ->
-                        val of = sets.count { it.position == n.position }
-                        val load = if (n.durationSec != null) formatDuration(n.durationSec!!)
-                            else listOfNotNull((n.weightKg ?: prevVals[n.exerciseId to n.setIndex]?.first ?: set.weightKg)?.let { "${NumberEntry.format(it)} kg" },
-                                (n.reps ?: prevVals[n.exerciseId to n.setIndex]?.second ?: n.targetRepsMax)?.let { "$it reps" }).joinToString(" x ")
-                        "Set ${n.setIndex} of $of" + (if (load.isNotEmpty()) " \u00b7 $load" else "")
-                    } ?: "Last set done. Finish when ready."
-                    val ticked = sets.count { it.done } + 1
-                    RestTimer.start(context, restEnd, nx?.exerciseName ?: set.exerciseName, next = nextLine,
-                        progress = "${session?.name ?: "Workout"} \u00b7 $ticked of ${sets.size} sets")
+                        if (n.durationSec != null) formatDuration(n.durationSec!!)
+                        else listOfNotNull((n.weightKg ?: prevVals[n.exerciseId to n.setIndex]?.first ?: set.weightKg)?.let { "${NumberEntry.format(it)} kg" },
+                            (n.reps ?: prevVals[n.exerciseId to n.setIndex]?.second ?: n.targetRepsMax)?.toString()).joinToString(" x ")
+                    }
+                    RestTimer.start(context, restEnd, nx?.exerciseName ?: "Finish when ready", next = nextLine?.ifEmpty { null })
                 }
             }
         }
@@ -425,7 +427,7 @@ fun ActiveWorkoutScreen(
                 onDeleteSet = { set -> lastDup = null; lastDeleted = set; scope.launch { db.sessions().deleteSet(set.id) } },
                 onDuplicateSet = { set ->
                     // Warm-ups are numbered below zero and come from the ramp, so they are not duplicated.
-                    if (set.setType == "warmup") toast = "Warm-ups come from Add warm-up" else scope.launch {
+                    if (set.setType == "warmup") toast = "Warm-ups come from Add warm-up sets" else scope.launch {
                         db.sessions().shiftSets(sessionId, set.position, set.setIndex, 1)
                         val id = db.sessions().insertSet(set.copy(id = 0, setIndex = set.setIndex + 1, done = false, doneAtMs = null))
                         lastDeleted = null; lastDup = set.copy(id = id, setIndex = set.setIndex + 1)
@@ -477,10 +479,8 @@ fun ActiveWorkoutScreen(
                         val working = sets.filter { it.setType != "warmup" }
                         if (working.isNotEmpty()) {
                             val doneN = working.count { it.done }
-                            val vol = working.filter { it.done && it.durationSec == null }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
-                            Spacer(Modifier.height(6.dp))
-                            HqText("$doneN of ${working.size} sets" + (if (vol > 0) " \u00b7 ${formatWhole(vol)} kg" else ""), 12.sp, color = c.onGradient.copy(alpha = 0.85f))
-                            uk.woozy.fit.designsystem.HqProgressBar(doneN / working.size.toFloat(), c.onGradient, Modifier.padding(top = 6.dp).width(160.dp), height = 3.dp)
+                            Spacer(Modifier.height(8.dp))
+                            uk.woozy.fit.designsystem.HqProgressBar(doneN / working.size.toFloat(), c.onGradient, Modifier.width(160.dp).semantics { contentDescription = "$doneN of ${working.size} sets done" }, height = 3.dp)
                         }
                     }
                     Box {
@@ -542,7 +542,15 @@ fun ActiveWorkoutScreen(
 
         androidx.compose.foundation.pager.HorizontalPager(
             state = pager,
-            modifier = Modifier.weight(1f).glassSource(backdrop),
+            // While the keypad is up, a tap anywhere that is not a weight or reps box (or another button) closes it.
+            modifier = Modifier.weight(1f).glassSource(backdrop).pointerInput(editing != null) {
+                if (editing == null) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val up = waitForUpOrCancellation(pass = androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                    if (up != null && !up.isConsumed) editing = null
+                }
+            },
             userScrollEnabled = phases[sectionKeys.getOrNull(pager.currentPage)] != SectionPhase.ACTIVE,
             beyondViewportPageCount = 1,
         ) { page ->
@@ -594,7 +602,6 @@ fun ActiveWorkoutScreen(
                                         tick(view)
                                         delay(500)
                                         if (i < pages.lastIndex) {
-                                            toast = "Next: " + pages[i + 1].first().first().exerciseName
                                             inner.animateScrollToPage(i + 1)
                                         }
                                         else {
@@ -714,29 +721,6 @@ fun ActiveWorkoutScreen(
                 .padding(bottom = if (editing != null) 330.dp else if (restLeft > 0 && c.flat) 96.dp else 24.dp),
             action = "Undo",
             onAction = { lastDeleted?.let { gone -> scope.launch { db.sessions().restoreSet(gone) } }; lastDeleted = null },
-        )
-        // Mark all complete can be undone too, for a few seconds.
-        LaunchedEffect(lastMarked) { if (lastMarked != null) { kotlinx.coroutines.delay(6000); lastMarked = null } }
-        var markText by remember { mutableStateOf("") }
-        lastMarked?.let { markText = "${it.size} set${if (it.size == 1) "" else "s"} ticked" }
-        uk.woozy.fit.designsystem.GlassToast(
-            markText, lastMarked != null && lastDeleted == null && lastDup == null, backdrop, gStyleT,
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
-                .padding(bottom = if (editing != null) 330.dp else if (restLeft > 0 && c.flat) 96.dp else 24.dp),
-            action = "Undo",
-            onAction = { lastMarked?.let { before -> scope.launch { unmarkAll(db, before) } }; lastMarked = null },
-        )
-        var dupText by remember { mutableStateOf("Set duplicated") }
-        lastDup?.let { dupText = "Set ${it.setIndex} added" }
-        uk.woozy.fit.designsystem.GlassToast(
-            dupText, lastDup != null, backdrop, gStyleT,
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
-                .padding(bottom = if (editing != null) 330.dp else if (restLeft > 0 && c.flat) 96.dp else 24.dp),
-            action = "Undo",
-            onAction = {
-                lastDup?.let { copy -> scope.launch { db.sessions().deleteSet(copy.id); db.sessions().shiftSets(sessionId, copy.position, copy.setIndex, -1) } }
-                lastDup = null
-            },
         )
         var toastText by remember { mutableStateOf("") }
         toast?.let { toastText = it }
@@ -910,12 +894,6 @@ private fun ExerciseCard(
                 }
                 }
             }
-            if (nextLine != null) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HqText(nextLine, 13.sp, FontWeight.Medium, c.ink, Modifier.weight(1f), maxLines = 2)
-                    if (onUseTarget != null) HqPillButton("Use", onClick = onUseTarget, style = PillStyle.Tonal)
-                }
-            }
             ExerciseIconRow(
                 hasNote = first.note.isNotBlank(),
                 onSettings = onSettings,
@@ -923,6 +901,7 @@ private fun ExerciseCard(
                 onReplace = { onPick(PickMode.REPLACE) },
                 onAdd = onPick, onInfo = onInfo, onMarkAll = onMarkAll,
                 onAddSet = onAddSet, onRemoveSet = if (group.size > 1 && first.durationSec == null) onDeleteLast else null,
+                onWarmup = onWarmup,
             )
             if (first.durationSec != null) {
                 group.forEach { set -> TimedRow(set, onToggle) }
@@ -992,13 +971,12 @@ private fun ExerciseCard(
                     }
                 }
             }
-            if (plates != null || onWarmup != null) {
+            if (plates != null) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     HqText(
                         plates.orEmpty(), 13.sp, color = if (onPlates != null) c.primary else c.muted,
                         modifier = Modifier.weight(1f).then(if (onPlates != null && plates != null) Modifier.clip(RoundedCornerShape(8.dp)).tickable(role = Role.Button, onClickLabel = "Plate calculator", onClick = onPlates).padding(vertical = 6.dp) else Modifier),
                     )
-                    if (onWarmup != null) HqPillButton("Add warm-up", onClick = onWarmup, style = PillStyle.Tonal)
                 }
             }
             if (group.any { !it.done }) {
@@ -1062,7 +1040,7 @@ private fun TimedRow(set: SetLogEntity, onToggle: (SetLogEntity) -> Unit) {
     }
 }
 
-/** After finishing (Everfit style): how it felt on a slider first, then time, volume, records and the sets. */
+/** After finishing: time and stats, records, sleep and energy, then how it felt. */
 @Composable
 fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit, onEdit: () -> Unit = {}) {
     val c = HqTheme.colors
@@ -1079,8 +1057,6 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
     var energy by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(session) { session?.let { if (sleep == null) sleep = it.sleep; if (energy == null) energy = it.energy } }
     fun saveRatings() { scope.launch { db.sessions().setSleepEnergy(sessionId, sleep, energy) } }
-    var naming by remember { mutableStateOf(false) }
-    var savedAs by remember { mutableStateOf<String?>(null) }
     // Headline extras: weeks in a row with a workout, and volume against the last time you did this workout.
     val extra by produceState<Pair<Int, String?>>(0 to null, sessionId, summary) {
         val sm = summary ?: return@produceState
@@ -1101,23 +1077,50 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
     }
     val started = session?.startedMs?.let { java.time.Instant.ofEpochMilli(it).atZone(zone) }
 
+    // The header scrolls away with the cards. Time and stats first, then the record card (with each record in it),
+    // then sleep and energy, then the rating.
     Column(Modifier.fillMaxSize()) {
-        GradientHeader {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 24.dp)) {
-                HqText(
-                    (started?.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", java.util.Locale.UK)) ?: "Workout complete").uppercase(),
-                    12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.8f), letterSpacing = 1.sp,
-                )
-                Spacer(Modifier.height(6.dp))
-                SpacedTitle(summary?.name ?: "", color = c.onGradient, size = 22.sp)
-            }
-        }
         val s = summary
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        GradientHeader {
+                Column(Modifier.statusBarsPadding().padding(horizontal = 20.dp, vertical = 24.dp)) {
+                    HqText(
+                        (started?.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d MMM", java.util.Locale.UK)) ?: "Workout complete").uppercase(),
+                        12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.8f), letterSpacing = 1.sp,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    SpacedTitle(summary?.name ?: "", color = c.onGradient, size = 22.sp)
+                }
+            }
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (s != null) {
+                HqCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 18.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            HqText("${s.durationMs / 60_000}", 34.sp, FontWeight.Bold)
+                            Spacer(Modifier.width(10.dp))
+                            HqText("Training min", 15.sp, color = c.muted)
+                        }
+                        if (started != null) {
+                            val end = session?.endedMs?.let { java.time.Instant.ofEpochMilli(it).atZone(zone) }
+                            val hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+                            Spacer(Modifier.height(6.dp))
+                            HqText(started.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK)) + "  \u00b7  " + started.format(hm) + (end?.let { " - " + it.format(hm) } ?: ""), 14.sp, color = c.muted)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Stat("Sets", "${s.setsDone}/${s.setsTotal}")
+                            Stat("Exercises", "${sets.map { it.position }.distinct().size}")
+                            Stat("Records", "${s.records.size}")
+                        }
+                    }
+                }
+                if (s.volumeKg > 0) HqCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                        HqText("You lifted ${formatWhole(s.volumeKg)} kg", 18.sp, FontWeight.Bold, c.primary)
+                        HqText(liftedLike(s.volumeKg), 14.sp, color = c.muted)
+                    }
+                }
                 val (head, sub) = when {
                     s.records.isNotEmpty() -> "New personal record" to "You beat your best on ${s.records.size} exercise${if (s.records.size == 1) "" else "s"}."
                     extra.first >= 2 -> "Streak alive" to "${extra.first} weeks in a row with a workout."
@@ -1129,12 +1132,21 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                         HqText(head, 24.sp, FontWeight.Bold, letterSpacing = (-0.4).sp)
                         HqText(sub, 14.sp, color = c.muted)
                         extra.second?.let { HqText(it, 14.sp, FontWeight.SemiBold, c.primary) }
+                        s.records.forEach { r ->
+                            Column(Modifier.padding(top = 8.dp)) {
+                                HqText(r.exerciseName, 15.sp, FontWeight.SemiBold, maxLines = 2)
+                                HqText(
+                                    r.records.joinToString(" \u00b7 ") { it.label } +
+                                        "  (${NumberEntry.format(r.best.weightKg)} kg x ${r.best.reps})",
+                                    13.sp, color = c.primary,
+                                )
+                            }
+                        }
                     }
                 }
                 HqCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HqText("How did you show up?", 17.sp, FontWeight.SemiBold)
-                        HqText("Optional. Over time it shows whether sleep and energy change your lifts.", 12.sp, color = c.muted)
                         RatingBars("Sleep", sleep, c.primary) { sleep = it; saveRatings() }
                         RatingBars("Energy", energy, c.warn) { energy = it; saveRatings() }
                     }
@@ -1164,94 +1176,13 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                         }
                     }
                 }
-                HqCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(vertical = 18.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            HqText("${s.durationMs / 60_000}", 34.sp, FontWeight.Bold)
-                            Spacer(Modifier.width(10.dp))
-                            HqText("Training min", 15.sp, color = c.muted)
-                        }
-                        if (started != null) {
-                            val end = session?.endedMs?.let { java.time.Instant.ofEpochMilli(it).atZone(zone) }
-                            val hm = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-                            Spacer(Modifier.height(6.dp))
-                            HqText(started.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK)) + "  \u00b7  " + started.format(hm) + (end?.let { " - " + it.format(hm) } ?: ""), 14.sp, color = c.muted)
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Stat("Sets", "${s.setsDone}/${s.setsTotal}")
-                            Stat("Exercises", "${sets.map { it.position }.distinct().size}")
-                            Stat("Records", "${s.records.size}")
-                        }
-                    }
-                }
-                if (s.volumeKg > 0) HqCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-                        HqText("You lifted ${formatWhole(s.volumeKg)} kg", 18.sp, FontWeight.Bold, c.primary)
-                        HqText(liftedLike(s.volumeKg), 14.sp, color = c.muted)
-                    }
-                }
-                if (s.records.isNotEmpty()) {
-                    SectionLabel("New records")
-                    HqCard(Modifier.fillMaxWidth()) {
-                        s.records.forEach { r ->
-                            Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                                HqText(r.exerciseName, 16.sp, FontWeight.SemiBold, maxLines = 2)
-                                HqText(
-                                    r.records.joinToString(" \u00b7 ") { it.label } +
-                                        "  (${NumberEntry.format(r.best.weightKg)} kg x ${r.best.reps})",
-                                    13.sp, color = c.primary,
-                                )
-                            }
-                        }
-                    }
-                }
-                if (sets.isNotEmpty()) {
-                    SectionLabel("Workout details")
-                    HqCard(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                            sets.groupBy { it.position }.toSortedMap().values.forEach { group ->
-                                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    HqText(group.first().exerciseName, 15.sp, FontWeight.SemiBold)
-                                    HqText(
-                                        group.joinToString("  \u00b7  ") { st ->
-                                            val secs = st.durationSec
-                                            if (secs != null) "${secs / 60} min"
-                                            else "${NumberEntry.format(st.weightKg ?: 0.0)} kg x ${st.reps ?: 0}"
-                                        },
-                                        13.sp, color = c.muted,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            }
             }
         }
-        Column(Modifier.navigationBarsPadding().padding(16.dp)) {
-            HqPillButton("Done", onClick = onDone, modifier = Modifier.fillMaxWidth(), style = PillStyle.Filled)
-            HqPillButton("Edit sets", onClick = onEdit, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), style = PillStyle.Outline)
-            HqText(
-                savedAs?.let { "Saved as \u201c$it\u201d. Schedule it in Programmes." } ?: "Save as a workout",
-                14.sp, FontWeight.SemiBold, if (savedAs == null) c.primary else c.muted,
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp).clip(CircleShape)
-                    .tickable(enabled = savedAs == null, role = Role.Button) { naming = true }.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+        Row(Modifier.navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HqPillButton("Edit sets", onClick = onEdit, modifier = Modifier.weight(1f), style = PillStyle.Outline)
+            HqPillButton("Done", onClick = onDone, modifier = Modifier.weight(1f), style = PillStyle.Filled)
         }
-    }
-    if (naming) {
-        var text by remember { mutableStateOf(session?.name.orEmpty()) }
-        SheetDialog(
-            onDismissRequest = { naming = false },
-            title = "Save as a workout",
-            message = "The exercises, sets, reps and weights you did, ready to plan again.",
-            confirm = "Save",
-            onConfirm = {
-                naming = false
-                val name = text.trim().ifEmpty { "Saved workout" }
-                scope.launch { if (Sessions.saveAsTemplate(db, sessionId, name) != null) savedAs = name }
-            },
-        ) { OutlinedTextField(value = text, onValueChange = { text = it }, singleLine = true, modifier = Modifier.fillMaxWidth()) }
     }
 }
 
@@ -1499,6 +1430,7 @@ private fun ExerciseIconRow(
     onMarkAll: () -> Unit,
     onAddSet: () -> Unit,
     onRemoveSet: (() -> Unit)?,
+    onWarmup: (() -> Unit)? = null,
 ) {
     val c = HqTheme.colors
     var addMenu by remember { mutableStateOf(false) }
@@ -1524,11 +1456,13 @@ private fun ExerciseIconRow(
             }
         }
         if (onRemoveSet != null) Tool(Icons.Rounded.Remove, "Remove last set", onClick = onRemoveSet)
+        if (onWarmup != null) Tool(Icons.Rounded.Whatshot, "Add warm-up sets", onClick = onWarmup)
         Box {
             Tool(Icons.Rounded.MoreVert, "More options", onClick = { moreMenu = true })
             uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                 uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("How to do it", 15.sp) }, onClick = { moreMenu = false; onInfo() })
                 uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Settings for this exercise", 15.sp) }, onClick = { moreMenu = false; onSettings() })
+                if (onWarmup != null) uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Add warm-up sets", 15.sp) }, onClick = { moreMenu = false; onWarmup() })
                 uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Mark all complete", 15.sp) }, onClick = { moreMenu = false; onMarkAll() })
             }
         }
