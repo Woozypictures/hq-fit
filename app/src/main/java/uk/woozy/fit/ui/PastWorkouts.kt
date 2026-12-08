@@ -87,15 +87,6 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                         val atNow = month >= YearMonth.now()
                         Icon(Icons.Rounded.ChevronRight, "Next month", tint = if (atNow) c.track else c.ink, modifier = Modifier.size(40.dp).clip(CircleShape).tickable(enabled = !atNow, role = Role.Button) { month = month.plusMonths(1); day = null }.padding(8.dp))
                     }
-                    val allSets = inMonth.flatMap { setsBy[it.id].orEmpty() }
-                    val minutes = inMonth.filterNot(imported).sumOf { ((it.endedMs ?: it.startedMs) - it.startedMs) / 60_000 }
-                    val volume = allSets.filter { it.durationSec == null }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
-                    Row(Modifier.fillMaxWidth()) {
-                        Total("Workouts", "${inMonth.size}", Modifier.weight(1f))
-                        Total("Time", if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m", Modifier.weight(1f))
-                        Total("Sets", "${allSets.size}", Modifier.weight(1f))
-                        Total("Volume", if (volume >= 1000) "${NumberEntry.format(Math.round(volume / 100.0) / 10.0)} t" else "${formatWhole(volume)} kg", Modifier.weight(1f))
-                    }
                     val trainedDays = inMonth.map { dateOf(it) }.toSet()
                     MonthGrid(month, trainedDays, day, canLog = onLogPast != null) { d ->
                         if (d in trainedDays) day = if (day == d) null else d else logDay = d
@@ -133,14 +124,6 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                                     ).joinToString(" · "),
                                     13.sp, color = c.muted,
                                 )
-                            }
-                        }
-                        sets.groupBy { it.position }.toSortedMap().values.forEach { g ->
-                            val best = g.filter { it.durationSec == null && it.weightKg != null && it.reps != null }.maxByOrNull { (it.weightKg ?: 0.0) * (1 + (it.reps ?: 0) / 30.0) }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                HqText("${g.size}×", 13.sp, color = c.muted, modifier = Modifier.padding(end = 8.dp))
-                                HqText(g.first().exerciseName, 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                                best?.let { HqText("${NumberEntry.format(it.weightKg ?: 0.0)}×${it.reps}", 14.sp, FontWeight.Medium) }
                             }
                         }
                     }

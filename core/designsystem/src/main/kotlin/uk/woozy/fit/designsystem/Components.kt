@@ -1,5 +1,6 @@
 package uk.woozy.fit.designsystem
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -781,14 +782,13 @@ fun SyncStatusPill(
         if (syncing) while (true) { dotAlpha.animateTo(0.25f, androidx.compose.animation.core.tween(700)); dotAlpha.animateTo(1f, androidx.compose.animation.core.tween(700)) }
         else dotAlpha.snapTo(1f)
     }
-    val text = buildString {
-        append(if (syncing) "Syncing Health Connect" else if (failed) "Health Connect sync failed" else if (lastMs > 0) "Health Connect · ${ago(lastMs)}" else "Health Connect · not synced")
-        if (!syncing && watchLastMs != null) append("  ·  Watch ${ago(watchLastMs)}")
-    }
+    // Just the dot and how long ago (the source and the watch line were too much).
+    val text = if (syncing) "Syncing" else if (failed) "Sync failed" else if (lastMs > 0) ago(lastMs).replaceFirstChar { it.uppercase() } else "Not synced"
     Row(
-        modifier.clip(CircleShape).background(c.track.copy(alpha = if (c.dark) 0.8f else 0.7f))
+        modifier.clip(CircleShape)
             .tickable(role = Role.Button, onClickLabel = "Sync now", enabled = !syncing, onClick = onSync)
-            .padding(start = 10.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .semantics(mergeDescendants = true) { contentDescription = "Health Connect: $text" }
+            .padding(start = 2.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(8.dp).graphicsLayer { alpha = dotAlpha.value }.clip(CircleShape).background(dot))
