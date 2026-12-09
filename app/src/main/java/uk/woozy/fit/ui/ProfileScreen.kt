@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
@@ -170,6 +171,7 @@ fun ProfileScreen(
     onMeasure: () -> Unit,
     onPhotos: () -> Unit,
     onEdit: () -> Unit = {},
+    onPass: () -> Unit = {},
 ) {
     val c = HqTheme.colors
     val context = LocalContext.current
@@ -227,6 +229,9 @@ fun ProfileScreen(
                 val grow = 1f + (pull.value / trigger).coerceIn(0f, 1f) * 0.25f
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        Box(Modifier.size(44.dp).clip(CircleShape).tickable(onClickLabel = "Gym pass", onClick = onPass), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.CreditCard, contentDescription = "Gym pass", tint = c.ink, modifier = Modifier.size(24.dp))
+                        }
                         Box(Modifier.size(44.dp).clip(CircleShape).tickable(onClickLabel = "Settings", onClick = onSettings), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.ink, modifier = Modifier.size(24.dp))
                         }
@@ -274,7 +279,7 @@ private fun StatChip(value: String, label: String, modifier: Modifier = Modifier
         modifier.clip(RoundedCornerShape(18.dp)).background(c.track).padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        HqText(value, 20.sp, FontWeight.Bold)
+        uk.woozy.fit.designsystem.RollingNumber(value, 20.sp, FontWeight.Bold)
         HqText(label, 12.sp, color = c.muted)
     }
 }
@@ -456,7 +461,7 @@ private fun MedalCloseUp(m: Medal, onClose: () -> Unit) {
 private fun RecapNum(value: String, label: String) {
     val c = HqTheme.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        HqText(value, 32.sp, FontWeight.Bold, c.onGradient)
+        uk.woozy.fit.designsystem.RollingNumber(value, 32.sp, FontWeight.Bold, c.onGradient)
         HqText(label, 14.sp, color = c.onGradient.copy(alpha = 0.8f))
     }
 }

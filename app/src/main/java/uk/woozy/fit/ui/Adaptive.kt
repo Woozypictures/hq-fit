@@ -137,6 +137,7 @@ private fun Modifier.onLongPress(onLong: () -> Unit): Modifier = pointerInput(Un
 
 /** Per-page card order and hidden cards, kept in preferences. */
 class CardPrefs(private val context: android.content.Context, private val page: String, private val defaults: List<String>) {
+    val pageId get() = page
     private val p get() = context.getSharedPreferences("cards", android.content.Context.MODE_PRIVATE)
     var order by mutableStateOf(load("order_$page") { it in defaults }.let { saved -> saved + defaults.filter { it !in saved } })
         private set
@@ -191,7 +192,8 @@ fun CardColumn(
         // No wiggle: the card you pick up lifts, tilts and follows the finger anywhere, across columns too; the others
         // glide out of the way on springs.
         Box(
-            Modifier.gridSlot(grid, key)
+            Modifier.riseIn("cards:${prefs.pageId}:$key", vis.indexOf(key))
+                .gridSlot(grid, key)
                 .animatePlacement(editing && !isDragging)
                 .liftWhileDragging(isDragging) { if (grid.key == key) grid.offset else Offset.Zero }
                 .zIndex(if (isDragging) 1f else 0f)

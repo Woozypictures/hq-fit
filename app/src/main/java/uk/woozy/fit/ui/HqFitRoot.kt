@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.CreditCard
 import uk.woozy.fit.designsystem.topEdgeFade
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.debounce
@@ -94,6 +95,7 @@ private object Routes {
     const val PROGRESS = "progress"
     const val PROFILE = "me"
     const val MEDALS = "medals"
+    const val GYM_PASS = "gym_pass"
     const val SETTINGS = "settings"
     const val DESIGN = "design"
     const val SCALE = "scale"
@@ -545,12 +547,14 @@ fun HqFitRoot(
                     db = db,
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     onEdit = { nav.navigate("settings_profile") },
+                    onPass = { nav.navigate(Routes.GYM_PASS) },
                     onMedals = { nav.navigate(Routes.MEDALS) },
                     onRecords = { nav.navigate(Routes.RECORDS) }, onScale = { nav.navigate(Routes.SCALE) }, onPast = { nav.navigate(Routes.PAST) },
                     onMeasure = { nav.navigate(Routes.MEASURE) }, onPhotos = { nav.navigate(Routes.PHOTOS) },
                 )
             }
             capped(Routes.MEDALS) { MedalsScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped(Routes.GYM_PASS) { GymPassScreen(onBack = { nav.popBackStack() }) }
             capped(Routes.SETTINGS) {
                 SettingsScreen(
                     themeMode = themeMode,
@@ -765,6 +769,10 @@ fun HqFitRoot(
                     // Open today's workout first (it has Start), so a stray tap never starts a timed session.
                     else if (todays != null) nav.navigate("${Routes.PREVIEW}/${todays.id}")
                     else nav.navigateTab(Routes.TRAIN)
+                },
+                GlassMenuItem("Gym pass", Icons.Rounded.CreditCard) {
+                    quickAdd = false
+                    nav.navigate(Routes.GYM_PASS)
                 },
             ),
         )

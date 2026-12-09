@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import uk.woozy.fit.designsystem.formatWhole
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.asComposePath
@@ -223,6 +224,35 @@ fun ExerciseDetailSheet(
                 if (info != null && info.works.isNotBlank()) Column { Label("WORKS"); HqText(info.works, 15.sp, FontWeight.Medium) }
                 if (info != null && info.why.isNotBlank()) Column { Label("WHY"); HqText(info.why, 15.sp) }
             } else if (id == null) HqText("No picture or notes for this exercise yet.", 14.sp, color = c.muted)
+            // Strength curve: best estimated one-rep max per session (Epley), then the heaviest weight for each rep count.
+            val all by produceState(emptyList<uk.woozy.fit.data.db.HistoryRow>(), entity) {
+                val e = entity ?: return@produceState
+                value = db.sessions().exerciseHistory(e.id).filter { it.weightKg > 0 && it.reps > 0 }
+            }
+            if (all.isNotEmpty() && !timed) {
+                val zone = java.time.ZoneId.systemDefault()
+                val curve = remember(all) {
+                    all.groupBy { it.sessionId }.values.map { rows ->
+                        val d = java.time.Instant.ofEpochMilli(rows.first().startedMs).atZone(zone).toLocalDate().toEpochDay().toDouble()
+                        uk.woozy.fit.model.DayValue(d, rows.maxOf { it.weightKg * (1 + it.reps / 30.0) })
+                    }.sortedBy { it.day }
+                }
+                Label("STRENGTH")
+                Row(verticalAlignment = Alignment.Bottom) {
+                    uk.woozy.fit.designsystem.RollingNumber(formatWhole(curve.last().value), 28.sp, FontWeight.Bold)
+                    HqText(" kg estimated max", 14.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
+                }
+                if (curve.size >= 2) LineChart(curve, null, "kg", Modifier.fillMaxWidth())
+                val byReps = remember(all) { listOf(1, 3, 5, 8, 10, 12).mapNotNull { r -> all.filter { it.reps >= r }.maxOfOrNull { it.weightKg }?.let { r to it } } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    byReps.forEach { (r, w) ->
+                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.track).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            HqText(formatWhole(w), 16.sp, FontWeight.Bold)
+                            HqText("$r rep${if (r == 1) "" else "s"}", 11.sp, color = c.muted)
+                        }
+                    }
+                }
+            }
             if (history.isNotEmpty()) {
                 Label("HISTORY")
                 val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK)

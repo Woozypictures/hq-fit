@@ -1,5 +1,8 @@
 package uk.woozy.fit.designsystem
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -81,4 +84,42 @@ fun HqText(
         overflow = TextOverflow.Ellipsis,
         style = TextStyle(fontFeatureSettings = "tnum"),
     )
+}
+
+/**
+ * A number whose digits roll when it changes (GymMane's rolling text): each digit that changes slides out and the new
+ * one slides in, up when the number grows and down when it shrinks, on a spring. Other characters stay put.
+ */
+@Composable
+fun RollingNumber(
+    text: String,
+    size: TextUnit = 14.sp,
+    weight: FontWeight = FontWeight.Normal,
+    color: Color = HqTheme.colors.ink,
+    modifier: Modifier = Modifier,
+) {
+    val reduce = rememberReduceMotion()
+    if (reduce) { HqText(text, size, weight, color, modifier); return }
+    var last by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(text) }
+    val up = (text.filter { it.isDigit() }.toLongOrNull() ?: 0L) >= (last.filter { it.isDigit() }.toLongOrNull() ?: 0L)
+    androidx.compose.runtime.SideEffect { last = text }
+    androidx.compose.foundation.layout.Row(modifier) {
+        // Line digits up from the right, so 99 -> 100 rolls the tens and units and adds a new hundreds digit.
+        val width = text.length
+        text.forEachIndexed { i, ch ->
+            androidx.compose.runtime.key(width - i) {
+                androidx.compose.animation.AnimatedContent(
+                    targetState = ch,
+                    transitionSpec = {
+                        val s = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.72f, stiffness = 420f)
+                        if (!initialState.isDigit() || !targetState.isDigit()) androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut()
+                        else (androidx.compose.animation.slideInVertically(s) { h -> if (up) h else -h } + androidx.compose.animation.fadeIn())
+                            .togetherWith(androidx.compose.animation.slideOutVertically(s) { h -> if (up) -h else h } + androidx.compose.animation.fadeOut())
+                    },
+                    contentAlignment = androidx.compose.ui.Alignment.Center,
+                    label = "digit",
+                ) { c -> HqText(c.toString(), size, weight, color) }
+            }
+        }
+    }
 }

@@ -292,7 +292,7 @@ fun DiaryScreen(
             val mRows = entries.filter { it.meal == m.key }
             var open by rememberSaveable(m.key) { mutableStateOf(true) }
             val mN = remember(mRows) { Diary.totals(mRows) }
-            HqCard(Modifier.fillMaxWidth()) {
+            HqCard(Modifier.fillMaxWidth().riseIn("diary:${m.key}", 3 + m.ordinal)) {
                 Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f))) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -306,7 +306,8 @@ fun DiaryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             HqText(m.title, 16.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                            HqText("${formatWhole(mN[Nutrients.ENERGY] ?: 0.0)} kcal", 14.sp, color = c.muted)
+                            uk.woozy.fit.designsystem.RollingNumber(formatWhole(mN[Nutrients.ENERGY] ?: 0.0), 14.sp, color = c.muted)
+                            HqText(" kcal", 14.sp, color = c.muted)
                             Spacer(Modifier.size(4.dp))
                             val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f), label = "chev")
                             if (mRows.isNotEmpty()) Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.muted, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn })

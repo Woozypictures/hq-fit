@@ -27,6 +27,12 @@ def norm(s):
     return ' '.join(s.split())
 def key(s): return ' '.join(sorted(norm(s).split()))
 
+# GymMane's own list of other names for the same exercise.
+al = open(os.path.join(gm, 'lib/catalog/exercise_aliases.dart')).read()
+for m in re.finditer(r"'([^']+)': \[([^\]]*)\]", al):
+    if m.group(1) in cat:
+        for x in re.findall(r"'([^']+)'", m.group(2)): cat.setdefault(x, cat[m.group(1)])
+
 exact, loose = {}, {}
 for name, slug in cat.items():
     if slug in arts: exact[norm(name)] = slug; loose[key(name)] = slug
@@ -57,6 +63,21 @@ for n, s in HAND.items():
 for line in open(fit_tsv).read().splitlines()[1:]:
     name = line.split('\t')[1]
     s = exact.get(norm(name)) or loose.get(key(name))
+    if s: out.setdefault(name.lower(), s)
+
+# Same movement on other kit: drop only the equipment words (keep lying, seated, reverse, incline...), and use the
+# drawing most often given to that movement. One-word movements ("walk") are too vague, so they need an exact match.
+import collections
+EQ = set('barbell dumbbell dumbbells cable machine lever leverage smith band banded kettlebell ez bar ezbar weighted v2 v 2 with resistance'.split())
+def unify(s): return norm(s.replace('biceps', 'bicep').replace('Biceps', 'bicep').replace('triceps', 'tricep').replace('Triceps', 'tricep'))
+def core(s): return ' '.join(w for w in unify(s).split() if w not in EQ)
+votes = collections.defaultdict(collections.Counter)
+for name, slug in cat.items():
+    if slug in arts: votes[core(name)][slug] += 1
+cores = {c: cnt.most_common(1)[0][0] for c, cnt in votes.items() if len(c.split()) >= 2}
+for line in open(fit_tsv).read().splitlines()[1:]:
+    name = line.split('\t')[1]
+    s = cores.get(core(name))
     if s: out.setdefault(name.lower(), s)
 
 if os.path.isdir(out_dir): shutil.rmtree(out_dir)

@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
@@ -187,4 +188,28 @@ fun rememberKeptScroll(): androidx.compose.foundation.ScrollState {
     // Keep the latest position for the next time this page is rebuilt.
     androidx.compose.runtime.LaunchedEffect(s) { kotlinx.coroutines.delay(2600); androidx.compose.runtime.snapshotFlow { s.value }.collect { want[0] = it } }
     return s
+}
+
+private val risen = HashSet<String>()
+
+/**
+ * Cards rise into place the first time a page shows them in a session (GymMane's entrance): up from a little below,
+ * fading in, on a spring, a step behind the card above. Coming back to the page later draws them straight away.
+ */
+@Composable
+fun Modifier.riseIn(id: String, index: Int): Modifier {
+    val reduce = uk.woozy.fit.designsystem.rememberReduceMotion()
+    val first = androidx.compose.runtime.remember(id) { !reduce && risen.add(id) }
+    if (!first) return this
+    val p = androidx.compose.runtime.remember(id) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(id) {
+        kotlinx.coroutines.delay(45L * index.coerceAtMost(8))
+        p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 260f))
+    }
+    val dy = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
+    return this.graphicsLayer {
+        val v = p.value
+        alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * dy
+        val sc = 0.97f + 0.03f * v; scaleX = sc; scaleY = sc
+    }
 }
