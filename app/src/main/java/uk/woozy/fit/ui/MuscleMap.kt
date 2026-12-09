@@ -94,7 +94,6 @@ fun MuscleCard(db: HqFitDatabase) {
             if (tab == 2) {
                 val recovering = d.week.lastHit.filter { now - it.value < 48 * 3_600_000L }.keys.sortedByDescending { d.week.lastHit[it] }.map { Muscles.NAMES[it] ?: it }
                 HqText(if (recovering.isEmpty()) "Everything is rested." else "Recovering: " + recovering.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }, 14.sp, FontWeight.SemiBold)
-                HqText("Worked in the last 48 hours. The colour fades over three days.", 12.sp, color = c.muted)
             } else {
                 if (load.workouts == 0) {
                     HqText(if (tab == 0) "No workouts in the last 7 days." else "No workouts in the last 30 days.", 14.sp, color = c.muted)
@@ -115,7 +114,6 @@ fun MuscleCard(db: HqFitDatabase) {
                             }
                         }
                     }
-                    HqText("Working sets. A helping muscle counts half a set. Warm-ups are left out.", 12.sp, color = c.muted)
                 }
             }
         }

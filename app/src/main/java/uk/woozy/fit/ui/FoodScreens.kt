@@ -220,6 +220,32 @@ fun DiaryScreen(db: HqFitDatabase, onAdd: (Meal, String) -> Unit, onNutrients: (
             }
         }
 
+        // Highlighted nutrients, moved here from Home.
+        val nTargets by produceState(emptyMap<String, Pair<Double, String>>(), db) {
+            value = db.targets().all().associate { it.key to (it.value to it.kind) }
+        }
+        HqCard(Modifier.fillMaxWidth(), onClick = { onNutrients(dateText) }) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HqText("Nutrients", 17.sp, FontWeight.SemiBold)
+                uk.woozy.fit.model.Micros.highlighted.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        pair.forEach { m ->
+                            val t = nTargets[m.key]
+                            val (share, over) = uk.woozy.fit.model.Micros.status(m, totals[m.key] ?: 0.0, t?.first, t?.second == "max")
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth()) {
+                                    HqText(m.label, 13.sp, modifier = Modifier.weight(1f))
+                                    HqText("${formatWhole(share * 100)}%", 13.sp, FontWeight.Medium, if (over) c.warn else c.muted)
+                                }
+                                uk.woozy.fit.designsystem.HqProgressBar(share.toFloat().coerceIn(0f, 1f), if (over) c.warn else c.primary)
+                            }
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
         var waterOpen by rememberSaveable { mutableStateOf(false) }
         HqCard(Modifier.fillMaxWidth()) {
             Column {

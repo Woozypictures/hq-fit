@@ -1,5 +1,15 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import uk.woozy.fit.designsystem.formatWhole
+import uk.woozy.fit.designsystem.GradientCard
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import uk.woozy.fit.designsystem.LocalGlassInset
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.rounded.Edit
@@ -90,6 +100,13 @@ private val dayLine = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)
 private fun ScheduledWorkoutEntity.localDate(): LocalDate = LocalDate.parse(date)
 
 /** Train: kept short. The week card opens the full Training calendar; everything else is one tidy list. */
+/** A finished workout for Train's Recent list. */
+data class RecentWorkout(val id: Long, val name: String, val startedMs: Long, val minutes: Int, val kg: Double)
+
+/**
+ * Train, the gym hub: the week strip, what is up next with Start, the four places you go (programmes, library,
+ * records, history) as big tiles, and the last few workouts. Short labels, no sub-lines.
+ */
 @Composable
 fun TrainScreen(
     calendar: List<ScheduledWorkoutEntity>,
@@ -102,12 +119,14 @@ fun TrainScreen(
     onPast: () -> Unit = {},
     onProgrammes: () -> Unit = {},
     onTraining: () -> Unit = {},
+    recent: List<RecentWorkout> = emptyList(),
+    onSession: (Long) -> Unit = {},
 ) {
     val c = HqTheme.colors
     val today = rememberToday()
     val monday = remember(today) { today.with(DayOfWeek.MONDAY) }
     val byDate = calendar.groupBy { it.date }
-    val upcoming = calendar.filter { it.localDate() >= today && it.status == "planned" }.take(8)
+    val next = calendar.filter { it.localDate() >= today && it.status == "planned" && it.date !in doneDates }.minByOrNull { it.date }
 
     Column(
         modifier = Modifier
@@ -118,25 +137,65 @@ fun TrainScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenTitle("Train")
-        // Everfit's Training card: the week strip and a one-line count. Tap it for the full Training page.
-        Row(verticalAlignment = Alignment.Bottom) {
-            HqText("Training this week", 18.sp, FontWeight.Bold)
-        }
         HqCard(Modifier.fillMaxWidth(), onClick = onTraining) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
                 EverfitWeek(monday, today, byDate, doneDates, onDay = { d -> byDate[d.toString()]?.firstOrNull()?.let { onOpen(it.id) } ?: onTraining() })
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.hairline))
-                val doneDays = (0..6).count { i -> val d = monday.plusDays(i.toLong()).toString(); d in doneDates || byDate[d].orEmpty().any { it.status == "done" } }
-                val weekDays = (0..6).count { i -> val d = monday.plusDays(i.toLong()).toString(); d in doneDates || byDate[d].orEmpty().isNotEmpty() }
-                HqText(weekMessage(doneDays, weekDays), 13.sp, color = c.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
-        HqCard(Modifier.fillMaxWidth()) {
-            ListRow(Icons.Rounded.CalendarMonth, "Programmes", "Pick the days for each workout and edit it", onClick = onProgrammes)
-            ListRow(Icons.Rounded.MenuBook, "Exercise library", "Search and filter every exercise", onClick = onLibrary)
-            ListRow(Icons.Rounded.Star, "Personal records", "Best lifts and history", onClick = onRecords)
-            ListRow(Icons.Rounded.PlaylistAdd, "New workout", "Build your own and put it on the calendar", onClick = onNewWorkout)
-            ListRow(Icons.Rounded.AddCircleOutline, "New exercise", "Add your own to the library", onClick = onNewExercise)
+        // Up next: the next planned workout, one tap to open it.
+        if (next != null) GradientCard(Modifier.fillMaxWidth(), onClick = { onOpen(next.id) }) {
+            Column(Modifier.padding(20.dp)) {
+                val d = next.localDate()
+                val whenTxt = if (d == today) "TODAY" else if (d == today.plusDays(1)) "TOMORROW" else d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)).uppercase(Locale.UK)
+                HqText("UP NEXT \u00b7 $whenTxt", 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.85f), letterSpacing = 0.04.em)
+                Spacer(Modifier.height(6.dp))
+                SpacedTitle(next.templateName, color = c.onGradient, size = 22.sp)
+                Spacer(Modifier.height(16.dp))
+                HqPillButton(if (d == today) "Start" else "View", onClick = { onOpen(next.id) }, style = PillStyle.OnGradient)
+            }
+        }
+        // The four places, as big tiles.
+        val tiles = listOf(
+            Triple(Icons.Rounded.CalendarMonth, "Programmes", onProgrammes),
+            Triple(Icons.Rounded.MenuBook, "Exercises", onLibrary),
+            Triple(Icons.Rounded.Star, "Records", onRecords),
+            Triple(Icons.Rounded.History, "History", onPast),
+        )
+        tiles.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { (icon, label, go) ->
+                    HqCard(Modifier.weight(1f), onClick = go) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Box(Modifier.size(40.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                                Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))
+                            }
+                            HqText(label, 16.sp, FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+        if (recent.isNotEmpty()) {
+            SectionLabel("Recent")
+            HqCard(Modifier.fillMaxWidth()) {
+                recent.forEach { w ->
+                    Row(
+                        Modifier.fillMaxWidth().tickable(onClickLabel = "Open ${w.name}") { onSession(w.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            HqText(w.name, 16.sp, FontWeight.SemiBold, maxLines = 1)
+                            val dt = java.time.Instant.ofEpochMilli(w.startedMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                            HqText(listOfNotNull(dt.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)), w.minutes.takeIf { it > 0 }?.let { "$it min" }, w.kg.takeIf { it > 0 }?.let { "${formatWhole(it)} kg" }).joinToString(" \u00b7 "), 13.sp, color = c.muted)
+                        }
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.muted, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HqPillButton("New workout", onClick = onNewWorkout, style = PillStyle.Tonal)
+            HqPillButton("New exercise", onClick = onNewExercise, style = PillStyle.Tonal)
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -330,50 +389,127 @@ private fun detail(r: TemplateItemRow): String {
     return parts.joinToString(" · ")
 }
 
-/** Search the whole exercise list, narrowed by muscle and equipment. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Starred exercises, kept on the phone. */
+object Favourites {
+    private fun p(c: android.content.Context) = c.getSharedPreferences("library", android.content.Context.MODE_PRIVATE)
+    fun all(c: android.content.Context): Set<String> = p(c).getStringSet("fav", emptySet()).orEmpty()
+    fun toggle(c: android.content.Context, name: String) {
+        val now = all(c).toMutableSet(); if (!now.add(name)) now.remove(name)
+        p(c).edit().putStringSet("fav", now).apply()
+    }
+}
+
+/**
+ * The exercise library: a search pill, three chips (By area, Equipment, Favourites) and every exercise grouped by
+ * area with its picture. Star to favourite; tap for the full page.
+ */
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     var text by remember { mutableStateOf("") }
-    var muscle by remember { mutableStateOf("") }
+    var byArea by remember { mutableStateOf(true) }
+    var favOnly by remember { mutableStateOf(false) }
     var equipment by remember { mutableStateOf("") }
-    val muscles by produceState(emptyList<String>()) { value = db.exercises().muscles() }
-    val equipments by produceState(emptyList<String>()) { value = db.exercises().equipments() }
-    var results by remember { mutableStateOf(emptyList<ExerciseEntity>()) }
-    LaunchedEffect(text, muscle, equipment) { results = db.exercises().searchFiltered(text.trim(), muscle, equipment) }
+    var equipOpen by remember { mutableStateOf(false) }
+    var favs by remember { mutableStateOf(Favourites.all(context)) }
+    val flow = remember(db) { db.exercises().observeAll() }
+    val all by flow.collectAsState(initial = emptyList())
+    val equipments = remember(all) { all.map { it.equipment }.filter { it.isNotBlank() }.distinct().sorted() }
+    val q = text.trim()
+    val shown = remember(all, q, equipment, favOnly, favs) {
+        all.filter { e ->
+            (q.isEmpty() || e.name.contains(q, ignoreCase = true) || e.muscle.contains(q, ignoreCase = true)) &&
+                (equipment.isEmpty() || e.equipment == equipment) && (!favOnly || e.name in favs)
+        }.sortedBy { it.name.lowercase() }
+    }
+    val groups = remember(shown, byArea) {
+        if (byArea) shown.groupBy { it.muscle.ifBlank { "Other" }.replaceFirstChar { ch -> ch.uppercase() } }.toSortedMap()
+        else sortedMapOf("" to shown)
+    }
     var open by remember { mutableStateOf<String?>(null) }
     open?.let { ExerciseDetailSheet(db, it, onDismiss = { open = null }) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { BackBar("Exercise library", onBack) }
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            label = { HqText("Search exercises", 13.sp, color = c.muted) },
-            singleLine = true,
-            shape = if (c.flat) androidx.compose.foundation.shape.RoundedCornerShape(22.dp) else androidx.compose.material3.OutlinedTextFieldDefaults.shape,
-            colors = if (c.flat) androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = c.primary,
-                unfocusedContainerColor = c.card, focusedContainerColor = c.card,
-            ) else androidx.compose.material3.OutlinedTextFieldDefaults.colors(),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        )
-        ChipRow("Muscle", muscles, muscle) { muscle = it }
-        ChipRow("Equipment", equipments, equipment) { equipment = it }
-        HqText(
-            "${results.size}${if (results.size == 100) "+" else ""} shown",
-            13.sp, color = c.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-        LazyColumn(Modifier.weight(1f)) {
-            items(results, key = { it.id }) { e ->
-                if (c.flat) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
-                Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).tickable(role = androidx.compose.ui.semantics.Role.Button) { open = e.name }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    HqText(e.name, 16.sp, FontWeight.Medium, maxLines = 2)
-                    HqText(listOf(e.muscle, e.equipment).filter { it.isNotBlank() }.joinToString(" · "), 13.sp, color = c.muted)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { BackBar("Exercises", onBack) }
+        // Search pill.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(c.track).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Rounded.Search, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (text.isEmpty()) HqText("Search", 16.sp, color = c.muted)
+                androidx.compose.foundation.text.BasicTextField(
+                    value = text, onValueChange = { text = it }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = c.ink, fontSize = 16.sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Search exercises" },
+                )
+            }
+            if (text.isNotEmpty()) Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = c.muted, modifier = Modifier.size(20.dp).clip(CircleShape).tickable { text = "" })
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LibChip("By area", byArea) { byArea = !byArea }
+            Box {
+                LibChip(equipment.ifEmpty { "Equipment" }.replaceFirstChar { it.uppercase() }, equipment.isNotEmpty()) { equipOpen = true }
+                androidx.compose.material3.DropdownMenu(expanded = equipOpen, onDismissRequest = { equipOpen = false }, containerColor = c.card) {
+                    androidx.compose.material3.DropdownMenuItem(text = { HqText("Any equipment", 15.sp) }, onClick = { equipment = ""; equipOpen = false })
+                    equipments.forEach { o ->
+                        androidx.compose.material3.DropdownMenuItem(text = { HqText(o.replaceFirstChar { it.uppercase() }, 15.sp, if (o == equipment) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { equipment = o; equipOpen = false })
+                    }
+                }
+            }
+            LibChip("Favourites", favOnly) { favOnly = !favOnly }
+        }
+        LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+            if (shown.isEmpty() && all.isNotEmpty()) item {
+                HqText(if (favOnly) "Star an exercise to keep it here." else "Nothing matches.", 15.sp, color = c.muted, modifier = Modifier.padding(16.dp))
+            }
+            groups.forEach { (area, list) ->
+                if (area.isNotEmpty()) stickyHeader(key = "h_$area") {
+                    Row(Modifier.fillMaxWidth().background(c.page).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        HqText(area.uppercase(), 13.sp, FontWeight.Bold, letterSpacing = 0.06.em, modifier = Modifier.weight(1f))
+                        HqText(list.size.toString(), 13.sp, color = c.muted)
+                    }
+                }
+                items(list, key = { it.id }) { e ->
+                    val fav = e.name in favs
+                    Row(
+                        Modifier.fillMaxWidth().animateItem().tickable(onClickLabel = "Open ${e.name}") { open = e.name }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(c.track), contentAlignment = Alignment.Center) {
+                            ExerciseThumb(e.name, 56.dp)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            HqText(e.name, 16.sp, FontWeight.SemiBold, maxLines = 2)
+                            if (e.equipment.isNotBlank()) HqText(e.equipment.replaceFirstChar { it.uppercase() }, 13.sp, color = c.muted)
+                        }
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).tickable(onClickLabel = if (fav) "Remove from favourites" else "Add to favourites") {
+                                Favourites.toggle(context, e.name); favs = Favourites.all(context)
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(if (fav) Icons.Rounded.Star else Icons.Rounded.StarBorder, contentDescription = null, tint = if (fav) c.primary else c.muted, modifier = Modifier.size(22.dp))
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LibChip(label: String, on: Boolean, onClick: () -> Unit) {
+    val c = HqTheme.colors
+    val bg by androidx.compose.animation.animateColorAsState(if (on) c.primary else c.track, androidx.compose.animation.core.spring(stiffness = 600f), label = "chip")
+    Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(bg).tickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        HqText(label, 14.sp, FontWeight.Medium, if (on) c.onPrimary else c.ink)
     }
 }
 

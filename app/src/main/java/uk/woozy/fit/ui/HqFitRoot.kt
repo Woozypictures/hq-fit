@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Restaurant
@@ -90,6 +91,8 @@ private object Routes {
     const val TRAIN = "train"
     const val DIARY = "diary"
     const val PROGRESS = "progress"
+    const val PROFILE = "profile"
+    const val MEDALS = "medals"
     const val SETTINGS = "settings"
     const val DESIGN = "design"
     const val SCALE = "scale"
@@ -136,7 +139,7 @@ private object HealthCache {
     }
 }
 
-private val tabRoutes = listOf(Routes.TODAY, Routes.TRAIN, Routes.DIARY, Routes.PROGRESS)
+private val tabRoutes = listOf(Routes.TODAY, Routes.TRAIN, Routes.DIARY, Routes.PROFILE)
 
 /**
  * A destination with its own width cap (wide for tabs, narrower for forms), so the cap never changes while two pages
@@ -157,8 +160,22 @@ private val barItems = listOf(
     BarItem("Home", Icons.Rounded.Home),
     BarItem("Train", Icons.Rounded.FitnessCenter),
     BarItem("Diary", Icons.Rounded.Restaurant),
-    BarItem("Progress", Icons.Rounded.BarChart),
+    BarItem("Profile", Icons.Rounded.Person),
 )
+
+/** +1 when moving right (or pushing a page), -1 when moving left (or going back). */
+private fun tabDir(from: String?, to: String?, pop: Boolean = false): Int {
+    val a = tabRoutes.indexOf(from); val b = tabRoutes.indexOf(to)
+    return if (a >= 0 && b >= 0) (if (b > a) 1 else -1) else if (pop) -1 else 1
+}
+private val pageSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.86f, stiffness = 420f)
+private fun pageEnter(dir: Int) =
+    androidx.compose.animation.slideInHorizontally(pageSpring) { w -> dir * w / 6 } +
+        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40)) +
+        androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 420f), initialScale = 0.98f)
+private fun pageExit(dir: Int) =
+    androidx.compose.animation.slideOutHorizontally(pageSpring) { w -> -dir * w / 8 } +
+        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
 
 private fun NavHostController.navigateTab(route: String) {
     navigate(route) {
@@ -331,11 +348,12 @@ fun HqFitRoot(
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
         androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse) {
         NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize().nestedScroll(titleCollapse.connection),
-            // Snappy with a slight transition: a short crossfade.
-            enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)) },
-            exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
-            popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)) },
-            popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90)) },
+            // Tabs slide towards the side you moved to, with a spring and a fade; pages push in from the right and
+            // drop back to the right when you go back.
+            enterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route)) },
+            exitTransition = { pageExit(tabDir(initialState.destination.route, targetState.destination.route)) },
+            popEnterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route, pop = true)) },
+            popExitTransition = { pageExit(tabDir(initialState.destination.route, targetState.destination.route, pop = true)) },
         ) {
             capped(Routes.TODAY) {
                 HomeScaleListener(db) { kg -> toastText = "Weighed ${"%.1f".format(kg)} kg, saved"; refreshToast = System.currentTimeMillis() }
@@ -425,9 +443,17 @@ fun HqFitRoot(
                     val from = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).atStartOfDay(zone).toInstant().toEpochMilli()
                     value = db.sessions().doneSince(from).map { java.time.Instant.ofEpochMilli(it.startedMs).atZone(zone).toLocalDate().toString() }.toSet()
                 }
+                val recent by produceState(emptyList<RecentWorkout>(), db, calendar) {
+                    value = db.sessions().doneSince(0L).sortedByDescending { it.startedMs }.take(3).map { s ->
+                        val kg = db.sessions().sets(s.id).filter { it.done && it.setType != "warmup" }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+                        RecentWorkout(s.id, s.name, s.startedMs, (((s.endedMs ?: s.startedMs) - s.startedMs) / 60000).toInt(), kg)
+                    }
+                }
                 TrainScreen(
                     calendar = calendar,
                     doneDates = doneDates,
+                    recent = recent,
+                    onSession = { nav.navigate("${Routes.SUMMARY}/$it") },
                     onOpen = { nav.navigate("${Routes.PREVIEW}/$it") },
                     onLibrary = { nav.navigate(Routes.LIBRARY) },
                     onRecords = { nav.navigate(Routes.RECORDS) },
@@ -512,6 +538,16 @@ fun HqFitRoot(
                 CustomFoodScreen(db = db, barcode = backStack.arguments?.getString("barcode"), onBack = { nav.popBackStack() })
             }
             capped(Routes.PROGRESS) { ProgressScreen(db = db, onRecords = { nav.navigate(Routes.RECORDS) }, onScale = { nav.navigate(Routes.SCALE) }, onPast = { nav.navigate(Routes.PAST) }, onLibrary = { nav.navigate(Routes.LIBRARY) }, onMeasure = { nav.navigate(Routes.MEASURE) }, onPhotos = { nav.navigate(Routes.PHOTOS) }) }
+            capped(Routes.PROFILE) {
+                ProfileScreen(
+                    db = db,
+                    onSettings = { nav.navigate(Routes.SETTINGS) },
+                    onMedals = { nav.navigate(Routes.MEDALS) },
+                    onRecords = { nav.navigate(Routes.RECORDS) }, onScale = { nav.navigate(Routes.SCALE) }, onPast = { nav.navigate(Routes.PAST) },
+                    onMeasure = { nav.navigate(Routes.MEASURE) }, onPhotos = { nav.navigate(Routes.PHOTOS) },
+                )
+            }
+            capped(Routes.MEDALS) { MedalsScreen(db = db, onBack = { nav.popBackStack() }) }
             capped(Routes.SETTINGS) {
                 SettingsScreen(
                     themeMode = themeMode,
@@ -631,6 +667,7 @@ fun HqFitRoot(
                 backdrop = backdrop, style = gStyle,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
                 actionIcon = Icons.Rounded.Add, actionLabel = "Add", onAction = { quickAdd = !quickAdd },
+                actionAt = 2, actionColor = uk.woozy.fit.designsystem.HqTheme.colors.primary, actionInk = uk.woozy.fit.designsystem.HqTheme.colors.onPrimary,
             )
         }
         // Rest timer on every tab while it runs (Everfit keeps it in reach): time left, +15s and Skip.

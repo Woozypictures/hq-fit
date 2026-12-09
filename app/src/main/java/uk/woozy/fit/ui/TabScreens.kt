@@ -65,13 +65,13 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 @Composable
-private fun TabPage(content: @Composable () -> Unit) {
+private fun TabPage(scroll: androidx.compose.foundation.ScrollState? = null, modifier: Modifier = Modifier, top: Boolean = true, content: @Composable () -> Unit) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
+            .verticalScroll(scroll ?: rememberScrollState())
+            .then(if (top) Modifier.statusBarsPadding() else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = if (top) 12.dp else 0.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         content()
@@ -170,17 +170,21 @@ private suspend fun loadProgress(db: HqFitDatabase): ProgressData {
 
 /** Progress: weight against the goal, calories, and training. Needs the data to exist; an empty card says what feeds it. */
 @Composable
-fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit, onPast: () -> Unit = {}, onLibrary: () -> Unit = {}, onMeasure: () -> Unit = {}, onPhotos: () -> Unit = {}) {
+fun ProgressScreen(
+    db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit, onPast: () -> Unit = {}, onLibrary: () -> Unit = {}, onMeasure: () -> Unit = {}, onPhotos: () -> Unit = {},
+    /** Profile mode: [header] replaces the title and tiles, and the page scrolls with [scroll] under [pageModifier]. */
+    header: (@Composable () -> Unit)? = null, scroll: androidx.compose.foundation.ScrollState? = null, pageModifier: Modifier = Modifier,
+) {
     var reportOpen by remember { mutableStateOf(false) }
     if (reportOpen) ReportSheet(db) { reportOpen = false }
     val c = HqTheme.colors
     val data by produceState<ProgressData?>(null, db) { value = loadProgress(db) }
-    TabPage {
-        ScreenTitle("Progress")
+    TabPage(scroll, pageModifier, top = header == null) {
+        if (header != null) header() else ScreenTitle("Progress")
         val d = data
         if (d == null) { uk.woozy.fit.designsystem.SkeletonBlock(c.track, lines = 6); return@TabPage }
 
-        run {
+        if (header == null) run {
             val doneWeeks = d.weekDone
             var streak = 0
             var i = doneWeeks.lastIndex
@@ -204,7 +208,7 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
             }
         }
 
-        val cards = rememberCardPrefs("progress", listOf("weight", "body", "calories", "training", "consistency", "muscles", "strength"))
+        val cards = rememberCardPrefs(if (header != null) "profile" else "progress", if (header != null) listOf("weight", "consistency", "training", "muscles", "calories", "body", "strength") else listOf("weight", "body", "calories", "training", "consistency", "muscles", "strength"))
         var editing by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler(editing) { editing = false }
         CardColumn(
@@ -298,7 +302,6 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                         val diff = tw - lw
                         HqText("Last 7 days ${formatWhole(tw)} kcal a day, ${formatWhole(kotlin.math.abs(diff))} ${if (diff >= 0) "more" else "less"} than the 7 before", 13.sp, color = c.muted)
                     }
-                    HqText("Days with nothing logged are left out of the average, not counted as zero.", 12.sp, color = c.muted)
                                         }
                                     }
                                 }
@@ -309,7 +312,7 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                         HqText("Sessions done each week", 15.sp, FontWeight.Medium)
                                         BarChart(d.weekDone, d.weekLabels, d.weekPlanned.maxOrNull()?.toDouble())
-                                        HqText("This week ${d.weekDone.last().toInt()} of ${d.weekPlanned.last()} planned. Labels are the Monday of each week.", 12.sp, color = c.muted)
+                                        HqText("This week ${d.weekDone.last().toInt()} of ${d.weekPlanned.last()}", 12.sp, color = c.muted)
                                         HqText("Volume lifted each week (kg)", 15.sp, FontWeight.Medium)
                                         BarChart(d.weekVolume, d.weekLabels)
                                     }
@@ -342,10 +345,12 @@ fun ProgressScreen(db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit
                                 SectionLabel("Strength")
                                 HqCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.Star, "Personal records", "Best lifts and history", onClick = onRecords)
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.CalendarMonth, "History", "Every workout you have done", onClick = onPast)
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.MenuBook, "Exercise library", "Search and filter every exercise", onClick = onLibrary)
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.Description, "Report", "Your training for a period, as a PDF", onClick = { reportOpen = true })
+                                        if (header == null) {
+                                            ListRow(androidx.compose.material.icons.Icons.Rounded.Star, "Personal records", "Best lifts and history", onClick = onRecords)
+                                            ListRow(androidx.compose.material.icons.Icons.Rounded.CalendarMonth, "History", "Every workout you have done", onClick = onPast)
+                                            ListRow(androidx.compose.material.icons.Icons.Rounded.MenuBook, "Exercise library", "Search and filter every exercise", onClick = onLibrary)
+                                        }
+                                        ListRow(androidx.compose.material.icons.Icons.Rounded.Description, "Report", "Your training as a PDF", onClick = { reportOpen = true })
                                     }
                                 }
                     }

@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import uk.woozy.fit.designsystem.formatOne
+import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -67,8 +69,8 @@ import java.util.Locale
 import uk.woozy.fit.designsystem.tickable
 
 /** Today's cards in their default order, and their names (shared with Settings > Home). */
-val TODAY_CARDS = listOf("workout", "energy", "nutrients", "water", "steps", "tasks", "checkin")
-val TODAY_CARD_NAMES = mapOf("workout" to "Today's workout", "energy" to "Energy and macros", "nutrients" to "Highlighted nutrients", "water" to "Water", "steps" to "Steps", "tasks" to "Tasks", "checkin" to "Sunday check-in")
+val TODAY_CARDS = listOf("workout", "energy", "water", "tasks", "checkin")
+val TODAY_CARD_NAMES = mapOf("workout" to "Today's workout", "energy" to "Energy and macros", "nutrients" to "Highlighted nutrients", "water" to "Water and steps", "tasks" to "Tasks", "checkin" to "Sunday check-in")
 
 /** Whether the More folder tiles show at the bottom of Today (Settings > Home). */
 fun showTodayTiles(c: android.content.Context): Boolean = c.getSharedPreferences("cards", 0).getBoolean("tiles_today", true)
@@ -201,7 +203,7 @@ fun TodayScreen(
             }
         }
 
-        CardColumn(cards, names, available = { it != "checkin" || checkIn != null }, editing = editing, onEditing = { editing = it }) { key ->
+        CardColumn(cards, names, available = { it in TODAY_CARDS && (it != "checkin" || checkIn != null) }, editing = editing, onEditing = { editing = it }) { key ->
                     when (key) {
                         "workout" -> GradientCard(modifier = Modifier.fillMaxWidth(), onClick = if (workoutTitle == null) onRestDay else onStartWorkout) {
                             Column(Modifier.padding(20.dp)) {
@@ -251,64 +253,42 @@ fun TodayScreen(
                                 if (eaten <= 0) HqText("Nothing logged yet. Tap + to add ${uk.woozy.fit.ui.guessMeal(java.time.LocalTime.now().hour).title.lowercase()}.", 13.sp, color = c.muted)
                             }
                         }
-                        "nutrients" -> HqCard(Modifier.fillMaxWidth(), onClick = onNutrients) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SectionLabel("Highlighted nutrients")
-                                uk.woozy.fit.model.Micros.highlighted.chunked(2).forEach { pair ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        pair.forEach { m ->
-                                            val t = nutrientTargets[m.key]
-                                            val (share, over) = uk.woozy.fit.model.Micros.status(m, dayTotals[m.key] ?: 0.0, t?.first, t?.second == "max")
-                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                Row(Modifier.fillMaxWidth()) {
-                                                    HqText(m.label, 13.sp, modifier = Modifier.weight(1f))
-                                                    HqText("${formatWhole(share * 100)}%", 13.sp, FontWeight.Medium, if (over) c.warn else c.muted)
-                                                }
-                                                uk.woozy.fit.designsystem.HqProgressBar(share.toFloat().coerceIn(0f, 1f), if (over) c.warn else c.primary)
-                                            }
-                                        }
+                        // Water and steps share a row: two short cards, one tap each.
+                        "water" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            HqCard(
+                                Modifier.weight(1f)
+                                    .onGloballyPositioned { waterTop = it.positionInWindow().y }
+                                    .border(2.dp, c.primary.copy(alpha = flash.value), androidx.compose.foundation.shape.RoundedCornerShape(if (c.flat) 22.dp else 18.dp))
+                                    .semantics { contentDescription = "Water: $waterMl of ${targets.waterMl} millilitres" },
+                            ) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = c.carbs, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        HqText("Water", 15.sp, FontWeight.SemiBold)
+                                    }
+                                    HqText("${formatOne(waterMl / 1000.0)} / ${formatOne(targets.waterMl / 1000.0)} L", 18.sp, FontWeight.Bold)
+                                    Segments((waterMl.toFloat() / targets.waterMl.coerceAtLeast(1)).coerceIn(0f, 1f), c.carbs)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        HqPillButton("+${targets.waterGlassMl}", onClick = onAddWater)
+                                        if (waterMl > 0) HqPillButton("Undo", onClick = onUndoWater, style = PillStyle.Outline)
                                     }
                                 }
-                                HqText("Red means over the safe upper limit. Tap for every nutrient.", 12.sp, color = c.muted)
                             }
-                        }
-                        "water" -> HqCard(
-                            Modifier.fillMaxWidth()
-                                .onGloballyPositioned { waterTop = it.positionInWindow().y }
-                                .border(2.dp, c.primary.copy(alpha = flash.value), androidx.compose.foundation.shape.RoundedCornerShape(if (c.flat) 22.dp else 18.dp)),
-                        ) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                SectionLabel("Water")
-                                Row(
-                                    Modifier.fillMaxWidth().semantics { contentDescription = "Water: $waterMl of ${targets.waterMl} millilitres" },
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    repeat(targets.waterGlasses) { i ->
-                                        val filled = waterMl >= (i + 1) * targets.waterGlassMl
-                                        Icon(
-                                            Icons.Rounded.WaterDrop, contentDescription = null, tint = if (filled) c.carbs else c.track,
-                                            modifier = Modifier.size(28.dp),
-                                        )
+                            HqCard(Modifier.weight(1f), onClick = onSteps) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.DirectionsWalk, contentDescription = null, tint = c.primary, modifier = Modifier.size(20.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        HqText("Steps", 15.sp, FontWeight.SemiBold)
                                     }
+                                    HqText(steps?.let { formatWhole(it.toDouble()) } ?: "-", 18.sp, FontWeight.Bold)
+                                    Segments(((steps ?: 0L).toFloat() / targets.steps.coerceAtLeast(1)).coerceIn(0f, 1f), c.primary)
+                                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                                    val at = remember(refreshing) { uk.woozy.fit.health.HealthSync.lastSyncMs(ctx) }
+                                    val failed = remember(refreshing) { uk.woozy.fit.health.HealthSync.lastStatus(ctx).startsWith("Sync failed") }
+                                    uk.woozy.fit.designsystem.SyncStatusPill(lastMs = at, syncing = refreshing, watchLastMs = watchLastMs, failed = failed, onSync = onRefresh)
                                 }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    HqText("${formatWhole(waterMl.toDouble())} / ${formatWhole(targets.waterMl.toDouble())} ml", 14.sp, color = c.muted, modifier = Modifier.weight(1f))
-                                    HqPillButton("Undo", onClick = onUndoWater, style = PillStyle.Outline)
-                                    Spacer(Modifier.width(8.dp))
-                                    HqPillButton("+ ${targets.waterGlassMl} ml", onClick = onAddWater)
-                                }
-                            }
-                        }
-                        "steps" -> HqCard(Modifier.fillMaxWidth(), onClick = onSteps) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SectionLabel("Steps")
-                                HqText("${steps?.let { formatWhole(it.toDouble()) } ?: "-"} / ${formatWhole(targets.steps.toDouble())} steps", 18.sp, FontWeight.SemiBold)
-                                Segments(((steps ?: 0L).toFloat() / targets.steps.coerceAtLeast(1)).coerceIn(0f, 1f), c.primary)
-                                // Freshness: when Health Connect last synced; amber once it is over two hours old.
-                                val ctx = androidx.compose.ui.platform.LocalContext.current
-                                val at = remember(refreshing) { uk.woozy.fit.health.HealthSync.lastSyncMs(ctx) }
-                                val failed = remember(refreshing) { uk.woozy.fit.health.HealthSync.lastStatus(ctx).startsWith("Sync failed") }
-                                uk.woozy.fit.designsystem.SyncStatusPill(lastMs = at, syncing = refreshing, watchLastMs = watchLastMs, failed = failed, onSync = onRefresh)
                             }
                         }
                         "tasks" -> HqCard(Modifier.fillMaxWidth()) {
