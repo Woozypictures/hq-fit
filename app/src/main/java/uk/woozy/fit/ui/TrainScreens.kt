@@ -142,13 +142,13 @@ fun TrainScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ScreenTitle("Train")
-        HqCard(Modifier.fillMaxWidth().riseIn("train:week", 0), onClick = onTraining) {
+        HqCard(Modifier.fillMaxWidth().riseIn("train:week", 0).scrollAway(), onClick = onTraining) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
                 EverfitWeek(monday, today, byDate, doneDates, onDay = { d -> byDate[d.toString()]?.firstOrNull()?.let { onOpen(it.id) } ?: onTraining() })
             }
         }
         // Up next: the next planned workout, one tap to open it.
-        if (next != null) GradientCard(Modifier.fillMaxWidth().riseIn("train:next", 1), onClick = { onOpen(next.id) }) {
+        if (next != null) GradientCard(Modifier.fillMaxWidth().riseIn("train:next", 1).scrollAway(), onClick = { onOpen(next.id) }) {
             Column(Modifier.padding(20.dp)) {
                 val d = next.localDate()
                 val whenTxt = if (d == today) "TODAY" else if (d == today.plusDays(1)) "TOMORROW" else d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)).uppercase(Locale.UK)
@@ -172,7 +172,7 @@ fun TrainScreen(
         tiles.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (icon, label, go) ->
-                    HqCard(Modifier.weight(1f).riseIn("train:$label", 2 + tiles.indexOfFirst { it.second == label }), onClick = go) {
+                    HqCard(Modifier.weight(1f).riseIn("train:$label", 2 + tiles.indexOfFirst { it.second == label }).scrollAway(), onClick = go) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             Box(Modifier.size(40.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                                 Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))

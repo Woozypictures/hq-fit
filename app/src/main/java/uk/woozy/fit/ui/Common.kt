@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.flow.first
@@ -212,4 +214,34 @@ fun Modifier.riseIn(id: String, index: Int): Modifier {
         alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * dy
         val sc = 0.97f + 0.03f * v; scaleX = sc; scaleY = sc
     }
+}
+
+/**
+ * GymMane's scroll-away: as a card leaves the top of the screen it shrinks a touch, drifts with the scroll and fades,
+ * so the page feels layered rather than cut off at the edge. Only drawing changes; layout and taps are untouched.
+ */
+@Composable
+fun Modifier.scrollAway(depth: Float = 0.08f): Modifier {
+    if (uk.woozy.fit.designsystem.rememberReduceMotion()) return this
+    val top = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.foundation.layout.WindowInsets.statusBars.getTop(this).toFloat() + 8.dp.toPx()
+    }
+    val p = androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    return this
+        .onGloballyPositioned { lc ->
+            val y = lc.positionInWindow().y
+            val h = lc.size.height.toFloat().coerceAtLeast(1f)
+            // 0 while the card sits below the top edge, 1 when it has fully passed it.
+            p.floatValue = ((top - y) / h).coerceIn(0f, 1f)
+        }
+        .graphicsLayer {
+            val v = p.floatValue
+            if (v > 0f) {
+                val sc = 1f - depth * v
+                scaleX = sc; scaleY = sc
+                translationY = v * size.height * 0.25f
+                alpha = 1f - ((v - 0.2f) / 0.75f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.35f)
+            }
+        }
 }

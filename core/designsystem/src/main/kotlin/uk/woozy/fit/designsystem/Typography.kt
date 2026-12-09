@@ -86,6 +86,8 @@ fun HqText(
     )
 }
 
+private val rolledIn = HashSet<Int>()
+
 /**
  * A number whose digits roll when it changes (GymMane's rolling text): each digit that changes slides out and the new
  * one slides in, up when the number grows and down when it shrinks, on a spring. Other characters stay put.
@@ -97,9 +99,15 @@ fun RollingNumber(
     weight: FontWeight = FontWeight.Normal,
     color: Color = HqTheme.colors.ink,
     modifier: Modifier = Modifier,
+    /** Roll up from zero the first time this number shows in a session (GymMane's RollIn). */
+    rollIn: Boolean = true,
 ) {
     val reduce = rememberReduceMotion()
     if (reduce) { HqText(text, size, weight, color, modifier); return }
+    val site = androidx.compose.runtime.currentCompositeKeyHash
+    var intro by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(rollIn && text.any { it in '1'..'9' } && rolledIn.add(site)) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (intro) { kotlinx.coroutines.delay(160); intro = false } }
+    val text = if (intro) text.map { if (it.isDigit()) '0' else it }.joinToString("") else text
     var last by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(text) }
     val up = (text.filter { it.isDigit() }.toLongOrNull() ?: 0L) >= (last.filter { it.isDigit() }.toLongOrNull() ?: 0L)
     androidx.compose.runtime.SideEffect { last = text }

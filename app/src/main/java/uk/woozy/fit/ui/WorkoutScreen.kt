@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -1396,17 +1397,19 @@ private fun SectionComplete(title: String, count: Int, last: Boolean, onEdit: ()
         List(46) { k ->
             floatArrayOf(
                 (-150 + rnd.nextFloat() * 120).toFloat(), 0.55f + rnd.nextFloat() * 0.7f, (rnd.nextFloat() - 0.5f) * 900f,
-                8f + rnd.nextFloat() * 8f, (k % bits.size).toFloat(),
+                8f + rnd.nextFloat() * 8f, (k % bits.size).toFloat(), 6f + rnd.nextFloat() * 10f,
             )
         }
     }
     LaunchedEffect(Unit) {
         if (!reduce) {
+            // GymMane's celebration: one strong buzz, then two light ones.
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            launch { kotlinx.coroutines.delay(110); haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); kotlinx.coroutines.delay(110); haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove) }
             launch { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 380f)) }
-            t.animateTo(1f, androidx.compose.animation.core.tween(1700, easing = androidx.compose.animation.core.LinearEasing))
+            t.animateTo(1f, androidx.compose.animation.core.tween(2400, easing = androidx.compose.animation.core.LinearEasing))
         }
-        if (onNext != null) { kotlinx.coroutines.delay(if (reduce) 900 else 150); onNext() }
+        if (onNext != null) { kotlinx.coroutines.delay(if (reduce) 900 else 0); onNext() }
     }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -1453,11 +1456,14 @@ private fun SectionComplete(title: String, count: Int, last: Boolean, onEdit: ()
                 val y = oy + (Math.sin(ang) * v * p).toFloat() + g * p * p * 0.5f
                 val alpha = (1f - ((p - 0.6f) / 0.4f).coerceIn(0f, 1f))
                 val w = f[3].dp.toPx() * 0.6f
+                // Paper flutter: each piece flips over as it falls (its height follows a cosine).
                 rotate(f[2] * p, androidx.compose.ui.geometry.Offset(x, y)) {
+                    scale(1f, kotlin.math.cos(f[5] * p).toFloat().coerceIn(-1f, 1f).let { if (kotlin.math.abs(it) < 0.12f) 0.12f else kotlin.math.abs(it) }, androidx.compose.ui.geometry.Offset(x, y)) {
                     drawRoundRect(
                         bits[f[4].toInt()].copy(alpha = alpha), androidx.compose.ui.geometry.Offset(x - w / 2, y - w),
                         androidx.compose.ui.geometry.Size(w, w * 2f), androidx.compose.ui.geometry.CornerRadius(w / 3),
                     )
+                    }
                 }
             }
         }

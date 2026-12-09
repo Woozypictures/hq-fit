@@ -204,7 +204,7 @@ fun DiaryScreen(
 
         // GymMane's day card: eaten on the left, what is left in the ring, the target on the right, then the three
         // macros side by side. Tap the card for every nutrient.
-        HqCard(Modifier.fillMaxWidth().riseIn("diary:hero", 1), onClick = { onNutrients(dateText) }) {
+        HqCard(Modifier.fillMaxWidth().riseIn("diary:hero", 1).scrollAway(), onClick = { onNutrients(dateText) }) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                 val target = targets.energyKcal.toDouble().coerceAtLeast(1.0)
                 val left = target - eaten
@@ -291,7 +291,7 @@ fun DiaryScreen(
             val mRows = entries.filter { it.meal == m.key }
             var open by rememberSaveable(m.key) { mutableStateOf(true) }
             val mN = remember(mRows) { Diary.totals(mRows) }
-            HqCard(Modifier.fillMaxWidth().riseIn("diary:${m.key}", 3 + m.ordinal)) {
+            HqCard(Modifier.fillMaxWidth().riseIn("diary:${m.key}", 3 + m.ordinal).scrollAway()) {
                 Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f))) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(

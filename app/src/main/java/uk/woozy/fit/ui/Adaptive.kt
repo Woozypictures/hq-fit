@@ -193,6 +193,7 @@ fun CardColumn(
         // glide out of the way on springs.
         Box(
             Modifier.riseIn("cards:${prefs.pageId}:$key", vis.indexOf(key))
+                .then(if (editing) Modifier else Modifier.scrollAway())
                 .gridSlot(grid, key)
                 .animatePlacement(editing && !isDragging)
                 .liftWhileDragging(isDragging) { if (grid.key == key) grid.offset else Offset.Zero }
