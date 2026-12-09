@@ -345,3 +345,9 @@ Not checked: anything on a real phone or tablet.
 - Home: no picture in the header (Profile has it); "Scheduled for today" removed. Train: Recent and the New buttons removed.
 - Library: By area opens a list of areas; groups are the muscle map's regions; every row shows a body picture with the main muscle in the accent colour. The exercise page adds the body map and "Also works".
 - Checked: CI green in both repos, diff read. Not checked on a phone.
+
+## 9 Dec 2026 (night): Diary in the GymMane style
+- Order: title with date (tap to pick a day), week strip (ring per day for calories, swipe for other weeks), macro card, "What did you eat?" search pill with a scan button, Favourites and Saved meals cards, meal tabs (Breakfast, Lunch, Dinner, Snacks) with one meal card (kcal, P C F chips, foods, Add button, quick add), water, supplement chips, nutrients.
+- Supplement chips come from anything logged as a supplement in the last 90 days; tap logs it with last time's amount, tap again removes it (and from Health Connect).
+- Add food takes tab and focus from the route; new tab Saved meals (recipes). New DAO queries only, no schema change.
+- Checked: CI green (first run failed downloading Robolectric, re-run passed), diff read. Not checked on a phone.
