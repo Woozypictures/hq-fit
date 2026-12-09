@@ -327,3 +327,14 @@ Not checked: anything on a real phone or tablet.
 - Morning task writes next_change {text, why} on Mondays; the "Biggest changes this week" card shows it at the top in a dark box.
 - Skipped on purpose (Mahesh's call): evening check-in, life wheel score, weekly review page, Waiting on you page, hours tile.
 - Checked: desktop JS syntax and Playwright on mock data (badges open and closed, next change box). CI below. Not checked on the tablet.
+
+## 9 Dec 2026 (evening): Fit tabs and GymMane comparison
+- Tabs: Home, Train, Add (round accent button in the middle of the pill), Diary, Profile. Progress now lives under Profile.
+- Pill: drag a finger across it to move between tabs (haptic tick per tab, lift on press). Same GlassNav.kt in HQ. Top fade is now a soft gradient, not a solid band.
+- Transitions: tabs slide towards the side you moved to with a spring and fade; pages push in from the right.
+- Home: nutrients moved to Diary; water and steps share one row.
+- Train: week strip, Up next with Start or View, four tiles (Programmes, Exercises, Records, History), the last three workouts, New workout and New exercise.
+- Profile: picture, name, workouts, hours and kg lifted; Medals (12, from real history) with a full page; Progress cards below; settings cog; the header folds into a small bar on scroll; pull down at the top for this month's recap.
+- Exercise library: search pill, By area, Equipment and Favourites chips, list grouped by area with pictures and a star. The exercise page is the existing full sheet.
+- Fewer footnotes on Progress and the muscle cards.
+- Checked: CI green in both repos, diff read. Not checked: nothing tried on a phone; drag feel, pull-to-recap and the fold need a real test.
