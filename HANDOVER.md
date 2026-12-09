@@ -338,3 +338,10 @@ Not checked: anything on a real phone or tablet.
 - Exercise library: search pill, By area, Equipment and Favourites chips, list grouped by area with pictures and a star. The exercise page is the existing full sheet.
 - Fewer footnotes on Progress and the muscle cards.
 - Checked: CI green in both repos, diff read. Not checked: nothing tried on a phone; drag feel, pull-to-recap and the fold need a real test.
+
+## 9 Dec 2026 (night): fixes after first look
+- Profile tab opened the old settings page: both used the route "profile". The tab is now "me"; the settings page is "settings_profile" (also opened by tapping your picture on Profile).
+- Quick add opens full width above the pill. Top fade: solid frosted glass under the clock, short eased fade below (HQ too).
+- Home: no picture in the header (Profile has it); "Scheduled for today" removed. Train: Recent and the New buttons removed.
+- Library: By area opens a list of areas; groups are the muscle map's regions; every row shows a body picture with the main muscle in the accent colour. The exercise page adds the body map and "Also works".
+- Checked: CI green in both repos, diff read. Not checked on a phone.
