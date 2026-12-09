@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedVisibility
@@ -78,38 +79,77 @@ import java.util.Locale
 data class ProfileStats(
     val workouts: Int, val minutes: Long, val kg: Double, val bestWeekRun: Int,
     val monthWorkouts: Int, val monthMinutes: Long, val monthKg: Double,
+    val sets: Int = 0, val records: Int = 0, val routines: Int = 0,
 )
 
-data class Medal(val name: String, val earned: Boolean, val progress: String)
+/** [art] names the medal picture in assets/medals (GymMane's medals, by InlitX); "_off" is the locked look. */
+data class Medal(val name: String, val earned: Boolean, val progress: String, val art: String = "", val line: String = "")
 
 fun medalsFor(s: ProfileStats): List<Medal> {
-    fun count(n: Int, name: String) = Medal(name, s.workouts >= n, "${minOf(s.workouts, n)} / $n")
-    fun tonnes(t: Int, name: String) = Medal(name, s.kg >= t * 1000.0, "${formatWhole(minOf(s.kg / 1000.0, t.toDouble()))} / $t t")
-    fun weeks(n: Int, name: String) = Medal(name, s.bestWeekRun >= n, "${minOf(s.bestWeekRun, n)} / $n weeks")
+    fun m(art: String, name: String, have: Number, goal: Number, unit: String, line: String): Medal {
+        val h = have.toDouble(); val g = goal.toDouble()
+        return Medal(name, h >= g, "${formatWhole(minOf(h, g))} / ${formatWhole(g)}$unit", art, line)
+    }
     return listOf(
-        count(1, "First workout"), count(10, "Ten workouts"), count(25, "25 workouts"), count(50, "50 workouts"),
-        count(100, "100 workouts"), count(250, "250 workouts"),
-        tonnes(1, "One tonne"), tonnes(10, "Ten tonnes"), tonnes(100, "100 tonnes"),
-        weeks(4, "Four weeks running"), weeks(12, "Twelve weeks running"), weeks(52, "A year running"),
+        m("firstWorkout", "First workout", s.workouts, 1, "", "The first one is always the hardest."),
+        m("firstRoutine", "First plan", s.routines, 1, "", "A plan to come back to."),
+        m("firstRecord", "First record", s.records, 1, "", "You beat your best on an exercise."),
+        m("workouts10", "10 workouts", s.workouts, 10, "", "Ten sessions in the bank."),
+        m("workouts50", "50 workouts", s.workouts, 50, "", "Fifty. This is a habit now."),
+        m("workouts100", "100 workouts", s.workouts, 100, "", "A hundred sessions."),
+        m("workouts365", "365 workouts", s.workouts, 365, "", "A year's worth of workouts."),
+        m("streak3", "3 weeks running", s.bestWeekRun, 3, " weeks", "Three weeks without a gap."),
+        m("streak7", "7 weeks running", s.bestWeekRun, 7, " weeks", "Seven weeks without a gap."),
+        m("streak30", "30 weeks running", s.bestWeekRun, 30, " weeks", "Thirty weeks without a gap."),
+        m("streak100", "100 weeks running", s.bestWeekRun, 100, " weeks", "Nearly two years without a gap."),
+        m("tonne1", "One tonne", s.kg / 1000, 1, " t", "A tonne lifted in total."),
+        m("tonnes10", "10 tonnes", s.kg / 1000, 10, " t", "Ten tonnes lifted."),
+        m("tonnes100", "100 tonnes", s.kg / 1000, 100, " t", "A hundred tonnes lifted."),
+        m("sets100", "100 sets", s.sets, 100, "", "A hundred working sets."),
+        m("sets1000", "1,000 sets", s.sets, 1000, "", "A thousand working sets."),
+        m("hours10", "10 hours", s.minutes / 60.0, 10, " h", "Ten hours of training."),
+        m("hours50", "50 hours", s.minutes / 60.0, 50, " h", "Fifty hours of training."),
+        m("hours100", "100 hours", s.minutes / 60.0, 100, " h", "A hundred hours of training."),
     )
+}
+
+/** Medal pictures, decoded once. */
+private object MedalArt {
+    private val cache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(48)
+    suspend fun load(context: android.content.Context, name: String): androidx.compose.ui.graphics.ImageBitmap? {
+        cache.get(name)?.let { return it }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { context.assets.open("medals/$name.webp").use { android.graphics.BitmapFactory.decodeStream(it) }.asImageBitmap() }.getOrNull()
+        }?.also { cache.put(name, it) }
+    }
 }
 
 suspend fun loadProfileStats(db: HqFitDatabase): ProfileStats {
     val zone = ZoneId.systemDefault()
-    val all = db.sessions().doneSince(0L)
+    val all = db.sessions().doneSince(0L).sortedBy { it.startedMs }
     val monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
-    var minutes = 0L; var kg = 0.0; var mMin = 0L; var mKg = 0.0; var mCount = 0
+    var minutes = 0L; var kg = 0.0; var mMin = 0L; var mKg = 0.0; var mCount = 0; var sets = 0; var records = 0
+    val best = HashMap<Long, Double>()
     val weeks = sortedSetOf<LocalDate>()
     all.forEach { s ->
         val mins = ((s.endedMs ?: s.startedMs) - s.startedMs).coerceAtLeast(0) / 60000
-        val k = db.sessions().sets(s.id).filter { it.done && it.setType != "warmup" }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+        val work = db.sessions().sets(s.id).filter { it.done && it.setType != "warmup" }
+        val k = work.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+        sets += work.size
+        // A record: a heavier working set than any before on that exercise (the first time does not count).
+        work.groupBy { it.exerciseId }.forEach { (ex, list) ->
+            val top = list.maxOf { it.weightKg ?: 0.0 }
+            val prev = best[ex]
+            if (prev != null && top > prev && top > 0) records++
+            if (prev == null || top > prev) best[ex] = top
+        }
         minutes += mins; kg += k
         if (s.startedMs >= monthStart) { mCount++; mMin += mins; mKg += k }
         weeks += Instant.ofEpochMilli(s.startedMs).atZone(zone).toLocalDate().with(java.time.DayOfWeek.MONDAY)
     }
-    var best = 0; var run = 0; var prev: LocalDate? = null
-    weeks.forEach { w -> run = if (prev != null && prev!!.plusWeeks(1) == w) run + 1 else 1; best = maxOf(best, run); prev = w }
-    return ProfileStats(all.size, minutes, kg, best, mCount, mMin, mKg)
+    var bestRun = 0; var run = 0; var prev: LocalDate? = null
+    weeks.forEach { w -> run = if (prev != null && prev!!.plusWeeks(1) == w) run + 1 else 1; bestRun = maxOf(bestRun, run); prev = w }
+    return ProfileStats(all.size, minutes, kg, bestRun, mCount, mMin, mKg, sets, records, db.templates().all().size)
 }
 
 private fun kgShort(kg: Double): String = if (kg >= 10_000) "${formatWhole(kg / 1000)}t" else formatWhole(kg)
@@ -257,19 +297,14 @@ private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
 }
 
 @Composable
-private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp) {
+private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
     val c = HqTheme.colors
-    Box(
-        Modifier.size(size).clip(CircleShape).background(
-            if (m.earned) Brush.linearGradient(listOf(c.primary, c.primary.copy(alpha = 0.6f))) else Brush.linearGradient(listOf(c.track, c.track)),
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            if (m.earned) Icons.Rounded.EmojiEvents else Icons.Rounded.Lock, contentDescription = m.name,
-            tint = if (m.earned) c.onPrimary else c.muted, modifier = Modifier.size(size * 0.46f),
-        )
-    }
+    val context = LocalContext.current
+    val key = if (m.earned) m.art else m.art + "_off"
+    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
+    val pic = img
+    if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = m.name, modifier = modifier.size(size))
+    else Box(modifier.size(size).clip(CircleShape).background(c.track))
 }
 
 /** Every medal: earned in colour, the rest locked with how far along you are. */
@@ -277,6 +312,8 @@ private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp) {
 fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
     val stats by produceState<ProfileStats?>(null, db) { value = loadProfileStats(db) }
+    var shown by remember { mutableStateOf<Medal?>(null) }
+    shown?.let { MedalCloseUp(it) { shown = null } }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -289,8 +326,8 @@ fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
         medals.chunked(3).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { m ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MedalBadge(m, 72.dp)
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).tickable(onClickLabel = m.name) { shown = m }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MedalBadge(m, 88.dp)
                         HqText(m.name, 13.sp, FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
                         if (!m.earned) HqText(m.progress, 12.sp, color = c.muted)
                     }
@@ -384,6 +421,32 @@ private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose:
                 Spacer(Modifier.height(12.dp))
                 Rise(3) { HqPillButton("Close", onClick = { close() }, style = PillStyle.OnGradient) }
             }
+        }
+    }
+}
+
+/** One medal, big: it flips in on a spring and keeps a slow tilt, with its line and progress. */
+@Composable
+private fun MedalCloseUp(m: Medal, onClose: () -> Unit) {
+    val c = HqTheme.colors
+    val spin = remember { Animatable(-200f) }
+    val haptic = LocalHapticFeedback.current
+    androidx.compose.runtime.LaunchedEffect(m) {
+        if (m.earned) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        spin.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 120f))
+    }
+    val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "sway")
+    val tilt by sway.animateFloat(-10f, 10f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "tilt")
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.clip(RoundedCornerShape(28.dp)).background(c.card).padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            MedalBadge(m, 200.dp, Modifier.graphicsLayer { rotationY = spin.value + if (m.earned) tilt else 0f; cameraDistance = 12f * density })
+            HqText(m.name, 22.sp, FontWeight.Bold, textAlign = TextAlign.Center)
+            HqText(if (m.earned) m.line else m.progress, 15.sp, color = c.muted, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(6.dp))
+            HqPillButton("Close", onClick = onClose, style = PillStyle.Tonal)
         }
     }
 }

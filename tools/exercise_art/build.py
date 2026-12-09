@@ -1,0 +1,68 @@
+"""Build exercise_art.tsv and assets/art/ from a GymMane checkout.
+
+Usage: python3 build.py /path/to/GymMane
+
+The drawings are Workout Guide / Everkinetic art (CC BY-SA 4.0) as GymMane ships them: one text file per exercise,
+one SVG path per line (one line per pose). Woozy Fit's names are matched to GymMane's catalogue (exact, then the same
+words in any order), plus a hand list for the exercises in Mahesh's own plans. Only matched drawings are copied.
+"""
+import os, re, shutil, sys
+
+gm = sys.argv[1]
+here = os.path.dirname(os.path.abspath(__file__))
+root = os.path.abspath(os.path.join(here, '..', '..'))
+fit_tsv = os.path.join(root, 'core/data/src/main/assets/exercises.tsv')
+out_dir = os.path.join(root, 'app/src/main/assets/art')
+out_tsv = os.path.join(root, 'app/src/main/assets/exercise_art.tsv')
+
+src = open(os.path.join(gm, 'lib/catalog/exercise_catalog.dart')).read()
+cat = {}
+for b in re.split(r'\n  [A-Za-z]*\(\n', src):
+    n = re.search(r"name: '([^']+)'", b); a = re.search(r"art: '([^']+)'", b)
+    if n and a: cat[n.group(1)] = a.group(1)
+arts = {f[:-4] for f in os.listdir(os.path.join(gm, 'assets/art')) if f.endswith('.txt')}
+
+def norm(s):
+    s = re.sub(r'[^a-z0-9 ]', '', s.lower().replace('-', ' '))
+    return ' '.join(s.split())
+def key(s): return ' '.join(sorted(norm(s).split()))
+
+exact, loose = {}, {}
+for name, slug in cat.items():
+    if slug in arts: exact[norm(name)] = slug; loose[key(name)] = slug
+for slug in arts: exact.setdefault(norm(slug), slug); loose.setdefault(key(slug), slug)
+
+# Mahesh's own exercises (names as they are in his plans), checked by hand.
+HAND = {
+    'Barbell Curl': 'ez-bar-curl', 'Barbell Hip Thrust': 'hip-thrust', 'Barbell Reverse Curl': 'reverse-curl',
+    'Barbell Skullcrusher': 'skull-crusher', 'Cable Bent-Over Triceps Extension': 'overhead-tricep-extension',
+    'Cable Rope Overhead Tricep Extension': 'overhead-tricep-extension', 'Cable Triceps Pushdown': 'tricep-pushdown',
+    'Decline Chest Press Machine': 'decline-chest-press-machine', 'External Rotation with Cable': 'cable-internal-rotation',
+    'Face Pull': 'face-pull', 'Front Cable Raise': 'cable-front-raise', 'Hack Squat': 'hack-squat', 'Hammer Curl': 'hammer-curl',
+    'Hyperextensions (Back Extensions)': 'back-extension', 'Leg Extensions': 'leg-extension', 'Leg Press': 'leg-press',
+    'Leverage Chest Press': 'machine-chest-press', 'Leverage Incline Chest Press': 'incline-chest-press-machine',
+    'Leverage Shoulder Press': 'machine-shoulder-press', 'Low Cable Crossover': 'cable-fly', 'Lying Leg Curls': 'leg-curl',
+    'Machine Fly': 'pec-deck', 'Machine Hip Abduction': 'hip-abduction-machine', 'Machine Hip Adduction': 'hip-adduction-machine',
+    'Machine Lateral Raise': 'machine-lateral-raise', 'Machine-Assisted Pull-Up': 'assisted-pull-up', 'Preacher Curl': 'preacher-curl',
+    'Reverse Machine Flyes': 'reverse-pec-deck', 'Romanian Deadlift With Dumbbells': 'dumbbell-romanian-deadlift',
+    'Seated Cable Rows': 'seated-row', 'Seated Calf Raise': 'seated-calf-raise', 'Smith Machine Shrug': 'smith-shrug',
+    'Standing Calf Raises': 'standing-calf-raise', 'Straight Arm Pulldown': 'straight-arm-pulldown', 'Treadmill Walk': 'walking',
+    'Tricep Dip (Assisted)': 'assisted-dip', 'Wide-Grip Lat Pulldown': 'wide-grip-lat-pulldown',
+}
+
+out = {}
+for n, s in HAND.items():
+    assert s in arts, s
+    out[n.lower()] = s
+for line in open(fit_tsv).read().splitlines()[1:]:
+    name = line.split('\t')[1]
+    s = exact.get(norm(name)) or loose.get(key(name))
+    if s: out.setdefault(name.lower(), s)
+
+if os.path.isdir(out_dir): shutil.rmtree(out_dir)
+os.makedirs(out_dir)
+for s in sorted(set(out.values())):
+    shutil.copy(os.path.join(gm, 'assets/art', s + '.txt'), os.path.join(out_dir, s + '.txt'))
+with open(out_tsv, 'w') as f:
+    for n in sorted(out): f.write(f'{n}\t{out[n]}\n')
+print(len(out), 'names,', len(set(out.values())), 'drawings')

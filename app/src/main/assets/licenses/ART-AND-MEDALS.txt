@@ -1,0 +1,11 @@
+Exercise drawings (assets/art)
+Workout Guide by Bryl Lim (https://github.com/bryllim/workout-guide), building on Everkinetic
+(https://github.com/everkinetic/data), and two drawings from Open Exercise Art by Alex Mollard.
+Licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Taken as packaged by GymMane
+(one SVG path per pose, geometry unchanged). These files stay under CC BY-SA 4.0.
+
+Medal pictures (assets/medals)
+Based on GymMane by InlitX (https://github.com/InlitX/GymMane), GPL-3.0 with the additional term that
+works based on it credit "Based on GymMane by InlitX".
+
+The "edge fade" at the top of each page follows GymMane's edge_fade shader (same idea, written for Compose).

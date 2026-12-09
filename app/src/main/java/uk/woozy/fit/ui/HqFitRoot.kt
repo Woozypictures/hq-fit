@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import uk.woozy.fit.designsystem.topEdgeFade
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.debounce
 import androidx.lifecycle.repeatOnLifecycle
@@ -347,7 +348,7 @@ fun HqFitRoot(
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
         androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse) {
-        NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize().nestedScroll(titleCollapse.connection),
+        NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize().topEdgeFade().nestedScroll(titleCollapse.connection),
             // Tabs slide towards the side you moved to, with a spring and a fade; pages push in from the right and
             // drop back to the right when you go back.
             enterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route)) },
@@ -660,7 +661,6 @@ fun HqFitRoot(
         var showToast by remember { mutableStateOf(false) }
         LaunchedEffect(refreshToast) { if (refreshToast > 0) { showToast = true; kotlinx.coroutines.delay(2200); showToast = false } }
         if (route in tabRoutes) {
-            uk.woozy.fit.designsystem.GlassTopFade(backdrop, gc.page, Modifier.align(androidx.compose.ui.Alignment.TopCenter))
             uk.woozy.fit.designsystem.GlassBottomFade(gc.page, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
             if (!wideNav) GlassPillNav(
                 items = barItems.map { GlassItem(it.label, it.icon) },

@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import android.content.Context
@@ -149,7 +151,12 @@ fun ExerciseDetailSheet(
         ) {
             if (!isOwn) HqText("\u2190 Back to $name", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(RoundedCornerShape(12.dp)).tickable { current = name }.padding(vertical = 4.dp))
             HqText(current, 22.sp, FontWeight.Bold, maxLines = 3)
-            if (id != null) {
+            // The moving line drawing when there is one (GymMane's style); the photos otherwise.
+            if (ExerciseArt.has(context, current)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(20.dp)).background(c.track.copy(alpha = 0.55f))) {
+                    ExerciseArtView(current, Modifier.fillMaxSize().padding(16.dp), live = true)
+                }
+            } else if (id != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExerciseMedia.urls(id).forEach { url ->
                         Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(c.track)) {
@@ -266,6 +273,13 @@ private val LOWER = setOf("glutes", "quads", "hamstrings", "calves", "adductors"
 @Composable
 fun ExerciseVisual(name: String, muscle: String, size: Dp, modifier: Modifier = Modifier) {
     val c = HqTheme.colors
+    val context = LocalContext.current
+    if (remember(name) { ExerciseArt.has(context, name) }) {
+        Box(modifier.size(size).clip(RoundedCornerShape(14.dp)).background(c.track.copy(alpha = 0.55f))) {
+            ExerciseArtView(name, Modifier.fillMaxSize().padding(6.dp))
+        }
+        return
+    }
     val shares = rememberShares(name, muscle)
     val main = shares.entries.firstOrNull { it.value >= 1f }?.key
     val back = main in BACK_FIRST
@@ -293,3 +307,68 @@ fun ExerciseVisual(name: String, muscle: String, size: Dp, modifier: Modifier = 
         }
     }
 }
+
+
+/**
+ * Exercise line drawings: Workout Guide by Bryl Lim and Everkinetic, CC BY-SA 4.0, as packaged by GymMane (InlitX).
+ * One text file per drawing in assets/art, one SVG path per line (one per pose); exercise_art.tsv maps names to files.
+ */
+object ExerciseArt {
+    private var map: Map<String, String>? = null
+    private val cache = android.util.LruCache<String, List<android.graphics.Path>>(60)
+
+    private fun map(context: android.content.Context): Map<String, String> = map ?: runCatching {
+        context.assets.open("exercise_art.tsv").bufferedReader().readLines().mapNotNull { l ->
+            val p = l.split('\t'); if (p.size == 2) p[0] to p[1] else null
+        }.toMap()
+    }.getOrDefault(emptyMap()).also { map = it }
+
+    fun slug(context: android.content.Context, name: String): String? = map(context)[name.trim().lowercase()]
+    fun has(context: android.content.Context, name: String) = slug(context, name) != null
+
+    suspend fun frames(context: android.content.Context, slug: String): List<android.graphics.Path> {
+        cache.get(slug)?.let { return it }
+        val paths = withContext(Dispatchers.IO) {
+            runCatching {
+                context.assets.open("art/$slug.txt").bufferedReader().readLines().filter { it.isNotBlank() }
+                    .map { androidx.core.graphics.PathParser.createPathFromPathData(it.trim()) }
+            }.getOrDefault(emptyList())
+        }
+        if (paths.isNotEmpty()) cache.put(slug, paths)
+        return paths
+    }
+}
+
+/** Draws an exercise's line drawing, fitted to the space. [live] cross-fades between the poses, like a slow rep. */
+@Composable
+fun ExerciseArtView(name: String, modifier: Modifier = Modifier, live: Boolean = false, tint: androidx.compose.ui.graphics.Color = HqTheme.colors.ink) {
+    val context = LocalContext.current
+    val slug = remember(name) { ExerciseArt.slug(context, name) } ?: return
+    val frames by produceState(emptyList<androidx.compose.ui.graphics.Path>(), slug) {
+        value = ExerciseArt.frames(context, slug).map { it.asComposePath() }
+    }
+    if (frames.isEmpty()) { Box(modifier); return }
+    val bounds = remember(frames) { frames.map { it.getBounds() }.reduce { a, b -> a.union(b) } }
+    val phase = if (live && frames.size > 1) {
+        val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "art")
+        inf.animateFloat(0f, frames.size.toFloat(), androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1560 * frames.size / 2, easing = androidx.compose.animation.core.LinearEasing)), label = "pose").value
+    } else 0f
+    androidx.compose.foundation.Canvas(modifier) {
+        val sc = minOf(size.width / bounds.width, size.height / bounds.height)
+        translate(size.width / 2 - bounds.center.x * sc, size.height / 2 - bounds.center.y * sc) {
+            scale(sc, sc, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                val n = frames.size
+                val from = phase.toInt() % n
+                val to = (from + 1) % n
+                // Hold each pose, then blend quickly to the next.
+                val f = phase - phase.toInt()
+                val blend = ((f - 0.55f) / 0.45f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+                drawPath(frames[from], tint.copy(alpha = tint.alpha * (1f - blend)))
+                if (blend > 0f) drawPath(frames[to], tint.copy(alpha = tint.alpha * blend))
+            }
+        }
+    }
+}
+
+private fun androidx.compose.ui.geometry.Rect.union(o: androidx.compose.ui.geometry.Rect) =
+    androidx.compose.ui.geometry.Rect(minOf(left, o.left), minOf(top, o.top), maxOf(right, o.right), maxOf(bottom, o.bottom))
