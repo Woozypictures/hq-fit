@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -134,9 +136,10 @@ fun ProfileScreen(
     val density = LocalDensity.current
     val name = remember { ProfilePrefs.name(context) }
     val stats by produceState<ProfileStats?>(null, db) { value = loadProfileStats(db) }
-    val scroll = rememberScrollState()
+    val scroll = rememberKeptScroll()
     val scope = rememberCoroutineScope()
     var recap by remember { mutableStateOf(false) }
+    var avatarAt by remember { mutableStateOf(Offset.Zero) }
 
     // Pull down at the top: the picture grows with the pull and the recap opens past the line.
     val pull = remember { Animatable(0f) }
@@ -188,14 +191,14 @@ fun ProfileScreen(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        AvatarCircle(name, 84.dp, Modifier.graphicsLayer { scaleX = grow; scaleY = grow }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
+                        AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.boundsInWindow().center }.graphicsLayer { scaleX = grow; scaleY = grow }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
                         HqText(name, 28.sp, FontWeight.Bold, maxLines = 1)
                     }
                     val s = stats
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         StatChip(s?.workouts?.toString() ?: "-", "Workouts", Modifier.weight(1f))
                         StatChip(s?.let { formatWhole(it.minutes / 60.0) } ?: "-", "Hours", Modifier.weight(1f))
-                        StatChip(s?.let { kgShort(it.kg) } ?: "-", "kg lifted", Modifier.weight(1f))
+                        StatChip(s?.let { kgShort(it.kg) } ?: "-", if ((s?.kg ?: 0.0) >= 10_000) "lifted" else "kg lifted", Modifier.weight(1f))
                     }
                     if (s != null) MedalsRow(medalsFor(s), onMedals)
                 }
@@ -220,7 +223,7 @@ fun ProfileScreen(
         }
     }
 
-    if (recap) RecapDialog(name, stats) { recap = false }
+    if (recap) RecapDialog(name, stats, avatarAt) { recap = false }
 }
 
 @Composable
@@ -299,36 +302,87 @@ fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
     }
 }
 
-/** "Hi, Name": this month in three numbers, on the accent colour. Opened by pulling down on Profile. */
+/**
+ * "Hi, Name": this month in three numbers. The accent colour grows out of your picture as a circle, the picture glides
+ * from where it was to the middle, then the words rise in. Closing plays it backwards.
+ */
 @Composable
-private fun RecapDialog(name: String, s: ProfileStats?, onClose: () -> Unit) {
+private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose: () -> Unit) {
     val c = HqTheme.colors
-    var shown by remember { mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { shown = true }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        AnimatedVisibility(shown, enter = fadeIn() + scaleIn(spring(dampingRatio = 0.7f, stiffness = 380f), initialScale = 0.85f), exit = fadeOut() + scaleOut()) {
+    val scope = rememberCoroutineScope()
+    val reveal = remember { Animatable(0f) }
+    val q = remember { Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
+    val ease = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        launch { reveal.animateTo(1f, androidx.compose.animation.core.tween(620, easing = ease)) }
+        q.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 170f))
+    }
+    fun close() {
+        if (closing) return
+        closing = true
+        scope.launch {
+            launch { q.animateTo(0f, androidx.compose.animation.core.tween(300, easing = ease)) }
+            kotlinx.coroutines.delay(80)
+            reveal.animateTo(0f, androidx.compose.animation.core.tween(420, easing = ease))
+            onClose()
+        }
+    }
+    Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // No grey dim or window animation: the reveal is the transition.
+        val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        androidx.compose.runtime.SideEffect { window?.setDimAmount(0f); window?.setWindowAnimations(0) }
+        val density = LocalDensity.current
+        var finalAt by remember { mutableStateOf(Offset.Zero) }
+        Box(
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    val maxR = kotlin.math.hypot(size.width, size.height)
+                    val r = 42.dp.toPx() + (maxR - 42.dp.toPx()) * reveal.value
+                    val o = if (origin == Offset.Zero) Offset(size.width / 2, size.height / 3) else origin
+                    clip = true
+                    shape = androidx.compose.foundation.shape.GenericShape { _, _ -> addOval(androidx.compose.ui.geometry.Rect(o, r)) }
+                }
+                .background(Brush.verticalGradient(listOf(c.gradientStart, c.gradientEnd))),
+        ) {
             Column(
-                Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(c.gradientStart, c.gradientEnd)))
-                    .statusBarsPadding().navigationBarsPadding().padding(24.dp),
+                Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
             ) {
-                AvatarCircle(name, 112.dp)
-                HqText("Hi, $name", 34.sp, FontWeight.Bold, c.onGradient)
+                // The picture travels from its place on Profile to here, growing as it goes.
+                AvatarCircle(
+                    name, 112.dp,
+                    Modifier.onGloballyPositioned { if (finalAt == Offset.Zero) finalAt = it.boundsInWindow().center }.graphicsLayer {
+                        val k = q.value
+                        val from = if (origin == Offset.Zero || finalAt == Offset.Zero) Offset.Zero else origin - finalAt
+                        translationX = from.x * (1f - k); translationY = from.y * (1f - k)
+                        val sc = 0.75f + 0.25f * k; scaleX = sc; scaleY = sc
+                    },
+                )
+                @Composable
+                fun Rise(step: Int, content: @Composable () -> Unit) {
+                    Box(Modifier.graphicsLayer {
+                        val a = ((q.value - 0.25f - step * 0.12f) / 0.5f).coerceIn(0f, 1f)
+                        alpha = a; translationY = (1f - a) * with(density) { 28.dp.toPx() }
+                    }) { content() }
+                }
+                Rise(0) { HqText("Hi, $name", 34.sp, FontWeight.Bold, c.onGradient) }
                 val month = LocalDate.now().month.getDisplayName(TextStyle.FULL, Locale.UK)
                 if (s == null || s.monthWorkouts == 0) {
-                    HqText("No workouts in $month yet.", 17.sp, color = c.onGradient.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+                    Rise(1) { HqText("No workouts in $month yet.", 17.sp, color = c.onGradient.copy(alpha = 0.85f), textAlign = TextAlign.Center) }
                 } else {
-                    HqText(month, 17.sp, color = c.onGradient.copy(alpha = 0.85f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        RecapNum(s.monthWorkouts.toString(), "workouts")
-                        RecapNum(formatWhole(s.monthMinutes / 60.0), "hours")
-                        RecapNum(kgShort(s.monthKg), "kg")
+                    Rise(1) { HqText(month, 17.sp, color = c.onGradient.copy(alpha = 0.85f)) }
+                    Rise(2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                            RecapNum(s.monthWorkouts.toString(), if (s.monthWorkouts == 1) "workout" else "workouts")
+                            RecapNum(formatWhole(s.monthMinutes / 60.0), if (s.monthMinutes in 1..89) "hour" else "hours")
+                            RecapNum(kgShort(s.monthKg), "kg")
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                HqPillButton("Close", onClick = onClose, style = PillStyle.OnGradient)
+                Rise(3) { HqPillButton("Close", onClick = { close() }, style = PillStyle.OnGradient) }
             }
         }
     }

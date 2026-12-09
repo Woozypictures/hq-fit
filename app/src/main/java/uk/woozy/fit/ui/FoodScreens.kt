@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -178,7 +179,7 @@ fun DiaryScreen(
     val eaten = totals[Nutrients.ENERGY] ?: 0.0
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
+        Modifier.fillMaxSize().verticalScroll(rememberKeptScroll()).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Title, with the day's date; tap it to jump to any day.
@@ -189,7 +190,7 @@ fun DiaryScreen(
                 Modifier.clip(RoundedCornerShape(16.dp)).tickable(role = Role.Button, onClickLabel = "Pick a date") { picking = true }.padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }
-        DiaryWeek(db, date, targets.energyKcal.toDouble()) { dateText = it.toString() }
+        DiaryWeek(date) { dateText = it.toString() }
 
         HqCard(Modifier.fillMaxWidth()) {
             if (c.flat) {
@@ -230,8 +231,7 @@ fun DiaryScreen(
 
         // "What did you eat?": straight into search for the open meal; the round button scans a barcode.
         val mealNow = remember(dateText) { if (date == LocalDate.now()) guessMeal(java.time.LocalTime.now().hour) else Meal.BREAKFAST }
-        var meal by rememberSaveable(dateText) { mutableStateOf(mealNow.key) }
-        val shownMeal = Meal.fromKey(meal)
+        val shownMeal = mealNow
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(26.dp)).background(c.track)
@@ -255,64 +255,6 @@ fun DiaryScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FolderCard(Icons.Rounded.Star, "Favourites", if (favCount == 0) "None yet" else "$favCount food${if (favCount == 1) "" else "s"}", Modifier.weight(1f)) { onOpenAdd(shownMeal, dateText, 1, false, false) }
             FolderCard(Icons.Rounded.LocalDining, "Saved meals", if (savedCount == 0) "None yet" else "$savedCount saved", Modifier.weight(1f)) { onOpenAdd(shownMeal, dateText, 4, false, false) }
-        }
-
-        // One meal at a time: tabs across the top, then that meal's food and a big Add button.
-        val mealTabs = listOf(Meal.BREAKFAST, Meal.LUNCH, Meal.DINNER, Meal.SNACKS)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom) {
-            mealTabs.forEach { m ->
-                val on = m.key == meal
-                val size by androidx.compose.animation.core.animateFloatAsState(if (on) 24f else 18f, androidx.compose.animation.core.spring(dampingRatio = 0.6f, stiffness = 500f), label = "tab")
-                HqText(
-                    m.title, size.sp, if (on) FontWeight.Bold else FontWeight.SemiBold, if (on) c.ink else c.muted,
-                    Modifier.clip(RoundedCornerShape(10.dp)).tickable(role = Role.Button, onClickLabel = m.title) { meal = m.key }.padding(vertical = 4.dp),
-                )
-            }
-        }
-        HqCard(Modifier.fillMaxWidth()) {
-            androidx.compose.animation.AnimatedContent(
-                targetState = shownMeal,
-                transitionSpec = {
-                    val dir = if (mealTabs.indexOf(targetState) > mealTabs.indexOf(initialState)) 1 else -1
-                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 450f)) { it * dir / 5 } + androidx.compose.animation.fadeIn())
-                        .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
-                },
-                label = "meal",
-            ) { m ->
-                val mRows = entries.filter { it.meal == m.key }
-                val mN = Diary.totals(mRows)
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        HqText(formatWhole(mN[Nutrients.ENERGY] ?: 0.0), 30.sp, FontWeight.Bold)
-                        Spacer(Modifier.width(6.dp))
-                        HqText("kcal", 15.sp, color = c.muted, modifier = Modifier.padding(bottom = 5.dp))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MacroChip("P", mN[Nutrients.PROTEIN] ?: 0.0, c.protein)
-                        MacroChip("C", Nutrients.netCarbs(mN), c.carbs)
-                        MacroChip("F", mN[Nutrients.FAT] ?: 0.0, c.fat)
-                    }
-                    mRows.forEach { e ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).tickable(role = Role.Button) { editing = e }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                HqText(e.name, 15.sp, FontWeight.Medium, maxLines = 2)
-                                if (e.grams != null) HqText("${NumberEntry.format(e.grams!!)} g", 12.sp, color = c.muted)
-                            }
-                            HqText(formatWhole(Nutrients.decode(e.nutrients)[Nutrients.ENERGY] ?: 0.0), 14.sp, color = c.muted)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        HqPillButton("Add to ${m.title.lowercase()}", onClick = { onAdd(m, dateText) }, modifier = Modifier.weight(1f))
-                        Box(
-                            Modifier.size(48.dp).clip(CircleShape).background(c.track).tickable(role = Role.Button, onClickLabel = "Quick add calories") { onOpenAdd(m, dateText, 0, false, true) },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Rounded.Bolt, contentDescription = "Quick add", tint = c.primary, modifier = Modifier.size(22.dp)) }
-                    }
-                }
-            }
         }
 
         var waterOpen by rememberSaveable { mutableStateOf(false) }
@@ -345,29 +287,52 @@ fun DiaryScreen(
             }
         }
 
-        SupplementsCard(db, date, dateText, entries, onMore = { onAdd(Meal.SUPPLEMENTS, dateText) })
-
-        // Highlighted nutrients, moved here from Home.
-        val nTargets by produceState(emptyMap<String, Pair<Double, String>>(), db) {
-            value = db.targets().all().associate { it.key to (it.value to it.kind) }
-        }
-        HqCard(Modifier.fillMaxWidth(), onClick = { onNutrients(dateText) }) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HqText("Nutrients", 17.sp, FontWeight.SemiBold)
-                uk.woozy.fit.model.Micros.highlighted.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        pair.forEach { m ->
-                            val t = nTargets[m.key]
-                            val (share, over) = uk.woozy.fit.model.Micros.status(m, totals[m.key] ?: 0.0, t?.first, t?.second == "max")
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(Modifier.fillMaxWidth()) {
-                                    HqText(m.label, 13.sp, modifier = Modifier.weight(1f))
-                                    HqText("${formatWhole(share * 100)}%", 13.sp, FontWeight.Medium, if (over) c.warn else c.muted)
+        // Each meal folds like water: tap the row to open or close it, + adds to it.
+        Meal.entries.forEach { m ->
+            val mRows = entries.filter { it.meal == m.key }
+            var open by rememberSaveable(m.key) { mutableStateOf(true) }
+            val mN = remember(mRows) { Diary.totals(mRows) }
+            HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f))) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(56.dp).tickable(role = Role.Button, onClickLabel = "Add to ${m.title}") { onAdd(m, dateText) },
+                            contentAlignment = Alignment.Center,
+                        ) { Icon(Icons.Rounded.Add, contentDescription = "Add to ${m.title}", tint = c.primary, modifier = Modifier.size(22.dp)) }
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 56.dp).tickable(role = Role.Button, onClickLabel = if (mRows.isEmpty()) "Add to ${m.title}" else if (open) "Collapse ${m.title}" else "Expand ${m.title}") {
+                                if (mRows.isEmpty()) onAdd(m, dateText) else open = !open
+                            }.padding(end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            HqText(m.title, 16.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            HqText("${formatWhole(mN[Nutrients.ENERGY] ?: 0.0)} kcal", 14.sp, color = c.muted)
+                            Spacer(Modifier.size(4.dp))
+                            val turn by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f), label = "chev")
+                            if (mRows.isNotEmpty()) Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.muted, modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn })
+                            else Spacer(Modifier.size(22.dp))
+                        }
+                    }
+                    if (open && mRows.isNotEmpty()) {
+                        Row(Modifier.padding(start = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MacroChip("P", mN[Nutrients.PROTEIN] ?: 0.0, c.protein)
+                            MacroChip("C", Nutrients.netCarbs(mN), c.carbs)
+                            MacroChip("F", mN[Nutrients.FAT] ?: 0.0, c.fat)
+                        }
+                        mRows.forEach { e ->
+                            if (c.flat) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp).tickable(role = Role.Button) { editing = e }.padding(horizontal = 16.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    HqText(e.name, 15.sp, FontWeight.Medium, maxLines = 2)
+                                    if (e.grams != null) HqText("${NumberEntry.format(e.grams!!)} g", 12.sp, color = c.muted)
                                 }
-                                uk.woozy.fit.designsystem.HqProgressBar(share.toFloat().coerceIn(0f, 1f), if (over) c.warn else c.primary)
+                                HqText(formatWhole(Nutrients.decode(e.nutrients)[Nutrients.ENERGY] ?: 0.0), 14.sp, color = c.muted)
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
@@ -408,95 +373,29 @@ private fun MacroChip(letter: String, grams: Double, colour: androidx.compose.ui
     }
 }
 
-/**
- * Monday to Sunday for the chosen day: each past day has a ring for calories against the target, the chosen day is
- * filled. Swipe across it for the week before or after.
- */
+/** Train's week calendar, here picking the diary day. Swipe across it for the week before or after. */
 @Composable
-private fun DiaryWeek(db: HqFitDatabase, date: LocalDate, targetKcal: Double, onPick: (LocalDate) -> Unit) {
-    val c = HqTheme.colors
+private fun DiaryWeek(date: LocalDate, onPick: (LocalDate) -> Unit) {
     val monday = date.with(java.time.DayOfWeek.MONDAY)
-    val flow = remember(db, monday) { db.diary().observeBetween(monday.toString(), monday.plusDays(6).toString()) }
-    val week by flow.collectAsState(initial = emptyList())
-    val kcal = remember(week) { week.groupBy { it.date }.mapValues { (_, v) -> Diary.totals(v)[Nutrients.ENERGY] ?: 0.0 } }
-    val today = LocalDate.now()
     var drag by remember { mutableStateOf(0f) }
-    Row(
-        Modifier.fillMaxWidth().pointerInput(monday) {
-            detectHorizontalDragGestures(
-                onDragEnd = { if (drag < -80f) onPick(date.plusWeeks(1)) else if (drag > 80f) onPick(date.minusWeeks(1)); drag = 0f },
-                onDragCancel = { drag = 0f },
-            ) { _, dx -> drag += dx }
-        },
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        (0..6).forEach { i ->
-            val d = monday.plusDays(i.toLong())
-            val on = d == date
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).tickable(role = Role.Button, onClickLabel = d.format(longDate)) { onPick(d) }.padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                HqText(if (d == today) "Today" else d.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.UK), 12.sp, if (on || d == today) FontWeight.SemiBold else FontWeight.Normal, if (on) c.ink else c.muted)
-                val scale by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0.86f, androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 500f), label = "day")
-                Box(Modifier.size(40.dp).graphicsLayer { scaleX = scale; scaleY = scale }, contentAlignment = Alignment.Center) {
-                    if (on) Box(Modifier.size(40.dp).clip(CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                        HqText(d.dayOfMonth.toString(), 15.sp, FontWeight.Bold, c.onPrimary)
-                    } else if (!d.isAfter(today)) HqRing(progress = ((kcal[d.toString()] ?: 0.0) / targetKcal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f), color = c.primary, diameter = 40.dp, stroke = 3.dp) {
-                        HqText(d.dayOfMonth.toString(), 14.sp, FontWeight.SemiBold)
-                    } else HqText(d.dayOfMonth.toString(), 14.sp, FontWeight.Medium, c.muted)
-                }
-            }
-        }
-    }
-}
-
-/**
- * Supplements as chips: everything logged as a supplement in the last three months, most used first. Tap to log it
- * for the day (same amount as last time); tap a ticked one to take it off. "+" opens Add food for supplements.
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun SupplementsCard(db: HqFitDatabase, date: LocalDate, dateText: String, entries: List<DiaryEntryEntity>, onMore: () -> Unit) {
-    val c = HqTheme.colors
-    val scope = rememberCoroutineScope()
-    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
-    val history by produceState(emptyList<DiaryEntryEntity>(), dateText) {
-        value = db.diary().between(date.minusDays(90).toString(), date.toString()).filter { it.meal == Meal.SUPPLEMENTS.key }
-    }
-    val today = entries.filter { it.meal == Meal.SUPPLEMENTS.key }
-    // The latest entry for each name is the template; most often logged first.
-    val chips = remember(history, today) {
-        (history + today).groupBy { it.name }.entries.sortedByDescending { it.value.size }.map { it.value.maxBy { e -> e.createdMs } }.take(10)
-    }
     HqCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            HqText("Supplements", 17.sp, FontWeight.SemiBold)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                chips.forEach { t ->
-                    val logged = today.firstOrNull { it.name == t.name }
-                    val bg by androidx.compose.animation.animateColorAsState(if (logged != null) c.primary else c.track, androidx.compose.animation.core.spring(stiffness = 600f), label = "supp")
-                    Row(
-                        Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).background(bg).tickable(role = Role.Button, onClickLabel = if (logged != null) "Remove ${t.name}" else "Log ${t.name}") {
-                            scope.launch {
-                                if (logged != null) {
-                                    Diary.delete(db, logged.id, stopRepeat = false)
-                                    runCatching { uk.woozy.fit.health.HealthGateway(appContext).let { g -> if (g.available) g.deleteMeals(listOf(logged.id)) } }
-                                } else db.diary().insert(t.copy(id = 0, date = dateText, createdMs = System.currentTimeMillis(), recurringId = null))
-                            }
-                        }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(if (logged != null) Icons.Rounded.Check else Icons.Rounded.Add, contentDescription = null, tint = if (logged != null) c.onPrimary else c.ink, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        HqText(t.name.take(22), 14.sp, FontWeight.Medium, if (logged != null) c.onPrimary else c.ink, maxLines = 1)
-                    }
-                }
-                Box(
-                    Modifier.height(40.dp).clip(RoundedCornerShape(20.dp)).border(1.dp, c.hairline, RoundedCornerShape(20.dp)).tickable(role = Role.Button, onClickLabel = "Add a supplement", onClick = onMore).padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) { HqText(if (chips.isEmpty()) "+ Add a supplement" else "+ New", 14.sp, FontWeight.Medium, c.primary) }
-            }
+        Box(
+            Modifier.fillMaxWidth().pointerInput(monday) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { if (drag < -80f) onPick(date.plusWeeks(1)) else if (drag > 80f) onPick(date.minusWeeks(1)); drag = 0f },
+                    onDragCancel = { drag = 0f },
+                ) { _, dx -> drag += dx }
+            }.padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
+        ) {
+            androidx.compose.animation.AnimatedContent(
+                targetState = monday,
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) { it * dir / 3 } + androidx.compose.animation.fadeIn())
+                        .togetherWith(androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) { -it * dir / 3 } + androidx.compose.animation.fadeOut())
+                },
+                label = "week",
+            ) { m -> EverfitWeek(m, LocalDate.now(), selected = date, onDay = onPick) }
         }
     }
 }

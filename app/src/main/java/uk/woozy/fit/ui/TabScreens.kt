@@ -69,7 +69,7 @@ private fun TabPage(scroll: androidx.compose.foundation.ScrollState? = null, mod
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(scroll ?: rememberScrollState())
+            .verticalScroll(scroll ?: rememberKeptScroll())
             .then(if (top) Modifier.statusBarsPadding() else Modifier)
             .padding(start = 16.dp, end = 16.dp, top = if (top) 12.dp else 0.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -273,9 +273,8 @@ fun ProgressScreen(
                                             }
                                             LineChart(d.weights, BodyGoal.kg, "kg")
                                             val s = d.slopePerDay
-                                            HqText(
+                                            if (s != null) HqText(
                                                 when {
-                                                    s == null -> "Trend needs three weigh-ins across at least a week."
                                                     d.goalDate != null -> "Trend ${formatOne(s * 7)} kg a week. At this pace you reach ${BodyGoal.kg.toInt()} kg around ${d.goalDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK))}."
                                                     else -> "Trend ${formatOne(s * 7)} kg a week, not heading to the goal."
                                                 },

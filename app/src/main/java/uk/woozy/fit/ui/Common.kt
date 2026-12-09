@@ -1,6 +1,7 @@
 package uk.woozy.fit.ui
 
 import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -166,4 +167,24 @@ fun EmptyCard(title: String, message: String, modifier: Modifier = Modifier, emo
             HqText(message, 15.sp, color = c.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
+}
+
+/**
+ * A scroll state that comes back to where you were after Back. A page often draws a short placeholder first while its
+ * data loads, and a plain scroll state clamps to that height; this one waits for the page to grow back, then returns.
+ */
+@Composable
+fun rememberKeptScroll(): androidx.compose.foundation.ScrollState {
+    val s = androidx.compose.foundation.rememberScrollState()
+    val want = androidx.compose.runtime.saveable.rememberSaveable { intArrayOf(s.value) }
+    val target = androidx.compose.runtime.remember { want[0] }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (target > 0) kotlinx.coroutines.withTimeoutOrNull(2500) {
+            androidx.compose.runtime.snapshotFlow { s.maxValue }.first { it >= target && it != Int.MAX_VALUE }
+            s.scrollTo(target)
+        }
+    }
+    // Keep the latest position for the next time this page is rebuilt.
+    androidx.compose.runtime.LaunchedEffect(s) { kotlinx.coroutines.delay(2600); androidx.compose.runtime.snapshotFlow { s.value }.collect { want[0] = it } }
+    return s
 }

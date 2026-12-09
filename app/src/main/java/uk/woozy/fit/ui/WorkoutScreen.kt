@@ -331,6 +331,7 @@ fun ActiveWorkoutScreen(
     val sectionKeys = groups.map { it.first().section }.distinct()
     val finishIndex = sectionKeys.size
     val pager = androidx.compose.foundation.pager.rememberPagerState(pageCount = { sectionKeys.size + 1 })
+    val autoAdvanced = remember { androidx.compose.runtime.mutableStateListOf<String>() }
     val phases = remember { androidx.compose.runtime.mutableStateMapOf<String, SectionPhase>() }
     var infoFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(countdown) {
@@ -569,6 +570,10 @@ fun ActiveWorkoutScreen(
                     SectionPhase.COMPLETE -> SectionComplete(
                         title, count, last = page == sectionKeys.lastIndex,
                         onEdit = { phases[sec] = SectionPhase.ACTIVE },
+                        // Once per section: after the burst, glide on to the next section's intro.
+                        onNext = if (page < sectionKeys.lastIndex && sec !in autoAdvanced) {
+                            { autoAdvanced.add(sec); if (pager.currentPage == page) scope.launch { pager.animateScrollToPage(page + 1, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 200f)) } }
+                        } else null,
                     )
                     SectionPhase.ACTIVE -> {
                         val inner = androidx.compose.foundation.pager.rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
@@ -883,8 +888,9 @@ private fun ExerciseCard(
                 Column(Modifier.weight(1f)) {
                     HqText(first.exerciseName, 16.sp, FontWeight.SemiBold, maxLines = 2)
                     val timed = first.durationSec
+                    // A timed exercise shows its time large below, so no second copy here.
                     val target = when {
-                        timed != null -> formatDuration(timed)
+                        timed != null -> ""
                         first.targetRepsMin != null && first.targetRepsMax != null && first.targetRepsMin != first.targetRepsMax ->
                             "Target ${first.targetRepsMin}-${first.targetRepsMax} reps"
                         first.targetRepsMax != null -> "Target ${first.targetRepsMax} reps"
@@ -979,9 +985,7 @@ private fun ExerciseCard(
                     )
                 }
             }
-            if (group.any { !it.done }) {
-                HqPillButton("Mark all complete", onClick = onMarkAll, style = PillStyle.Tonal, modifier = Modifier.padding(horizontal = 8.dp))
-            }
+            // Mark all complete lives in the three-dot menu above, so the card ends with the sets.
             if (first.durationSec != null) Spacer(Modifier.height(8.dp))
         }
     }
@@ -1368,23 +1372,39 @@ private fun SectionIntro(title: String, count: Int, groups: List<List<SetLogEnti
     }
 }
 
-/** Shown after Complete section: a badge with the exercise count. The last section says to swipe to finish. */
+/**
+ * Shown after Complete section: the badge springs in, confetti bursts out of it and falls away, then (if [onNext] is
+ * set) the pager moves on to the next section by itself. The last section says to swipe to finish.
+ */
 @Composable
-private fun SectionComplete(title: String, count: Int, last: Boolean, onEdit: () -> Unit) {
+private fun SectionComplete(title: String, count: Int, last: Boolean, onEdit: () -> Unit, onNext: (() -> Unit)? = null) {
     val c = HqTheme.colors
-    val bits = listOf(c.primary, c.protein, c.fat, c.carbs, c.warn)
-    Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            listOf(0.12f to 0.08f, 0.3f to 0.15f, 0.5f to 0.06f, 0.7f to 0.14f, 0.88f to 0.1f, 0.2f to 0.3f, 0.82f to 0.32f, 0.6f to 0.24f).forEachIndexed { i, (x, y) ->
-                rotate(20f * i + 15f, androidx.compose.ui.geometry.Offset(w * x, h * y)) {
-                    drawRect(bits[i % bits.size], androidx.compose.ui.geometry.Offset(w * x, h * y), androidx.compose.ui.geometry.Size(14f, 24f))
-                }
-            }
+    val bits = listOf(c.primary, c.protein, c.fat, c.carbs, c.warn, c.ok)
+    val reduce = uk.woozy.fit.designsystem.rememberReduceMotion()
+    val t = remember { androidx.compose.animation.core.Animatable(0f) }
+    val pop = remember { androidx.compose.animation.core.Animatable(if (reduce) 1f else 0.4f) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    // Each piece: angle, speed, spin, size and colour, fixed for this screen.
+    val pieces = remember {
+        val rnd = java.util.Random(title.hashCode().toLong())
+        List(46) { k ->
+            floatArrayOf(
+                (-150 + rnd.nextFloat() * 120).toFloat(), 0.55f + rnd.nextFloat() * 0.7f, (rnd.nextFloat() - 0.5f) * 900f,
+                8f + rnd.nextFloat() * 8f, (k % bits.size).toFloat(),
+            )
         }
+    }
+    LaunchedEffect(Unit) {
+        if (!reduce) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            launch { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 380f)) }
+            t.animateTo(1f, androidx.compose.animation.core.tween(1700, easing = androidx.compose.animation.core.LinearEasing))
+        }
+        if (onNext != null) { kotlinx.coroutines.delay(if (reduce) 900 else 150); onNext() }
+    }
+    Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(150.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }, contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                     val r = size.minDimension / 2
                     val cx = size.width / 2
@@ -1410,6 +1430,29 @@ private fun SectionComplete(title: String, count: Int, last: Boolean, onEdit: ()
             if (last) {
                 Spacer(Modifier.height(16.dp))
                 HqText("Swipe to complete workout", 15.sp, FontWeight.SemiBold, c.muted)
+            }
+        }
+        // Confetti: thrown up and out from the badge, then gravity pulls it down while it spins and fades.
+        if (!reduce) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val p = t.value
+            if (p <= 0f || p >= 1f) return@Canvas
+            val ox = size.width / 2
+            val oy = size.height / 2 - 40.dp.toPx()
+            val reach = size.minDimension * 0.75f
+            val g = size.height * 1.4f
+            pieces.forEach { f ->
+                val ang = Math.toRadians(f[0].toDouble())
+                val v = reach * f[1] * 2.2f
+                val x = ox + (Math.cos(ang) * v * p).toFloat()
+                val y = oy + (Math.sin(ang) * v * p).toFloat() + g * p * p * 0.5f
+                val alpha = (1f - ((p - 0.6f) / 0.4f).coerceIn(0f, 1f))
+                val w = f[3].dp.toPx() * 0.6f
+                rotate(f[2] * p, androidx.compose.ui.geometry.Offset(x, y)) {
+                    drawRoundRect(
+                        bits[f[4].toInt()].copy(alpha = alpha), androidx.compose.ui.geometry.Offset(x - w / 2, y - w),
+                        androidx.compose.ui.geometry.Size(w, w * 2f), androidx.compose.ui.geometry.CornerRadius(w / 3),
+                    )
+                }
             }
         }
         HqPillButton("Edit", onClick = onEdit, style = PillStyle.Tonal, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp))

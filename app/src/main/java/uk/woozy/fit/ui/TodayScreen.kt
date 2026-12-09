@@ -143,7 +143,7 @@ fun TodayScreen(
     var editing by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(editing) { editing = false }
 
-    val scroll = rememberScrollState()
+    val scroll = rememberKeptScroll()
     var colTop by remember { mutableStateOf(0f) }
     var waterTop by remember { mutableStateOf(-1f) }
     val flash = remember { androidx.compose.animation.core.Animatable(0f) }

@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -131,7 +132,7 @@ fun TrainScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberKeptScroll())
             .statusBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -367,6 +368,8 @@ private fun detail(r: TemplateItemRow): String {
     return parts.joinToString(" · ")
 }
 
+private object LibraryCache { var all: List<ExerciseEntity> = emptyList() }
+
 /** Starred exercises, kept on the phone. */
 object Favourites {
     private fun p(c: android.content.Context) = c.getSharedPreferences("library", android.content.Context.MODE_PRIVATE)
@@ -386,15 +389,17 @@ object Favourites {
 fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
-    var text by remember { mutableStateOf("") }
-    var area by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
+    var area by rememberSaveable { mutableStateOf("") }
     var areaOpen by remember { mutableStateOf(false) }
-    var favOnly by remember { mutableStateOf(false) }
-    var equipment by remember { mutableStateOf("") }
+    var favOnly by rememberSaveable { mutableStateOf(false) }
+    var equipment by rememberSaveable { mutableStateOf("") }
     var equipOpen by remember { mutableStateOf(false) }
     var favs by remember { mutableStateOf(Favourites.all(context)) }
     val flow = remember(db) { db.exercises().observeAll() }
-    val all by flow.collectAsState(initial = emptyList())
+    // Start from the last list we saw, so coming back draws the full list at once and the scroll position holds.
+    val all by flow.collectAsState(initial = LibraryCache.all)
+    LaunchedEffect(all) { if (all.isNotEmpty()) LibraryCache.all = all }
     val equipments = remember(all) { all.map { it.equipment }.filter { it.isNotBlank() }.distinct().sorted() }
     val q = text.trim()
     // Areas are the muscle map's regions (Chest, Lats, Quads...), so the groups match the body pictures.
@@ -408,7 +413,9 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     }
     val groups = remember(shown) { shown.groupBy(::areaOf).toSortedMap(compareBy({ it == "Cardio and other" }, { it })) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(area, equipment, favOnly) { listState.scrollToItem(0) }
+    // Back to the top when the filters change (not when coming back to the page).
+    val firstFilter = remember { mutableStateOf(true) }
+    LaunchedEffect(area, equipment, favOnly) { if (firstFilter.value) firstFilter.value = false else listState.scrollToItem(0) }
     var open by remember { mutableStateOf<String?>(null) }
     open?.let { ExerciseDetailSheet(db, it, onDismiss = { open = null }) }
 
