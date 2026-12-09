@@ -374,3 +374,12 @@ Not checked: anything on a real phone or tablet.
 - Exercise page: strength curve (best estimated 1RM per session, Epley) and heaviest weight for 1, 3, 5, 8, 10 and 12 reps.
 - Gym pass: photo of the card in private storage, shown with the screen at full brightness. From Profile (card icon) and the + menu.
 - Checked: CI green both repos (one Robolectric download failure re-run, one missing import fixed). Not checked on a phone.
+
+## 9 Dec 2026 (late night): round 4 and GymMane motion
+- Gym pass removed. Water and steps cards share a height. Recap closes onto the picture (screen coordinates; Profile picture hidden while open).
+- Diary: GymMane day card (eaten, ring with remaining, target; carbs, protein, fat side by side; tap for all nutrients). Supplements row gone. Date label says Today / Yesterday / Tomorrow; tap returns to today. Week strip is the same component as Train (marker over today, ticks on done or logged days, chosen day filled).
+- Audit items: sleep and energy insight card (Profile), weekly weight rate with On pace, muscles falling behind (muscle card, week), Weekly goal reached headline, deload weeks (Settings > Workout; half the sets, 10% less, saved as light), strength trend per month, 12-month consistency calendar, goals per exercise, training-day and progress-photo reminders (Settings > Workout).
+- Journal (Train > Journal): month calendar, notes per day, editor. New table journal_entry, DB version 11 with AutoMigration 10 to 11. OPEN: schemas/11.json is generated in CI but not committed yet; commit it before the next database change.
+- Tools (Train > Tools): 1RM, RPE load, warm-up, plates, calories, protein, water, BMI, body fat.
+- Motion from GymMane's source: cards scroll away at the top (shrink, drift, fade), numbers roll up from zero on first view, confetti flutters with a strong-light-light haptic. HQ gets rise-in, rolling and scroll-away; HQ tabs slide on a spring. Desktop: cards rise in on page change.
+- Checked: CI green in both repos, diff read. Not checked on a phone.
