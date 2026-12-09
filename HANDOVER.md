@@ -359,3 +359,11 @@ Not checked: anything on a real phone or tablet.
 - Profile recap: no dim; the accent colour grows out of the picture, the picture glides to the middle, words rise in; Close reverses it. "Trend needs..." footnote gone; tonnes chip says "lifted".
 - Diary: Train's week calendar (swipe for other weeks), search, Favourites and Saved meals, water, then folding meal cards (Breakfast to Supplements). Supplement chips and the nutrients card removed.
 - Checked: CI green both repos, diff read. Not checked on a phone.
+
+## 9 Dec 2026 (late): from the GymMane repo
+- GymMane (github.com/InlitX/GymMane): code GPL-3.0 with "Based on GymMane by InlitX" credit; exercise art CC BY-SA 4.0 (Workout Guide / Everkinetic). Credits in app/src/main/assets/licenses/ART-AND-MEDALS.txt.
+- Exercise drawings: tools/exercise_art/build.py builds assets/art (273 drawings) and exercise_art.tsv (320 names, including a hand list of Mahesh's own exercises). Library rows and the exercise page use them (page animates between poses); others keep the body map.
+- Medals: GymMane's 19 medal pictures (assets/medals), new medal list (workouts, weeks running, tonnes, sets, hours, first plan/record). Tap one on the Medals page for a close-up that flips in and tilts.
+- Top edge: content now fades out as it reaches the top (mask, like GymMane's edge_fade shader) instead of a band painted over it. HQ too (GlassNav.kt parity).
+- Not taken: GymMane's 561-food list (no source named; Fit's CoFID/USDA/CNF/AFCD/NEVO/OFF data is far larger), its food photos (no licence stated), the 3D medal shader (Flutter GLSL; the pictures carry the look).
+- Checked: CI green both repos, diff read. Not checked on a phone.
