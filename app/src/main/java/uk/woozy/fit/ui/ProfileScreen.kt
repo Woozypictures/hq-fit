@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.asImageBitmap
@@ -461,5 +462,60 @@ private fun RecapNum(value: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         uk.woozy.fit.designsystem.RollingNumber(value, 32.sp, FontWeight.Bold, c.onGradient)
         HqText(label, 14.sp, color = c.onGradient.copy(alpha = 0.8f))
+    }
+}
+
+
+/** How sleep and energy (rated on the finish screen) line up with how strong you were that day. */
+data class Readiness(val sleepPct: Int?, val energyPct: Int?, val rated: Int)
+
+/**
+ * For each rated workout, how strong you were: the average over its exercises of the best estimated 1RM that day
+ * against your best on that exercise in the 90 days before. Then the low days (rated 1 or 2) against the rest. Needs
+ * three of each before it says anything.
+ */
+suspend fun loadReadiness(db: HqFitDatabase): Readiness {
+    val all = db.sessions().doneSince(0L).sortedBy { it.startedMs }
+    val best = HashMap<Long, MutableList<Pair<Long, Double>>>()
+    val scored = ArrayList<Triple<Int?, Int?, Double>>()
+    all.forEach { s ->
+        val work = db.sessions().sets(s.id).filter { it.done && it.setType != "warmup" && (it.weightKg ?: 0.0) > 0 && (it.reps ?: 0) > 0 }
+        val ratios = work.groupBy { it.exerciseId }.mapNotNull { (ex, list) ->
+            val today = list.maxOf { uk.woozy.fit.model.Strength.e1rm(uk.woozy.fit.model.SetPoint(it.weightKg!!, it.reps!!)) }
+            val prior = best[ex].orEmpty().filter { it.first >= s.startedMs - 90L * 86_400_000L }.maxOfOrNull { it.second }
+            best.getOrPut(ex) { mutableListOf() }.add(s.startedMs to today)
+            prior?.takeIf { it > 0 }?.let { today / it }
+        }
+        if (ratios.isNotEmpty() && !s.light && (s.sleep != null || s.energy != null)) scored += Triple(s.sleep, s.energy, ratios.average())
+    }
+    fun pct(pick: (Triple<Int?, Int?, Double>) -> Int?): Int? {
+        val low = scored.filter { (pick(it) ?: 0) in 1..2 }.map { it.third }
+        val rest = scored.filter { (pick(it) ?: 0) >= 3 }.map { it.third }
+        if (low.size < 3 || rest.size < 3) return null
+        return ((low.average() / rest.average() - 1) * 100).roundToInt()
+    }
+    return Readiness(pct { it.first }, pct { it.second }, scored.size)
+}
+
+@Composable
+fun ReadinessCard(db: HqFitDatabase) {
+    val c = HqTheme.colors
+    val r by produceState<Readiness?>(null, db) { value = loadReadiness(db) }
+    HqCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val x = r
+            if (x == null) { Box(Modifier.fillMaxWidth().height(60.dp)); return@Column }
+            fun line(p: Int?, what: String): String? = when {
+                p == null -> null
+                p <= -2 -> "On $what days you lift ${-p}% less"
+                p >= 2 -> "On $what days you still lift $p% more"
+                else -> "${what.replaceFirstChar { it.uppercase() }} days barely change your lifts"
+            }
+            val lines = listOfNotNull(line(x.sleepPct, "short-sleep"), line(x.energyPct, "low-energy"))
+            if (lines.isEmpty()) {
+                HqText("Keep rating your sleep and energy after workouts", 15.sp, FontWeight.SemiBold)
+                HqText("${x.rated} rated so far", 13.sp, color = c.muted)
+            } else lines.forEach { HqText(it, 16.sp, FontWeight.SemiBold) }
+        }
     }
 }

@@ -1062,6 +1062,7 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
     LaunchedEffect(session) { session?.let { if (sleep == null) sleep = it.sleep; if (energy == null) energy = it.energy } }
     fun saveRatings() { scope.launch { db.sessions().setSleepEnergy(sessionId, sleep, energy) } }
     // Headline extras: weeks in a row with a workout, and volume against the last time you did this workout.
+    var weekGoal by remember { mutableStateOf(false) }
     val extra by produceState<Pair<Int, String?>>(0 to null, sessionId, summary) {
         val sm = summary ?: return@produceState
         val me = db.sessions().get(sessionId) ?: return@produceState
@@ -1070,6 +1071,10 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
         val weeks = done.map { monday(it.startedMs) }.toSet() + monday(me.startedMs)
         var w = monday(me.startedMs); var n = 0
         while (w in weeks) { n++; w = w.minusWeeks(1) }
+        // Weekly goal: every workout planned this week is done (this one included).
+        val wk = monday(me.startedMs)
+        val planned = db.schedule().between(wk.toString(), wk.plusDays(6).toString())
+        weekGoal = planned.isNotEmpty() && planned.all { it.status == "done" || it.id == me.scheduledId }
         val prev = done.filter { it.id != sessionId && it.name == me.name && it.startedMs < me.startedMs }.maxByOrNull { it.startedMs }
         val line = prev?.let { p ->
             Sessions.summary(db, p.id, System.currentTimeMillis())?.volumeKg?.takeIf { it > 0 && sm.volumeKg > 0 }?.let { pv ->
@@ -1127,6 +1132,7 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                 }
                 val (head, sub) = when {
                     s.records.isNotEmpty() -> "New personal record" to "You beat your best on ${s.records.size} exercise${if (s.records.size == 1) "" else "s"}."
+                    weekGoal -> "Weekly goal reached" to "Every workout you planned this week is done."
                     extra.first >= 2 -> "Streak alive" to "${extra.first} weeks in a row with a workout."
                     else -> "Another one in the bank" to "Logged and counted. Turning up is what moves the numbers."
                 }

@@ -91,6 +91,13 @@ fun MuscleCard(db: HqFitDatabase) {
                 Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.track, androidx.compose.ui.graphics.lerp(c.track, hot, 0.25f), hot))))
                 HqText(when (tab) { 0 -> "10+ sets"; 1 -> "10+ sets a week"; else -> "Just trained" }, 12.sp, color = c.muted)
             }
+            // GymMane's "Falling behind": muscles you usually train (3+ sets a week over 30 days) that have had less than
+            // half their usual this week.
+            if (tab == 0 && d.week.workouts > 0) {
+                val behind = d.month.sets.filter { (k, v) -> val usual = v * 7 / 30; usual >= 3 && (d.week.sets[k] ?: 0.0) < usual / 2 }
+                    .keys.mapNotNull { Muscles.NAMES[it] }
+                if (behind.isNotEmpty()) HqText("Falling behind: " + behind.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }, 14.sp, FontWeight.SemiBold, c.warn)
+            }
             if (tab == 2) {
                 val recovering = d.week.lastHit.filter { now - it.value < 48 * 3_600_000L }.keys.sortedByDescending { d.week.lastHit[it] }.map { Muscles.NAMES[it] ?: it }
                 HqText(if (recovering.isEmpty()) "Everything is rested." else "Recovering: " + recovering.joinToString(", ").lowercase().replaceFirstChar { it.uppercase() }, 14.sp, FontWeight.SemiBold)

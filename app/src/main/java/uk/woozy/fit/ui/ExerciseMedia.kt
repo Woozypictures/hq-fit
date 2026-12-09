@@ -244,6 +244,19 @@ fun ExerciseDetailSheet(
                     HqText(" kg estimated max", 14.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 if (curve.size >= 2) LineChart(curve, null, "kg", Modifier.fillMaxWidth())
+                // GymMane's trend: a straight line through the last 90 days of sessions, said per month.
+                val recent = curve.filter { it.day >= curve.last().day - 90 }
+                if (recent.size >= 3) {
+                    val mx = recent.map { it.day }.average(); val my = recent.map { it.value }.average()
+                    val den = recent.sumOf { (it.day - mx) * (it.day - mx) }
+                    val perMonth = if (den > 0) recent.sumOf { (it.day - mx) * (it.value - my) } / den * 30 else 0.0
+                    HqText(
+                        when { perMonth >= 0.5 -> "Up about ${formatWhole(perMonth)} kg a month"; perMonth <= -0.5 -> "Down about ${formatWhole(-perMonth)} kg a month"; else -> "Steady over the last three months" },
+                        14.sp, FontWeight.SemiBold, if (perMonth <= -0.5) c.warn else c.primary,
+                    )
+                }
+                // A goal for this exercise: a weight to lift, by a date if you like.
+                ExerciseGoalRow(current, all.maxOf { it.weightKg })
                 val byReps = remember(all) { listOf(1, 3, 5, 8, 10, 12).mapNotNull { r -> all.filter { it.reps >= r }.maxOfOrNull { it.weightKg }?.let { r to it } } }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     byReps.forEach { (r, w) ->
@@ -404,3 +417,68 @@ fun ExerciseArtView(name: String, modifier: Modifier = Modifier, live: Boolean =
 
 private fun androidx.compose.ui.geometry.Rect.union(o: androidx.compose.ui.geometry.Rect) =
     androidx.compose.ui.geometry.Rect(minOf(left, o.left), minOf(top, o.top), maxOf(right, o.right), maxOf(bottom, o.bottom))
+
+
+/** Goals per exercise (GymMane's "Set a goal"): a target weight and an optional date, kept on the phone. */
+object ExerciseGoals {
+    private fun p(c: android.content.Context) = c.getSharedPreferences("exercise_goals", android.content.Context.MODE_PRIVATE)
+    fun get(c: android.content.Context, name: String): Pair<Double, java.time.LocalDate?>? =
+        p(c).getString(name.lowercase(), null)?.split('|')?.let { v -> v[0].toDoubleOrNull()?.let { it to v.getOrNull(1)?.takeIf { d -> d.isNotBlank() }?.let(java.time.LocalDate::parse) } }
+    fun set(c: android.content.Context, name: String, kg: Double?, by: java.time.LocalDate?) {
+        if (kg == null) p(c).edit().remove(name.lowercase()).apply() else p(c).edit().putString(name.lowercase(), "$kg|${by ?: ""}").apply()
+    }
+}
+
+@Composable
+private fun ExerciseGoalRow(name: String, bestKg: Double) {
+    val c = HqTheme.colors
+    val context = LocalContext.current
+    var goal by remember(name) { androidx.compose.runtime.mutableStateOf(ExerciseGoals.get(context, name)) }
+    var editing by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val g = goal
+    if (g == null) {
+        uk.woozy.fit.designsystem.HqPillButton("Set a goal", onClick = { editing = true }, style = uk.woozy.fit.designsystem.PillStyle.Tonal)
+    } else {
+        val left = g.first - bestKg
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.6f)).tickable(onClickLabel = "Change goal") { editing = true }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HqText("Goal ${formatWhole(g.first)} kg", 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                HqText(
+                    if (left <= 0) "Goal reached" else "${formatWhole(left)} kg to go" + (g.second?.let { d ->
+                        val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), d)
+                        if (days >= 0) " \u00b7 $days day${if (days == 1L) "" else "s"} left" else " \u00b7 past the date"
+                    } ?: ""), 13.sp, color = if (left <= 0) c.ok else c.muted,
+                )
+            }
+            uk.woozy.fit.designsystem.HqProgressBar((bestKg / g.first).toFloat().coerceIn(0f, 1f), if (left <= 0) c.ok else c.primary)
+        }
+    }
+    if (editing) {
+        var kg by remember { androidx.compose.runtime.mutableStateOf(g?.first?.let { formatWhole(it) } ?: formatWhole(bestKg + 5)) }
+        var weeks by remember { androidx.compose.runtime.mutableStateOf(g?.second?.let { java.time.temporal.ChronoUnit.WEEKS.between(java.time.LocalDate.now(), it).toInt().coerceAtLeast(0) } ?: 0) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { editing = false },
+            containerColor = c.card,
+            title = { HqText("Goal for $name", 18.sp, FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    androidx.compose.material3.OutlinedTextField(kg, { kg = it.filter { ch -> ch.isDigit() || ch == '.' } }, label = { HqText("Weight (kg)", 13.sp) }, singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                    HqText("By", 13.sp, color = c.muted)
+                    val opts = listOf(0, 4, 8, 12)
+                    uk.woozy.fit.designsystem.SegmentedChoice(listOf("No date", "4 weeks", "8 weeks", "12 weeks"), opts.indexOf(weeks).coerceAtLeast(0), onSelect = { weeks = opts[it] })
+                }
+            },
+            confirmButton = {
+                uk.woozy.fit.designsystem.HqPillButton("Save", onClick = {
+                    val v = kg.toDoubleOrNull()
+                    val by = if (weeks > 0) java.time.LocalDate.now().plusWeeks(weeks.toLong()) else null
+                    ExerciseGoals.set(context, name, v, by); goal = ExerciseGoals.get(context, name); editing = false
+                })
+            },
+            dismissButton = {
+                if (g != null) uk.woozy.fit.designsystem.HqPillButton("Remove", onClick = { ExerciseGoals.set(context, name, null, null); goal = null; editing = false }, style = uk.woozy.fit.designsystem.PillStyle.Outline)
+            },
+        )
+    }
+}

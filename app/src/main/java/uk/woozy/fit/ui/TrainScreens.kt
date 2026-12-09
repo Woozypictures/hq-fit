@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -122,6 +124,8 @@ fun TrainScreen(
     onTraining: () -> Unit = {},
     recent: List<RecentWorkout> = emptyList(),
     onSession: (Long) -> Unit = {},
+    onTools: () -> Unit = {},
+    onJournal: () -> Unit = {},
 ) {
     val c = HqTheme.colors
     val today = rememberToday()
@@ -148,7 +152,8 @@ fun TrainScreen(
             Column(Modifier.padding(20.dp)) {
                 val d = next.localDate()
                 val whenTxt = if (d == today) "TODAY" else if (d == today.plusDays(1)) "TOMORROW" else d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)).uppercase(Locale.UK)
-                HqText("UP NEXT \u00b7 $whenTxt", 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.85f), letterSpacing = 0.04.em)
+                val deload = WorkoutPrefs.deloadNow(androidx.compose.ui.platform.LocalContext.current)
+                HqText("UP NEXT \u00b7 $whenTxt" + if (deload) " \u00b7 DELOAD WEEK" else "", 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.85f), letterSpacing = 0.04.em)
                 Spacer(Modifier.height(6.dp))
                 SpacedTitle(next.templateName, color = c.onGradient, size = 22.sp)
                 Spacer(Modifier.height(16.dp))
@@ -161,6 +166,8 @@ fun TrainScreen(
             Triple(Icons.Rounded.MenuBook, "Exercises", onLibrary),
             Triple(Icons.Rounded.Star, "Records", onRecords),
             Triple(Icons.Rounded.History, "History", onPast),
+            Triple(Icons.Rounded.Calculate, "Tools", onTools),
+            Triple(Icons.Rounded.EditNote, "Journal", onJournal),
         )
         tiles.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

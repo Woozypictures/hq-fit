@@ -296,3 +296,16 @@ object Measure {
     val PARTS = listOf("waist", "chest", "hips", "neck", "arm", "thigh", "calf")
     val NAMES = mapOf("waist" to "Waist", "chest" to "Chest", "hips" to "Hips", "neck" to "Neck", "arm" to "Arm", "thigh" to "Thigh", "calf" to "Calf")
 }
+
+
+/** A journal note for a day (GymMane's Journal): a title and free text. */
+@Entity(tableName = "journal_entry", indices = [Index("date")])
+data class JournalEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** yyyy-MM-dd */
+    val date: String,
+    val title: String,
+    val body: String,
+    val createdMs: Long,
+    val updatedMs: Long,
+)

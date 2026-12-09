@@ -152,6 +152,31 @@ fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
                 }
             }
         }
+        Group("Deload")
+        HqCard(Modifier.fillMaxWidth()) {
+            var every by remember { mutableStateOf(WorkoutPrefs.deloadEvery(context)) }
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HqText("Easy week every", 16.sp, FontWeight.Medium)
+                val opts = listOf(0, 4, 6, 8)
+                SegmentedChoice(listOf("Never", "4 weeks", "6 weeks", "8 weeks"), opts.indexOf(every).coerceAtLeast(0), onSelect = { every = opts[it]; WorkoutPrefs.setDeloadEvery(context, every) })
+                val w = WorkoutPrefs.weeksToDeload(context)
+                if (w != null) HqText(if (w == 0) "This week: half the sets, 10% less weight" else if (w == 1) "Next week" else "In $w weeks", 13.sp, color = c.muted)
+            }
+        }
+        Group("Reminders")
+        HqCard(Modifier.fillMaxWidth()) {
+            var hour by remember { mutableStateOf(WorkoutPrefs.trainReminder(context)) }
+            var photo by remember { mutableStateOf(WorkoutPrefs.photoReminderDays(context)) }
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                HqText("Training days", 16.sp, FontWeight.Medium)
+                val hours = listOf(-1, 7, 12, 17)
+                SegmentedChoice(listOf("Off", "7:00", "12:00", "17:00"), hours.indexOf(hour).coerceAtLeast(0), onSelect = { hour = hours[it]; WorkoutPrefs.setTrainReminder(context, hour); uk.woozy.fit.TrainingReminders.schedule(context) })
+                Spacer(Modifier.height(8.dp))
+                HqText("Progress photo", 16.sp, FontWeight.Medium)
+                val days = listOf(0, 14, 28)
+                SegmentedChoice(listOf("Off", "Every 2 weeks", "Every 4 weeks"), days.indexOf(photo).coerceAtLeast(0), onSelect = { photo = days[it]; WorkoutPrefs.setPhotoReminderDays(context, photo); uk.woozy.fit.TrainingReminders.schedule(context) })
+            }
+        }
     }
 }
 

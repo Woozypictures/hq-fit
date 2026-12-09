@@ -617,3 +617,25 @@ interface PhotoDao {
     @Query("SELECT COUNT(*) FROM progress_photo")
     suspend fun count(): Int
 }
+
+
+@Dao
+interface JournalDao {
+    @Insert
+    suspend fun insert(row: JournalEntryEntity): Long
+
+    @androidx.room.Update
+    suspend fun update(row: JournalEntryEntity)
+
+    @Query("DELETE FROM journal_entry WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM journal_entry WHERE id = :id")
+    suspend fun get(id: Long): JournalEntryEntity?
+
+    @Query("SELECT * FROM journal_entry WHERE date >= :from AND date <= :to ORDER BY date, createdMs")
+    fun observeBetween(from: String, to: String): Flow<List<JournalEntryEntity>>
+
+    @Query("SELECT * FROM journal_entry ORDER BY date DESC, createdMs DESC")
+    fun observeAll(): Flow<List<JournalEntryEntity>>
+}

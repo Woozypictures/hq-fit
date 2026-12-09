@@ -219,7 +219,7 @@ fun ProgressPhotosScreen(db: HqFitDatabase, onBack: () -> Unit) {
     fun store(uri: Uri, cleanup: Boolean) {
         busy = true; error = null
         scope.launch {
-            runCatching { savePhoto(ctx, db, uri, pose); tickCheckIn(db, "photo") }.onFailure { error = "That photo could not be saved." }
+            runCatching { savePhoto(ctx, db, uri, pose); tickCheckIn(db, "photo"); uk.woozy.fit.TrainingReminders.markPhoto(ctx) }.onFailure { error = "That photo could not be saved." }
             if (cleanup) withContext(Dispatchers.IO) { shot.delete() }
             busy = false
         }

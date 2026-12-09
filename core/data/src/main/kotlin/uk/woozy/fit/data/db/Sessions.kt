@@ -23,10 +23,12 @@ object Sessions {
      * Starts the scheduled workout, or returns the one already running. Sets are laid out from the template; the
      * weight starts at last time's weight for that set number, else the programme's.
      */
-    suspend fun start(db: HqFitDatabase, scheduled: ScheduledWorkoutEntity, nowMs: Long, stepKg: Double = 2.5, barKg: Double = 20.0): Long {
+    suspend fun start(db: HqFitDatabase, scheduled: ScheduledWorkoutEntity, nowMs: Long, stepKg: Double = 2.5, barKg: Double = 20.0, deload: Boolean = false): Long {
         db.sessions().active()?.let { return it.id }
+        // A deload week (GymMane): half the sets, rounded up, and 10% less weight, saved as a light session so it
+        // never lowers the next targets.
         val sessionId = db.sessions().insertSession(
-            WorkoutSessionEntity(scheduledId = scheduled.id, templateId = scheduled.templateId, name = scheduled.templateName, startedMs = nowMs),
+            WorkoutSessionEntity(scheduledId = scheduled.id, templateId = scheduled.templateId, name = scheduled.templateName, startedMs = nowMs, light = deload),
         )
         val items = db.templates().items(scheduled.templateId)
         val rows = ArrayList<SetLogEntity>()
@@ -35,14 +37,15 @@ object Sessions {
             val pref = prefs[item.exerciseId]
             // A note pinned last time (seat height, grip) carries over when the programme has none of its own.
             val note = item.note.ifBlank { db.sessions().lastNote(item.exerciseId, sessionId).orEmpty() }
-            for (i in 1..item.sets) {
+            val count = if (deload) (item.sets + 1) / 2 else item.sets
+            for (i in 1..count) {
                 val prev = if (item.durationSec == null) db.sessions().previous(item.exerciseId, i, sessionId) else null
                 rows += SetLogEntity(
                     sessionId = sessionId, position = item.position, setIndex = i, section = item.section,
                     exerciseId = item.exerciseId, exerciseName = item.exerciseName, supersetGroup = item.supersetGroup,
                     durationSec = item.durationSec, targetRepsMin = item.repsMin, targetRepsMax = item.repsMax,
                     restSec = pref?.restSec ?: item.restSec, note = note,
-                    weightKg = prev?.weightKg ?: item.weightKg, reps = null,
+                    weightKg = (prev?.weightKg ?: item.weightKg)?.let { w -> if (deload) kotlin.math.floor(w * 0.9 / stepKg) * stepKg else w }, reps = null,
                 )
             }
         }

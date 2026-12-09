@@ -20,4 +20,24 @@ object WorkoutPrefs {
     /** Empty barbell weight, for plates per side and the lightest warm-up. */
     fun barKg(c: Context): Double = p(c).getFloat("bar", 20f).toDouble()
     fun setBarKg(c: Context, v: Double) = p(c).edit().putFloat("bar", v.toFloat()).apply()
+
+    /** Deload every N weeks (0 = never), counted from the Monday it was switched on. The last week of each block is easy. */
+    fun deloadEvery(c: Context): Int = p(c).getInt("deload_every", 0)
+    fun setDeloadEvery(c: Context, n: Int) {
+        p(c).edit().putInt("deload_every", n).putLong("deload_from", java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).toEpochDay()).apply()
+    }
+    /** Weeks until the next deload week: 0 means this week is one, null means deloads are off. */
+    fun weeksToDeload(c: Context, today: java.time.LocalDate = java.time.LocalDate.now()): Int? {
+        val n = deloadEvery(c).takeIf { it >= 2 } ?: return null
+        val from = p(c).getLong("deload_from", today.toEpochDay())
+        val weeks = ((today.with(java.time.DayOfWeek.MONDAY).toEpochDay() - from) / 7).toInt().coerceAtLeast(0)
+        return (n - 1 - weeks % n)
+    }
+    fun deloadNow(c: Context) = weeksToDeload(c) == 0
+
+    /** Reminders: a nudge on planned training days at [trainHour], and for a progress photo every [photoDays] days (0 = off). */
+    fun trainReminder(c: Context): Int = p(c).getInt("remind_train_hour", -1)
+    fun setTrainReminder(c: Context, hour: Int) = p(c).edit().putInt("remind_train_hour", hour).apply()
+    fun photoReminderDays(c: Context): Int = p(c).getInt("remind_photo_days", 0)
+    fun setPhotoReminderDays(c: Context, d: Int) = p(c).edit().putInt("remind_photo_days", d).apply()
 }

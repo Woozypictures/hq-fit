@@ -94,6 +94,9 @@ private object Routes {
     const val PROGRESS = "progress"
     const val PROFILE = "me"
     const val MEDALS = "medals"
+    const val JOURNAL = "journal"
+    const val JOURNAL_EDIT = "journal_edit"
+    const val TOOLS = "tools"
     const val SETTINGS = "settings"
     const val DESIGN = "design"
     const val SCALE = "scale"
@@ -289,12 +292,15 @@ fun HqFitRoot(
         db.schedule().observeBetween(today.with(DayOfWeek.MONDAY).toString(), today.plusDays(70).toString())
     }
     val calendar by calendarFlow.collectAsState(initial = emptyList())
+    LaunchedEffect(Unit) { uk.woozy.fit.TrainingReminders.schedule(syncContext) }
+    // Planned days for the training reminder (the receiver cannot open the encrypted database).
+    LaunchedEffect(calendar) { if (calendar.isNotEmpty()) uk.woozy.fit.TrainingReminders.setPlanned(syncContext, calendar.filter { it.status == "planned" }.map { it.date }.toSet()) }
     val scope = rememberCoroutineScope()
     val activeFlow = remember(db) { db.sessions().observeActive() }
     val active by activeFlow.collectAsState(initial = null)
     fun startOrResume(s: ScheduledWorkoutEntity) {
         scope.launch {
-            val id = Sessions.start(db, s, System.currentTimeMillis(), WorkoutPrefs.weightStep(syncContext), WorkoutPrefs.barKg(syncContext))
+            val id = Sessions.start(db, s, System.currentTimeMillis(), WorkoutPrefs.weightStep(syncContext), WorkoutPrefs.barKg(syncContext), deload = WorkoutPrefs.deloadNow(syncContext))
             nav.navigate("${Routes.WORKOUT}/$id")
         }
     }
@@ -448,6 +454,8 @@ fun HqFitRoot(
                     calendar = calendar,
                     doneDates = doneDates,
                     onSession = { nav.navigate("${Routes.SUMMARY}/$it") },
+                    onTools = { nav.navigate(Routes.TOOLS) },
+                    onJournal = { nav.navigate(Routes.JOURNAL) },
                     onOpen = { nav.navigate("${Routes.PREVIEW}/$it") },
                     onLibrary = { nav.navigate(Routes.LIBRARY) },
                     onRecords = { nav.navigate(Routes.RECORDS) },
@@ -551,6 +559,21 @@ fun HqFitRoot(
                 )
             }
             capped(Routes.MEDALS) { MedalsScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped(Routes.TOOLS) { ToolsScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped(Routes.JOURNAL) {
+                JournalScreen(db = db, onBack = { nav.popBackStack() }, onOpen = { nav.navigate("${Routes.JOURNAL_EDIT}?id=$it") }, onNew = { nav.navigate("${Routes.JOURNAL_EDIT}?date=$it") })
+            }
+            capped(
+                "${Routes.JOURNAL_EDIT}?id={id}&date={date}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType; defaultValue = -1L },
+                    navArgument("date") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { backStack ->
+                val id = backStack.arguments?.getLong("id")?.takeIf { it > 0 }
+                val date = backStack.arguments?.getString("date").orEmpty().ifEmpty { todayText }
+                JournalEditScreen(db = db, id = id, date = date, onBack = { nav.popBackStack() })
+            }
             capped(Routes.SETTINGS) {
                 SettingsScreen(
                     themeMode = themeMode,
