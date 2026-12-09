@@ -468,6 +468,13 @@ interface FoodDao {
     @Query("DELETE FROM food WHERE source = :source AND id NOT IN (SELECT foodId FROM diary_entry WHERE foodId IS NOT NULL)")
     suspend fun deleteSource(source: String)
 
+    /** Saved meals (recipes), by name. */
+    @Query("SELECT * FROM food WHERE source = 'recipe' AND (name LIKE '%' || :text || '%') ORDER BY name")
+    suspend fun recipes(text: String): List<FoodEntity>
+
+    @Query("SELECT COUNT(*) FROM food WHERE source = 'recipe'")
+    suspend fun recipeCount(): Int
+
     /** Foods eaten before, most recently logged first. */
     @Query("SELECT f.* FROM food f JOIN diary_entry d ON d.foodId = f.id WHERE f.name LIKE '%' || :text || '%' OR f.brand LIKE '%' || :text || '%' GROUP BY f.id ORDER BY MAX(d.createdMs) DESC LIMIT 40")
     suspend fun recent(text: String): List<FoodEntity>
@@ -519,6 +526,9 @@ interface DiaryDao {
 
     @Query("SELECT COUNT(*) FROM diary_entry WHERE date = :date AND recurringId = :recurringId")
     suspend fun countForRule(date: String, recurringId: Long): Int
+
+    @Query("SELECT * FROM diary_entry WHERE date >= :from AND date <= :to ORDER BY date, createdMs")
+    fun observeBetween(from: String, to: String): Flow<List<DiaryEntryEntity>>
 
     @Query("SELECT * FROM diary_entry WHERE date >= :from AND date <= :to ORDER BY date, createdMs")
     suspend fun between(from: String, to: String): List<DiaryEntryEntity>

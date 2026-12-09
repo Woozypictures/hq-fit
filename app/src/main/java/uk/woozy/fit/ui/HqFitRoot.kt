@@ -482,14 +482,20 @@ fun HqFitRoot(
                 RearrangeScreen(calendar = recent, onBack = { nav.popBackStack() }, onMove = { id, date -> db.schedule().move(id, date) })
             }
             capped(Routes.DIARY) {
-                DiaryScreen(db = db, onAdd = { meal, date -> nav.navigate("${Routes.ADD}/${meal.key}/$date") }, onNutrients = { nav.navigate("${Routes.NUTRIENTS}/$it") })
+                DiaryScreen(
+                    db = db, onAdd = { meal, date -> nav.navigate("${Routes.ADD}/${meal.key}/$date") }, onNutrients = { nav.navigate("${Routes.NUTRIENTS}/$it") },
+                    onOpenAdd = { meal, date, tab, focus, quick -> nav.navigate("${Routes.ADD}/${meal.key}/$date?quick=$quick&tab=$tab&focus=$focus") },
+                    onScan = { meal, date -> nav.navigate("${Routes.SCAN}/${meal.key}/$date") },
+                )
             }
             capped(
-                "${Routes.ADD}/{meal}/{date}?quick={quick}",
+                "${Routes.ADD}/{meal}/{date}?quick={quick}&tab={tab}&focus={focus}",
                 arguments = listOf(
                     navArgument("meal") { type = NavType.StringType },
                     navArgument("date") { type = NavType.StringType },
                     navArgument("quick") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("tab") { type = NavType.IntType; defaultValue = 0 },
+                    navArgument("focus") { type = NavType.BoolType; defaultValue = false },
                 ),
             ) { backStack ->
                 AddFoodScreen(
@@ -497,6 +503,8 @@ fun HqFitRoot(
                     meal = Meal.fromKey(backStack.arguments?.getString("meal").orEmpty()),
                     date = backStack.arguments?.getString("date") ?: todayText,
                     startQuick = backStack.arguments?.getBoolean("quick") ?: false,
+                    startTab = backStack.arguments?.getInt("tab") ?: 0,
+                    focusSearch = backStack.arguments?.getBoolean("focus") ?: false,
                     off = off,
                     onBack = { nav.popBackStack() },
                     onCustom = { nav.navigate(Routes.CUSTOM_FOOD) },
