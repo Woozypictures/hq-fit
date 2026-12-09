@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
 import uk.woozy.fit.designsystem.formatOne
 import androidx.compose.material.icons.rounded.DirectionsWalk
 import androidx.compose.material.icons.rounded.MonitorWeight
@@ -250,9 +251,9 @@ fun TodayScreen(
                             }
                         }
                         // Water and steps share a row: two short cards, one tap each.
-                        "water" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        "water" -> Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             HqCard(
-                                Modifier.weight(1f)
+                                Modifier.weight(1f).fillMaxHeight()
                                     .onGloballyPositioned { waterTop = it.positionInWindow().y }
                                     .border(2.dp, c.primary.copy(alpha = flash.value), androidx.compose.foundation.shape.RoundedCornerShape(if (c.flat) 22.dp else 18.dp))
                                     .semantics { contentDescription = "Water: $waterMl of ${targets.waterMl} millilitres" },
@@ -271,7 +272,7 @@ fun TodayScreen(
                                     }
                                 }
                             }
-                            HqCard(Modifier.weight(1f), onClick = onSteps) {
+                            HqCard(Modifier.weight(1f).fillMaxHeight(), onClick = onSteps) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.DirectionsWalk, contentDescription = null, tint = c.primary, modifier = Modifier.size(20.dp))

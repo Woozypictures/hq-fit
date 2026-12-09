@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Restaurant
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -185,47 +187,44 @@ fun DiaryScreen(
         // Title, with the day's date; tap it to jump to any day.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ScreenTitle("Diary", Modifier.weight(1f))
+            // Today, Yesterday or Tomorrow by name; on another day a tap comes back to today.
+            val now = LocalDate.now()
+            val label = when (date) {
+                now -> "Today"; now.minusDays(1) -> "Yesterday"; now.plusDays(1) -> "Tomorrow"
+                else -> date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK))
+            }
             HqText(
-                if (date == LocalDate.now()) "Today" else date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)), 15.sp, FontWeight.SemiBold, c.primary,
-                Modifier.clip(RoundedCornerShape(16.dp)).tickable(role = Role.Button, onClickLabel = "Pick a date") { picking = true }.padding(horizontal = 10.dp, vertical = 8.dp),
+                label, 15.sp, FontWeight.SemiBold, c.primary,
+                Modifier.clip(RoundedCornerShape(16.dp)).tickable(role = Role.Button, onClickLabel = if (date == now) "Pick a date" else "Back to today") {
+                    if (date == now) picking = true else dateText = now.toString()
+                }.padding(horizontal = 10.dp, vertical = 8.dp),
             )
         }
-        DiaryWeek(date) { dateText = it.toString() }
+        DiaryWeek(db, date) { dateText = it.toString() }
 
-        HqCard(Modifier.fillMaxWidth()) {
-            if (c.flat) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    uk.woozy.fit.designsystem.ConsumedRemainingToggle(Modifier.fillMaxWidth())
-                    uk.woozy.fit.designsystem.CalorieHero(eaten, null, targets.energyKcal.toDouble().coerceAtLeast(1.0))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        uk.woozy.fit.designsystem.MacroColumn("Protein", totals[Nutrients.PROTEIN] ?: 0.0, targets.proteinG.toDouble(), c.protein, Modifier.weight(1f))
-                        uk.woozy.fit.designsystem.MacroColumn("Net carbs", Nutrients.netCarbs(totals), targets.netCarbsG.toDouble(), c.carbs, Modifier.weight(1f))
-                        uk.woozy.fit.designsystem.MacroColumn("Fat", totals[Nutrients.FAT] ?: 0.0, targets.fatG.toDouble(), c.fat, Modifier.weight(1f))
-                    }
-                    HqPillButton("All nutrients", onClick = { onNutrients(dateText) }, style = PillStyle.Tonal)
-                }
-            } else
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                uk.woozy.fit.designsystem.ConsumedRemainingToggle(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    // The ring follows the Consumed / Remaining switch; the figure beside it is the other half.
-                    val rem = uk.woozy.fit.designsystem.MacroMode.remaining
-                    val left = targets.energyKcal - eaten
-                    HqRing(progress = (eaten / targets.energyKcal).toFloat().coerceIn(0f, 1f), color = if (left < 0) c.warn else c.primary, diameter = 112.dp, stroke = 12.dp) {
+        // GymMane's day card: eaten on the left, what is left in the ring, the target on the right, then the three
+        // macros side by side. Tap the card for every nutrient.
+        HqCard(Modifier.fillMaxWidth().riseIn("diary:hero", 1), onClick = { onNutrients(dateText) }) {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                val target = targets.energyKcal.toDouble().coerceAtLeast(1.0)
+                val left = target - eaten
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    HeroSide(Icons.Rounded.Restaurant, c.fat, formatWhole(eaten), "Eaten", Modifier.weight(1f))
+                    val prog by androidx.compose.animation.core.animateFloatAsState((eaten / target).toFloat().coerceIn(0f, 1f), androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 120f), label = "ring")
+                    HqRing(progress = prog, color = if (left < 0) c.warn else c.primary, diameter = 150.dp, stroke = 12.dp) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            HqText(formatWhole(if (rem) kotlin.math.abs(left) else eaten), 22.sp, FontWeight.Bold)
-                            HqText(if (rem) (if (left < 0) "kcal over" else "kcal left") else "kcal eaten", 12.sp, color = c.muted)
+                            HqText(if (left < 0) "Over" else "Remaining", 13.sp, color = c.muted)
+                            uk.woozy.fit.designsystem.RollingNumber(formatWhole(kotlin.math.abs(left)), 32.sp, FontWeight.Bold)
+                            HqText("of ${formatWhole(target)} kcal", 12.sp, color = c.muted)
                         }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        HqText(formatWhole(if (rem) eaten else kotlin.math.abs(left)), 24.sp, FontWeight.Bold, if (!rem && left < 0) c.warn else c.ink)
-                        HqText(if (rem) "of ${formatWhole(targets.energyKcal.toDouble())} eaten" else if (left < 0) "kcal over" else "kcal left", 12.sp, color = c.muted)
-                    }
+                    HeroSide(Icons.Rounded.Flag, c.primary, formatWhole(target), "Target", Modifier.weight(1f))
                 }
-                MacroBar("Protein", totals[Nutrients.PROTEIN] ?: 0.0, targets.proteinG.toDouble(), "g", c.protein)
-                MacroBar("Net carbs", Nutrients.netCarbs(totals), targets.netCarbsG.toDouble(), "g", c.carbs)
-                MacroBar("Fat", totals[Nutrients.FAT] ?: 0.0, targets.fatG.toDouble(), "g", c.fat)
-                HqPillButton("All nutrients", onClick = { onNutrients(dateText) }, style = PillStyle.Tonal)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    MacroCol("Carbs", Nutrients.netCarbs(totals), targets.netCarbsG.toDouble(), c.carbs, Modifier.weight(1f))
+                    MacroCol("Protein", totals[Nutrients.PROTEIN] ?: 0.0, targets.proteinG.toDouble(), c.protein, Modifier.weight(1f))
+                    MacroCol("Fat", totals[Nutrients.FAT] ?: 0.0, targets.fatG.toDouble(), c.fat, Modifier.weight(1f))
+                }
             }
         }
 
@@ -288,7 +287,7 @@ fun DiaryScreen(
         }
 
         // Each meal folds like water: tap the row to open or close it, + adds to it.
-        Meal.entries.forEach { m ->
+        Meal.entries.filter { it != Meal.SUPPLEMENTS }.forEach { m ->
             val mRows = entries.filter { it.meal == m.key }
             var open by rememberSaveable(m.key) { mutableStateOf(true) }
             val mN = remember(mRows) { Diary.totals(mRows) }
@@ -376,8 +375,12 @@ private fun MacroChip(letter: String, grams: Double, colour: androidx.compose.ui
 
 /** Train's week calendar, here picking the diary day. Swipe across it for the week before or after. */
 @Composable
-private fun DiaryWeek(date: LocalDate, onPick: (LocalDate) -> Unit) {
+private fun DiaryWeek(db: HqFitDatabase, date: LocalDate, onPick: (LocalDate) -> Unit) {
     val monday = date.with(java.time.DayOfWeek.MONDAY)
+    // Days with food logged get the tick, as done days do on Train.
+    val flow = remember(db, monday) { db.diary().observeBetween(monday.toString(), monday.plusDays(6).toString()) }
+    val logged by flow.collectAsState(initial = emptyList())
+    val done = remember(logged) { logged.map { it.date }.toSet() }
     var drag by remember { mutableStateOf(0f) }
     HqCard(Modifier.fillMaxWidth()) {
         Box(
@@ -396,7 +399,35 @@ private fun DiaryWeek(date: LocalDate, onPick: (LocalDate) -> Unit) {
                         .togetherWith(androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) { -it * dir / 3 } + androidx.compose.animation.fadeOut())
                 },
                 label = "week",
-            ) { m -> EverfitWeek(m, LocalDate.now(), selected = date, onDay = onPick) }
+            ) { m -> EverfitWeek(m, LocalDate.now(), doneDates = done, selected = date, onDay = onPick) }
+        }
+    }
+}
+
+@Composable
+private fun HeroSide(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, value: String, label: String, modifier: Modifier = Modifier) {
+    val c = HqTheme.colors
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        uk.woozy.fit.designsystem.RollingNumber(value, 20.sp, FontWeight.Bold)
+        HqText(label, 13.sp, color = c.muted)
+    }
+}
+
+@Composable
+private fun MacroCol(label: String, have: Double, target: Double, colour: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val c = HqTheme.colors
+    val p by androidx.compose.animation.core.animateFloatAsState((have / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f), androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 140f), label = "macro")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            uk.woozy.fit.designsystem.RollingNumber(formatWhole(have), 16.sp, FontWeight.Bold)
+            HqText("/${formatWhole(target)}g", 13.sp, color = c.muted)
+        }
+        HqProgressBar(p, colour)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(colour))
+            Spacer(Modifier.width(6.dp))
+            HqText(label, 13.sp, FontWeight.SemiBold)
         }
     }
 }

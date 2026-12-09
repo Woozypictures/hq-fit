@@ -1,6 +1,6 @@
 package uk.woozy.fit.ui
 
-import androidx.compose.material.icons.rounded.CreditCard
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.boundsInWindow
@@ -171,7 +171,6 @@ fun ProfileScreen(
     onMeasure: () -> Unit,
     onPhotos: () -> Unit,
     onEdit: () -> Unit = {},
-    onPass: () -> Unit = {},
 ) {
     val c = HqTheme.colors
     val context = LocalContext.current
@@ -229,15 +228,12 @@ fun ProfileScreen(
                 val grow = 1f + (pull.value / trigger).coerceIn(0f, 1f) * 0.25f
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).tickable(onClickLabel = "Gym pass", onClick = onPass), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.CreditCard, contentDescription = "Gym pass", tint = c.ink, modifier = Modifier.size(24.dp))
-                        }
                         Box(Modifier.size(44.dp).clip(CircleShape).tickable(onClickLabel = "Settings", onClick = onSettings), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.ink, modifier = Modifier.size(24.dp))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.boundsInWindow().center }.graphicsLayer { scaleX = grow; scaleY = grow }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
+                        AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }.graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (recap) 0f else 1f }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
                         HqText(name, 28.sp, FontWeight.Bold, maxLines = 1)
                     }
                     val s = stats
@@ -377,12 +373,14 @@ private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose:
         androidx.compose.runtime.SideEffect { window?.setDimAmount(0f); window?.setWindowAnimations(0) }
         val density = LocalDensity.current
         var finalAt by remember { mutableStateOf(Offset.Zero) }
+        var rootAt by remember { mutableStateOf(Offset.Zero) }
         Box(
             Modifier.fillMaxSize()
+                .onGloballyPositioned { rootAt = it.positionOnScreen() }
                 .graphicsLayer {
                     val maxR = kotlin.math.hypot(size.width, size.height)
                     val r = 42.dp.toPx() + (maxR - 42.dp.toPx()) * reveal.value
-                    val o = if (origin == Offset.Zero) Offset(size.width / 2, size.height / 3) else origin
+                    val o = if (origin == Offset.Zero) Offset(size.width / 2, size.height / 3) else origin - rootAt
                     clip = true
                     shape = androidx.compose.foundation.shape.GenericShape { _, _ -> addOval(androidx.compose.ui.geometry.Rect(o, r)) }
                 }
@@ -396,7 +394,7 @@ private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose:
                 // The picture travels from its place on Profile to here, growing as it goes.
                 AvatarCircle(
                     name, 112.dp,
-                    Modifier.onGloballyPositioned { if (finalAt == Offset.Zero) finalAt = it.boundsInWindow().center }.graphicsLayer {
+                    Modifier.onGloballyPositioned { if (finalAt == Offset.Zero) finalAt = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }.graphicsLayer {
                         val k = q.value
                         val from = if (origin == Offset.Zero || finalAt == Offset.Zero) Offset.Zero else origin - finalAt
                         translationX = from.x * (1f - k); translationY = from.y * (1f - k)

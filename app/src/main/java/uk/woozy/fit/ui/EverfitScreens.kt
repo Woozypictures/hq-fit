@@ -146,7 +146,8 @@ fun EverfitWeek(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                if (selected != null) HqText(if (isToday) "▼" else " ", 12.sp, color = c.primary)
+                // Same strip on Train and Diary: a marker over today, ticks on done days, the chosen day filled.
+                HqText(if (isToday) "▼" else " ", 12.sp, color = c.primary)
                 HqText(
                     day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.UK), 12.sp,
                     if (isToday) FontWeight.Bold else FontWeight.Medium, if (isToday) c.primary else c.muted,
@@ -154,24 +155,24 @@ fun EverfitWeek(
                 Box(
                     Modifier.size(44.dp).clip(CircleShape).then(
                         when {
-                            isSel -> Modifier.background(grey)
-                            selected == null && isDone -> Modifier.background(grey)
-                            selected == null && isMissed -> Modifier.border(1.5.dp, HqTheme.colors.warn, CircleShape)
+                            isSel -> Modifier.background(c.primary)
+                            isDone -> Modifier.background(grey)
+                            isMissed -> Modifier.border(1.5.dp, HqTheme.colors.warn, CircleShape)
                             else -> Modifier
                         },
                     ),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected == null && isDone) {
+                    if (!isSel && isDone) {
                         Icon(Icons.Rounded.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(18.dp))
                     } else {
                         HqText(
-                            if (isSel) "%02d".format(day.dayOfMonth) else day.dayOfMonth.toString(), 16.sp,
+                            day.dayOfMonth.toString(), 16.sp,
                             if (isToday || isSel) FontWeight.Bold else FontWeight.Normal,
                             when {
-                                isSel -> Color.White
+                                isSel -> c.onPrimary
                                 isToday -> c.primary
-                                selected != null && day > today -> c.muted.copy(alpha = 0.6f)
+                                day > today -> c.muted.copy(alpha = 0.6f)
                                 else -> c.ink
                             },
                             textAlign = TextAlign.Center,
