@@ -1,6 +1,6 @@
 package uk.woozy.fit.ui
 
-import uk.woozy.fit.designsystem.dottedBackground
+import uk.woozy.fit.designsystem.topoBackground
 import uk.woozy.fit.designsystem.topEdgeFade
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.debounce
@@ -351,7 +351,7 @@ fun HqFitRoot(
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
         // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
-        androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).dottedBackground(HqTheme.colors.muted.copy(alpha = 0.18f)), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.muted.copy(alpha = 0.16f)), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
         androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse) {
