@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.graphicsLayer
