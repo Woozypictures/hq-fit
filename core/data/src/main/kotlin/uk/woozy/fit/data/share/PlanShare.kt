@@ -57,13 +57,30 @@ object PlanShare {
         }
         out.put("dinners", din)
 
-        // Planned workouts this week: {date: [[name, status]]}.
+        // Planned workouts from last Monday to this Sunday: {date: [[name, status]]}. HQ's week strip can go back a week.
         val wk = JSONObject()
-        db.schedule().between(monday.toString(), monday.plusDays(6).toString()).forEach { s ->
+        db.schedule().between(monday.minusWeeks(1).toString(), monday.plusDays(6).toString()).forEach { s ->
             val a = wk.optJSONArray(s.date) ?: JSONArray().also { wk.put(s.date, it) }
             a.put(JSONArray().put(s.templateName).put(s.status))
         }
         out.put("workouts", wk)
+        // Workouts done without a plan still count for that day.
+        val doneOn = JSONArray()
+        db.sessions().doneSince(monday.minusWeeks(1).atStartOfDay(zone).toInstant().toEpochMilli())
+            .map { Instant.ofEpochMilli(it.startedMs).atZone(zone).toLocalDate().toString() }.distinct().forEach { doneOn.put(it) }
+        out.put("done_on", doneOn)
+
+        // Food and water per day from last Monday to today, for HQ's "today done" figure: {date: {k: kcal, w: ml}}.
+        val dayLog = JSONObject()
+        var d0 = monday.minusWeeks(1)
+        while (!d0.isAfter(today)) {
+            val kcal = Diary.totals(db.diary().day(d0.toString()))[Nutrients.ENERGY] ?: 0.0
+            val w = db.water().totalBetween(d0.atStartOfDay(zone).toInstant().toEpochMilli(), d0.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+            if (kcal > 0 || w > 0) dayLog.put(d0.toString(), JSONObject().put("k", Math.round(kcal)).put("w", w))
+            d0 = d0.plusDays(1)
+        }
+        out.put("days", dayLog)
+        out.put("water_target", db.targets().all().firstOrNull { it.key == "water" }?.value?.toInt() ?: uk.woozy.fit.model.Targets().waterMl)
 
         // Six whole months before this one, plus this month so far, oldest first.
         val now = YearMonth.from(today)
