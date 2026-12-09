@@ -383,3 +383,9 @@ Not checked: anything on a real phone or tablet.
 - Tools (Train > Tools): 1RM, RPE load, warm-up, plates, calories, protein, water, BMI, body fat.
 - Motion from GymMane's source: cards scroll away at the top (shrink, drift, fade), numbers roll up from zero on first view, confetti flutters with a strong-light-light haptic. HQ gets rise-in, rolling and scroll-away; HQ tabs slide on a spring. Desktop: cards rise in on page change.
 - Checked: CI green in both repos, diff read. Not checked on a phone.
+
+## 9 Dec 2026 (late): GymMane liquid capsule, dots, shimmer
+- Tab capsule moves like GymMane's liquid pill: leading edge overshoots, trailing edge eases, pinches mid-move (460 ms); grows, brightens and casts a shadow while dragged.
+- Dotted page background (26 dp grid, muted at 18%) in Fit, HQ and the desktop.
+- Loading placeholders shimmer (a band of light sweeps across).
+- Checked: CI green, diff read. Not checked on a phone.
