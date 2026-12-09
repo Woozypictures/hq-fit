@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -161,6 +163,14 @@ fun ExerciseDetailSheet(
                 if (e.muscle.isNotBlank()) Column(Modifier.weight(1f)) { Label("MAIN MUSCLE"); HqText(e.muscle.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium) }
                 if (e.equipment.isNotBlank()) Column(Modifier.weight(1f)) { Label("EQUIPMENT"); HqText(e.equipment.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium) }
             }
+            if (e != null) {
+                val shares = rememberShares(current, e.muscle)
+                if (shares.isNotEmpty()) {
+                    BodyMap(shares, c.primary, Modifier.fillMaxWidth().aspectRatio(1.6f))
+                    val helpers = shares.filter { it.value < 1f }.keys.mapNotNull { uk.woozy.fit.data.Muscles.NAMES[it] }
+                    if (helpers.isNotEmpty()) Column { Label("ALSO WORKS"); HqText(helpers.joinToString(", "), 15.sp, FontWeight.Medium) }
+                }
+            }
             if (isOwn && (onEditNote != null || !note.isNullOrBlank())) {
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.5f))
@@ -232,4 +242,54 @@ fun ExerciseDetailSheet(
     }
     val e = entity
     if (settingsOpen && e != null) ExerciseSettingsSheet(db, e.id, e.name, if (isOwn) repsMin else null, if (isOwn) repsMax else null) { settingsOpen = false; tick++ }
+}
+
+/** Region shares for an exercise (main muscle 1, helpers 0.5), with the helpers from the bundled catalogue. */
+@Composable
+fun rememberShares(name: String, muscle: String): Map<String, Float> {
+    val context = LocalContext.current
+    val shares by produceState(uk.woozy.fit.data.Muscles.shares(muscle, emptyList()).mapValues { it.value.toFloat() }, name, muscle) {
+        value = withContext(Dispatchers.IO) {
+            uk.woozy.fit.data.Muscles.shares(muscle, MuscleCatalog.get(context)[name.trim().lowercase()].orEmpty()).mapValues { it.value.toFloat() }
+        }
+    }
+    return shares
+}
+
+private val BACK_FIRST = setOf("upperback", "lats", "lowerback", "triceps", "glutes", "hamstrings")
+private val LOWER = setOf("glutes", "quads", "hamstrings", "calves", "adductors")
+
+/**
+ * The list picture for an exercise: the half of the body it works (front or back, top or bottom), with the main
+ * muscle in the accent colour and helpers lighter. Every exercise gets one, so the list looks the same all the way down.
+ */
+@Composable
+fun ExerciseVisual(name: String, muscle: String, size: Dp, modifier: Modifier = Modifier) {
+    val c = HqTheme.colors
+    val shares = rememberShares(name, muscle)
+    val main = shares.entries.firstOrNull { it.value >= 1f }?.key
+    val back = main in BACK_FIRST
+    val lower = main in LOWER
+    val skin = androidx.compose.ui.graphics.lerp(c.card, c.track, 0.35f)
+    Box(modifier.size(size).clip(RoundedCornerShape(14.dp)).background(c.track.copy(alpha = 0.55f))) {
+        androidx.compose.foundation.Canvas(Modifier.size(size)) {
+            // Show 110 of the figure's 200 units: the top half or the bottom half, scaled to fill the tile.
+            val y0 = if (lower) 92f else 4f
+            val span = 108f
+            val u = this.size.height / span
+            val ox = (this.size.width - 100f * u) / 2f
+            val fig = if (back) BodyShapes.back else BodyShapes.front
+            val line = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.7f)
+            translate(ox, -y0 * u) {
+                scale(u, u, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                    BodyShapes.skin.forEach { drawPath(it, skin) }
+                    fig.forEach { (region, paths) ->
+                        val v = shares[region] ?: 0f
+                        val col = if (v <= 0f) c.track else androidx.compose.ui.graphics.lerp(c.track, c.primary, if (v >= 1f) 1f else 0.45f)
+                        paths.forEach { drawPath(it, col); drawPath(it, c.card, style = line) }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -126,6 +126,7 @@ fun ProfileScreen(
     onPast: () -> Unit,
     onMeasure: () -> Unit,
     onPhotos: () -> Unit,
+    onEdit: () -> Unit = {},
 ) {
     val c = HqTheme.colors
     val context = LocalContext.current
@@ -187,7 +188,7 @@ fun ProfileScreen(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        AvatarCircle(name, 84.dp, Modifier.graphicsLayer { scaleX = grow; scaleY = grow })
+                        AvatarCircle(name, 84.dp, Modifier.graphicsLayer { scaleX = grow; scaleY = grow }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
                         HqText(name, 28.sp, FontWeight.Bold, maxLines = 1)
                     }
                     val s = stats

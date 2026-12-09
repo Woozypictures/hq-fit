@@ -91,7 +91,7 @@ private object Routes {
     const val TRAIN = "train"
     const val DIARY = "diary"
     const val PROGRESS = "progress"
-    const val PROFILE = "profile"
+    const val PROFILE = "me"
     const val MEDALS = "medals"
     const val SETTINGS = "settings"
     const val DESIGN = "design"
@@ -430,7 +430,7 @@ fun HqFitRoot(
                         active != null -> "In progress"
                         todays == null && doneToday != null -> "Completed today" + (next?.let { n -> ". Next: ${n.templateName}, " + LocalDate.parse(n.date).format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)) } ?: "")
                         todays != null && todays.date != today.toString() -> "Next in your order" + if (todays.date < today.toString()) ", from " + LocalDate.parse(todays.date).format(DateTimeFormatter.ofPattern("EEEE", Locale.UK)) else ""
-                        todays != null -> if (keepOrder) "Next in your order" else "Scheduled for today"
+                        todays != null -> if (keepOrder) "Next in your order" else ""
                         next != null -> "Next: ${next.templateName}, " +
                             LocalDate.parse(next.date).format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK))
                         else -> "Nothing scheduled"
@@ -443,16 +443,9 @@ fun HqFitRoot(
                     val from = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY).atStartOfDay(zone).toInstant().toEpochMilli()
                     value = db.sessions().doneSince(from).map { java.time.Instant.ofEpochMilli(it.startedMs).atZone(zone).toLocalDate().toString() }.toSet()
                 }
-                val recent by produceState(emptyList<RecentWorkout>(), db, calendar) {
-                    value = db.sessions().doneSince(0L).sortedByDescending { it.startedMs }.take(3).map { s ->
-                        val kg = db.sessions().sets(s.id).filter { it.done && it.setType != "warmup" }.sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
-                        RecentWorkout(s.id, s.name, s.startedMs, (((s.endedMs ?: s.startedMs) - s.startedMs) / 60000).toInt(), kg)
-                    }
-                }
                 TrainScreen(
                     calendar = calendar,
                     doneDates = doneDates,
-                    recent = recent,
                     onSession = { nav.navigate("${Routes.SUMMARY}/$it") },
                     onOpen = { nav.navigate("${Routes.PREVIEW}/$it") },
                     onLibrary = { nav.navigate(Routes.LIBRARY) },
@@ -542,6 +535,7 @@ fun HqFitRoot(
                 ProfileScreen(
                     db = db,
                     onSettings = { nav.navigate(Routes.SETTINGS) },
+                    onEdit = { nav.navigate("settings_profile") },
                     onMedals = { nav.navigate(Routes.MEDALS) },
                     onRecords = { nav.navigate(Routes.RECORDS) }, onScale = { nav.navigate(Routes.SCALE) }, onPast = { nav.navigate(Routes.PAST) },
                     onMeasure = { nav.navigate(Routes.MEASURE) }, onPhotos = { nav.navigate(Routes.PHOTOS) },
@@ -561,7 +555,7 @@ fun HqFitRoot(
                     onScale = { nav.navigate(Routes.SCALE) },
                     onHealth = { nav.navigate(Routes.HEALTH) },
                     onBackup = { nav.navigate(Routes.BACKUP) },
-                    onProfile = { nav.navigate("profile") },
+                    onProfile = { nav.navigate("settings_profile") },
                     onWorkoutSettings = { nav.navigate("workoutsettings") },
                     onHqConnection = { nav.navigate("hqconnection") },
                     onTargets = { nav.navigate(Routes.TARGETS) },
@@ -607,7 +601,7 @@ fun HqFitRoot(
             }
             capped(Routes.TIMELINE) { HistoryScreen(db = db, onBack = { nav.popBackStack() }, onOpen = { nav.navigate("${Routes.SUMMARY}/$it") }) }
             capped(Routes.RECIPE) { RecipeScreen(db = db, onBack = { nav.popBackStack() }) }
-            capped("profile") { ProfileScreen(onBack = { nav.popBackStack() }) }
+            capped("settings_profile") { ProfileSettingsScreen(onBack = { nav.popBackStack() }) }
             capped("workoutsettings") { WorkoutSettingsScreen(db, onBack = { nav.popBackStack() }) }
             capped("hqconnection") { HqConnectionScreen(db = db, onBack = { nav.popBackStack() }) }
             capped(Routes.TARGETS) { TargetsEditorScreen(db = db, onBack = { nav.popBackStack() }) }
@@ -734,7 +728,7 @@ fun HqFitRoot(
             onAction = { val a = undoAction; undoAction = null; if (a != null) scope.launch { a() } },
         )
         if (route in tabRoutes) uk.woozy.fit.designsystem.GlassPopupMenu(
-            visible = quickAdd, onDismiss = { quickAdd = false }, backdrop = backdrop, style = gStyle, bottomInset = navInset,
+            visible = quickAdd, onDismiss = { quickAdd = false }, backdrop = backdrop, style = gStyle, bottomInset = navInset, centred = !wideNav,
             items = listOf(
                 GlassMenuItem("Add food", Icons.Rounded.Search) {
                     quickAdd = false

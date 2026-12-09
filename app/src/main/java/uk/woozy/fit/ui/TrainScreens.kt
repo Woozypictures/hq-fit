@@ -175,28 +175,6 @@ fun TrainScreen(
                 }
             }
         }
-        if (recent.isNotEmpty()) {
-            SectionLabel("Recent")
-            HqCard(Modifier.fillMaxWidth()) {
-                recent.forEach { w ->
-                    Row(
-                        Modifier.fillMaxWidth().tickable(onClickLabel = "Open ${w.name}") { onSession(w.id) }.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            HqText(w.name, 16.sp, FontWeight.SemiBold, maxLines = 1)
-                            val dt = java.time.Instant.ofEpochMilli(w.startedMs).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                            HqText(listOfNotNull(dt.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)), w.minutes.takeIf { it > 0 }?.let { "$it min" }, w.kg.takeIf { it > 0 }?.let { "${formatWhole(it)} kg" }).joinToString(" \u00b7 "), 13.sp, color = c.muted)
-                        }
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.muted, modifier = Modifier.size(22.dp))
-                    }
-                }
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HqPillButton("New workout", onClick = onNewWorkout, style = PillStyle.Tonal)
-            HqPillButton("New exercise", onClick = onNewExercise, style = PillStyle.Tonal)
-        }
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -409,7 +387,8 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     var text by remember { mutableStateOf("") }
-    var byArea by remember { mutableStateOf(true) }
+    var area by remember { mutableStateOf("") }
+    var areaOpen by remember { mutableStateOf(false) }
     var favOnly by remember { mutableStateOf(false) }
     var equipment by remember { mutableStateOf("") }
     var equipOpen by remember { mutableStateOf(false) }
@@ -418,16 +397,18 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val all by flow.collectAsState(initial = emptyList())
     val equipments = remember(all) { all.map { it.equipment }.filter { it.isNotBlank() }.distinct().sorted() }
     val q = text.trim()
-    val shown = remember(all, q, equipment, favOnly, favs) {
+    // Areas are the muscle map's regions (Chest, Lats, Quads...), so the groups match the body pictures.
+    fun areaOf(e: ExerciseEntity) = uk.woozy.fit.data.Muscles.region(e.muscle)?.let { uk.woozy.fit.data.Muscles.NAMES[it] } ?: "Cardio and other"
+    val areas = remember(all) { all.map(::areaOf).distinct().sortedWith(compareBy({ it == "Cardio and other" }, { it })) }
+    val shown = remember(all, q, equipment, favOnly, favs, area) {
         all.filter { e ->
             (q.isEmpty() || e.name.contains(q, ignoreCase = true) || e.muscle.contains(q, ignoreCase = true)) &&
-                (equipment.isEmpty() || e.equipment == equipment) && (!favOnly || e.name in favs)
+                (equipment.isEmpty() || e.equipment == equipment) && (!favOnly || e.name in favs) && (area.isEmpty() || areaOf(e) == area)
         }.sortedBy { it.name.lowercase() }
     }
-    val groups = remember(shown, byArea) {
-        if (byArea) shown.groupBy { it.muscle.ifBlank { "Other" }.replaceFirstChar { ch -> ch.uppercase() } }.toSortedMap()
-        else sortedMapOf("" to shown)
-    }
+    val groups = remember(shown) { shown.groupBy(::areaOf).toSortedMap(compareBy({ it == "Cardio and other" }, { it })) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(area, equipment, favOnly) { listState.scrollToItem(0) }
     var open by remember { mutableStateOf<String?>(null) }
     open?.let { ExerciseDetailSheet(db, it, onDismiss = { open = null }) }
 
@@ -452,7 +433,15 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
             if (text.isNotEmpty()) Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = c.muted, modifier = Modifier.size(20.dp).clip(CircleShape).tickable { text = "" })
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LibChip("By area", byArea) { byArea = !byArea }
+            Box {
+                LibChip(area.ifEmpty { "By area" }, area.isNotEmpty()) { areaOpen = true }
+                androidx.compose.material3.DropdownMenu(expanded = areaOpen, onDismissRequest = { areaOpen = false }, containerColor = c.card) {
+                    androidx.compose.material3.DropdownMenuItem(text = { HqText("All areas", 15.sp) }, onClick = { area = ""; areaOpen = false })
+                    areas.forEach { o ->
+                        androidx.compose.material3.DropdownMenuItem(text = { HqText(o, 15.sp, if (o == area) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { area = o; areaOpen = false })
+                    }
+                }
+            }
             Box {
                 LibChip(equipment.ifEmpty { "Equipment" }.replaceFirstChar { it.uppercase() }, equipment.isNotEmpty()) { equipOpen = true }
                 androidx.compose.material3.DropdownMenu(expanded = equipOpen, onDismissRequest = { equipOpen = false }, containerColor = c.card) {
@@ -464,14 +453,14 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
             }
             LibChip("Favourites", favOnly) { favOnly = !favOnly }
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.weight(1f), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (shown.isEmpty() && all.isNotEmpty()) item {
                 HqText(if (favOnly) "Star an exercise to keep it here." else "Nothing matches.", 15.sp, color = c.muted, modifier = Modifier.padding(16.dp))
             }
-            groups.forEach { (area, list) ->
-                if (area.isNotEmpty()) stickyHeader(key = "h_$area") {
+            groups.forEach { (g, list) ->
+                stickyHeader(key = "h_$g") {
                     Row(Modifier.fillMaxWidth().background(c.page).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        HqText(area.uppercase(), 13.sp, FontWeight.Bold, letterSpacing = 0.06.em, modifier = Modifier.weight(1f))
+                        HqText(g.uppercase(), 13.sp, FontWeight.Bold, letterSpacing = 0.06.em, modifier = Modifier.weight(1f))
                         HqText(list.size.toString(), 13.sp, color = c.muted)
                     }
                 }
@@ -481,9 +470,7 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
                         Modifier.fillMaxWidth().animateItem().tickable(onClickLabel = "Open ${e.name}") { open = e.name }.padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(c.track), contentAlignment = Alignment.Center) {
-                            ExerciseThumb(e.name, 56.dp)
-                        }
+                        ExerciseVisual(e.name, e.muscle, 56.dp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             HqText(e.name, 16.sp, FontWeight.SemiBold, maxLines = 2)

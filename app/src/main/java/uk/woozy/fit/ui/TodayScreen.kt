@@ -175,10 +175,6 @@ fun TodayScreen(
                 HqText(today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), 13.sp, FontWeight.Medium, c.muted)
                 HqText("$greet, ${name.trim().substringBefore(' ')}.", if (c.flat) 28.sp else 24.sp, FontWeight.Bold, maxLines = 2, letterSpacing = if (c.flat) (-0.6).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
             }
-            AvatarCircle(
-                initial = name, size = 44.dp,
-                modifier = Modifier.tickable(role = Role.Button, onClickLabel = "Open settings", onClick = onSettings).semantics { contentDescription = "Settings" },
-            )
         }
 
         if (problem != null) {
@@ -212,7 +208,7 @@ fun TodayScreen(
                                 if (workoutTitle == null) HqText(restLine, 18.sp, FontWeight.SemiBold, c.onGradient)
                                 else SpacedTitle(workoutTitle, color = c.onGradient, size = 20.sp)
                                 Spacer(Modifier.height(4.dp))
-                                HqText(workoutCaption, 13.sp, color = c.onGradient.copy(alpha = 0.8f))
+                                if (workoutCaption.isNotBlank()) HqText(workoutCaption, 13.sp, color = c.onGradient.copy(alpha = 0.8f))
                                 if (workoutTitle != null) {
                                     Spacer(Modifier.height(16.dp))
                                     HqPillButton(buttonLabel, onClick = onStartWorkout, style = PillStyle.OnGradient)

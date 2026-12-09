@@ -60,7 +60,7 @@ private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable
 }
 
 @Composable
-fun ProfileScreen(onBack: () -> Unit) {
+fun ProfileSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val c = HqTheme.colors
     var name by remember { mutableStateOf(ProfilePrefs.name(context)) }
