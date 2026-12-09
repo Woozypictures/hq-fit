@@ -145,6 +145,7 @@ fun TodayScreen(
     androidx.activity.compose.BackHandler(editing) { editing = false }
 
     val scroll = rememberKeptScroll()
+    val tabScroll = scroll
     var colTop by remember { mutableStateOf(0f) }
     var waterTop by remember { mutableStateOf(-1f) }
     val flash = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -158,6 +159,7 @@ fun TodayScreen(
         }
     }
     uk.woozy.fit.designsystem.SmoothRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, container = c.card, accent = c.primary, modifier = Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -358,6 +360,8 @@ fun TodayScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+    TabTopBar(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.UK)), tabScroll)
     }
     }
 }

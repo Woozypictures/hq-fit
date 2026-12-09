@@ -684,7 +684,14 @@ fun HqFitRoot(
         }
         var showToast by remember { mutableStateOf(false) }
         LaunchedEffect(refreshToast) { if (refreshToast > 0) { showToast = true; kotlinx.coroutines.delay(2200); showToast = false } }
-        if (route in tabRoutes) {
+        // GymMane: the pill sinks away when a page opens over the tabs and rises back on the way out.
+        androidx.compose.animation.AnimatedVisibility(
+            visible = route in tabRoutes,
+            modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+            enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 380f)) { it / 2 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
+            exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)),
+        ) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
             uk.woozy.fit.designsystem.GlassBottomFade(gc.page, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
             if (!wideNav) GlassPillNav(
                 items = barItems.map { GlassItem(it.label, it.icon) },
@@ -695,6 +702,7 @@ fun HqFitRoot(
                 actionIcon = Icons.Rounded.Add, actionLabel = "Add", onAction = { quickAdd = !quickAdd },
                 actionAt = 2, actionColor = uk.woozy.fit.designsystem.HqTheme.colors.primary, actionInk = uk.woozy.fit.designsystem.HqTheme.colors.onPrimary,
             )
+        }
         }
         // Rest timer on every tab while it runs (Everfit keeps it in reach): time left, +15s and Skip.
         var restLeft by remember { mutableStateOf(0L) }

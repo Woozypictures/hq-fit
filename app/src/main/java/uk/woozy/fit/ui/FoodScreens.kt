@@ -180,8 +180,10 @@ fun DiaryScreen(
     val totals = Diary.totals(entries)
     val eaten = totals[Nutrients.ENERGY] ?: 0.0
 
+    val tabScroll = rememberKeptScroll()
+    Box(Modifier.fillMaxSize()) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberKeptScroll()).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
+        Modifier.fillMaxSize().verticalScroll(tabScroll).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // Title, with the day's date; tap it to jump to any day.
@@ -339,6 +341,8 @@ fun DiaryScreen(
         }
 
         Spacer(Modifier.height(8.dp))
+    }
+    TabTopBar("Diary", tabScroll)
     }
 
     editing?.let { e ->

@@ -132,11 +132,13 @@ fun TrainScreen(
     val monday = remember(today) { today.with(DayOfWeek.MONDAY) }
     val byDate = calendar.groupBy { it.date }
     val next = calendar.filter { it.localDate() >= today && it.status == "planned" && it.date !in doneDates }.minByOrNull { it.date }
+    val tabScroll = rememberKeptScroll()
 
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberKeptScroll())
+            .verticalScroll(tabScroll)
             .statusBarsPadding()
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -184,6 +186,8 @@ fun TrainScreen(
             }
         }
         Spacer(Modifier.height(8.dp))
+    }
+    TabTopBar("Train", tabScroll)
     }
 }
 

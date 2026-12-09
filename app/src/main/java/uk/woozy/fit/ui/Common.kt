@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -245,4 +247,27 @@ fun Modifier.scrollAway(depth: Float = 0.08f): Modifier {
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.35f)
             }
         }
+}
+
+
+/**
+ * GymMane's tab top bar: once the page's big title has scrolled away, a small centred title (Home shows the date)
+ * slides down into the top of the screen. It sits on the page colour under the status bar, so it reads cleanly.
+ */
+@Composable
+fun BoxScope.TabTopBar(title: String, scroll: androidx.compose.foundation.ScrollState, after: androidx.compose.ui.unit.Dp = 56.dp) {
+    val c = HqTheme.colors
+    val px = with(androidx.compose.ui.platform.LocalDensity.current) { after.toPx() }
+    val show = scroll.value > px
+    androidx.compose.animation.AnimatedVisibility(
+        visible = show,
+        modifier = Modifier.align(Alignment.TopCenter),
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f)) { -it / 2 } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.page, c.page, c.page.copy(alpha = 0f)))).statusBarsPadding().padding(top = 6.dp, bottom = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) { HqText(title, 16.sp, FontWeight.SemiBold, maxLines = 1) }
+    }
 }
