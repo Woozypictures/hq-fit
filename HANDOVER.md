@@ -351,3 +351,11 @@ Not checked: anything on a real phone or tablet.
 - Supplement chips come from anything logged as a supplement in the last 90 days; tap logs it with last time's amount, tap again removes it (and from Health Connect).
 - Add food takes tab and focus from the route; new tab Saved meals (recipes). New DAO queries only, no schema change.
 - Checked: CI green (first run failed downloading Robolectric, re-run passed), diff read. Not checked on a phone.
+
+## 9 Dec 2026 (late): round 3
+- Pill drag read a stale tab, so some drags (e.g. to Profile) did nothing; it now reads the current tab (HQ too).
+- Scroll position is kept on Back (rememberKeptScroll waits for the page to load before returning). Library keeps filters and list.
+- Workout: a finished section bursts real falling confetti from the badge, then slides on to the next section by itself (once). Timed exercises lose the duplicate time under the name; Mark all complete is only in the three-dot menu.
+- Profile recap: no dim; the accent colour grows out of the picture, the picture glides to the middle, words rise in; Close reverses it. "Trend needs..." footnote gone; tonnes chip says "lifted".
+- Diary: Train's week calendar (swipe for other weeks), search, Favourites and Saved meals, water, then folding meal cards (Breakfast to Supplements). Supplement chips and the nutrients card removed.
+- Checked: CI green both repos, diff read. Not checked on a phone.
