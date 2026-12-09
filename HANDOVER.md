@@ -367,3 +367,10 @@ Not checked: anything on a real phone or tablet.
 - Top edge: content now fades out as it reaches the top (mask, like GymMane's edge_fade shader) instead of a band painted over it. HQ too (GlassNav.kt parity).
 - Not taken: GymMane's 561-food list (no source named; Fit's CoFID/USDA/CNF/AFCD/NEVO/OFF data is far larger), its food photos (no licence stated), the 3D medal shader (Flutter GLSL; the pictures carry the look).
 - Checked: CI green both repos, diff read. Not checked on a phone.
+
+## 9 Dec 2026 (night): GymMane round 2
+- Drawings now cover 907 exercise names (330 drawings): exact names, GymMane's alias list, and "same movement on other kit" (equipment words dropped, posture kept; one-word movements need an exact match). A random sample of 50 was checked by eye; a few near misses remain possible.
+- Rolling numbers (designsystem RollingNumber) on Profile chips, recap and Diary meal totals. Cards rise in on first view (riseIn) on Home, Profile, Train and Diary; HQ's cards (HCard) too.
+- Exercise page: strength curve (best estimated 1RM per session, Epley) and heaviest weight for 1, 3, 5, 8, 10 and 12 reps.
+- Gym pass: photo of the card in private storage, shown with the screen at full brightness. From Profile (card icon) and the + menu.
+- Checked: CI green both repos (one Robolectric download failure re-run, one missing import fixed). Not checked on a phone.
