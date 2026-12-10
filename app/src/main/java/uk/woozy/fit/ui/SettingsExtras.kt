@@ -1,5 +1,14 @@
 package uk.woozy.fit.ui
 
+import uk.woozy.fit.designsystem.tickable
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +55,17 @@ object ProfilePrefs {
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v.trim()).apply()
     fun heightCm(c: Context): Double? = p(c).getFloat("height", 0f).toDouble().takeIf { it > 0 }
     fun setHeightCm(c: Context, v: Double?) = p(c).edit().putFloat("height", (v ?: 0.0).toFloat()).apply()
+    // Sex, age and activity fill in the calculators in Tools.
+    fun male(c: Context): Boolean = p(c).getBoolean("male", true)
+    fun setMale(c: Context, v: Boolean) = p(c).edit().putBoolean("male", v).apply()
+    fun age(c: Context): Int = p(c).getInt("age", 30)
+    fun setAge(c: Context, v: Int) = p(c).edit().putInt("age", v).apply()
+    fun activity(c: Context): Int = p(c).getInt("activity", 2)
+    fun setActivity(c: Context, v: Int) = p(c).edit().putInt("activity", v).apply()
 }
+
+/** Activity levels, shared by Edit profile and the calorie calculator. */
+val ACTIVITY = listOf("Sedentary", "Light", "Moderate", "Active")
 
 @Composable
 private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
@@ -59,12 +78,19 @@ private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable
     }
 }
 
+/**
+ * Edit profile, laid out like GymMane: the blue banner with your picture over its foot (the camera badge changes
+ * it), then name, sex, age, height and activity. These fill in the calculators in Tools.
+ */
 @Composable
 fun ProfileSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val c = HqTheme.colors
     var name by remember { mutableStateOf(ProfilePrefs.name(context)) }
-    var height by remember { mutableStateOf(ProfilePrefs.heightCm(context)?.let { NumberEntry.format(it) }.orEmpty()) }
+    var height by remember { mutableStateOf(ProfilePrefs.heightCm(context) ?: 175.0) }
+    var male by remember { mutableStateOf(ProfilePrefs.male(context)) }
+    var age by remember { mutableStateOf(ProfilePrefs.age(context)) }
+    var activity by remember { mutableStateOf(ProfilePrefs.activity(context)) }
     var picTick by remember { mutableStateOf(0) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -75,19 +101,70 @@ fun ProfileSettingsScreen(onBack: () -> Unit) {
             if (ok) picTick++
         }
     }
-    SettingsPage("Profile", onBack) {
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.runtime.key(picTick) { AvatarCircle(name, 72.dp) }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HqText("One picture for Woozy Fit, HQ, the desktop and your Notion DASHBOARD icon. The newest change is used everywhere.", 13.sp, color = c.muted)
-                uk.woozy.fit.designsystem.HqPillButton("Change picture", { pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+    @Composable fun Hair() = Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.hairline))
+    @Composable fun Stepper(label: String, value: Double, step: Double, unit: String, min: Double, max: Double, set: (Double) -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            HqText(label, 16.sp, modifier = Modifier.weight(1f))
+            listOf(-1, 1).forEach { dir ->
+                if (dir == 1) HqText(NumberEntry.format(value) + unit, 17.sp, FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.width(96.dp))
+                Box(
+                    Modifier.size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(c.track)
+                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (dir < 0) "Less" else "More") { set((value + dir * step).coerceIn(min, max)) },
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Icon(if (dir < 0) androidx.compose.material.icons.Icons.Rounded.Remove else androidx.compose.material.icons.Icons.Rounded.Add, contentDescription = null, tint = c.ink, modifier = Modifier.size(20.dp)) }
             }
         }
-        androidx.compose.material3.OutlinedTextField(
-            value = name, onValueChange = { name = it; ProfilePrefs.setName(context, it) },
-            label = { HqText("Name", 13.sp, color = c.muted) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-        )
-        NumberField("Height (cm)", height) { height = it; ProfilePrefs.setHeightCm(context, it.toDoubleOrNull()) }
+    }
+    SettingsPage("Edit profile", onBack) {
+        Box(Modifier.fillMaxWidth().height(200.dp)) {
+            uk.woozy.fit.designsystem.GradientCard(Modifier.fillMaxWidth().height(150.dp)) {}
+            Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp)) {
+                Box(Modifier.size(100.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.page), contentAlignment = Alignment.Center) {
+                    androidx.compose.runtime.key(picTick) { AvatarCircle(name, 92.dp) }
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.card)
+                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Change picture") {
+                            pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.PhotoCamera, contentDescription = "Change picture", tint = c.ink, modifier = Modifier.size(18.dp)) }
+            }
+        }
+        HqCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                HqText("NAME", 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(top = 10.dp))
+                androidx.compose.foundation.text.BasicTextField(
+                    value = name, onValueChange = { name = it; ProfilePrefs.setName(context, it) }, singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, color = c.ink),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+                )
+                Hair()
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HqText("Sex", 16.sp, modifier = Modifier.weight(1f))
+                    uk.woozy.fit.designsystem.DragSegments(2, if (male) 0 else 1, { male = it == 0; ProfilePrefs.setMale(context, male) }, Modifier.width(160.dp), height = 42.dp, thumb = c.card, outlined = true) { i, on ->
+                        HqText(if (i == 0) "Male" else "Female", 14.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) c.ink else c.muted)
+                    }
+                }
+                Hair()
+                Stepper("Age", age.toDouble(), 1.0, "", 14.0, 99.0) { age = it.toInt(); ProfilePrefs.setAge(context, age) }
+                Hair()
+                Stepper("Height", height, 1.0, " cm", 120.0, 230.0) { height = it; ProfilePrefs.setHeightCm(context, it) }
+            }
+        }
+        HqText("ACTIVITY", 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ACTIVITY.forEachIndexed { i, o ->
+                val on = i == activity
+                Box(
+                    Modifier.weight(1f).height(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) c.primary else c.track)
+                        .tickable(role = androidx.compose.ui.semantics.Role.RadioButton, onClickLabel = o) { activity = i; ProfilePrefs.setActivity(context, i) },
+                    contentAlignment = Alignment.Center,
+                ) { HqText(o, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) c.onPrimary else c.muted, maxLines = 1) }
+            }
+        }
+        HqText("Your picture is shared with HQ, the desktop and your Notion DASHBOARD icon. Weight comes from your scale. These fill in the calculators in Tools.", 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 

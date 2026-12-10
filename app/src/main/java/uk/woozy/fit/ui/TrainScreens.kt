@@ -113,6 +113,7 @@ data class RecentWorkout(val id: Long, val name: String, val startedMs: Long, va
  */
 @Composable
 fun TrainScreen(
+    db: HqFitDatabase,
     calendar: List<ScheduledWorkoutEntity>,
     doneDates: Set<String> = emptySet(),
     onOpen: (Long) -> Unit,
@@ -136,34 +137,28 @@ fun TrainScreen(
     val tabScroll = rememberKeptScroll()
 
     Box(Modifier.fillMaxSize()) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(tabScroll)
-            .statusBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
+    // Train: the workout card, the places you go as tiles, then the training cards (volume, muscles, sleep and
+    // energy) that used to crowd Profile. The week strip now lives on Home.
+    ProgressScreen(
+        db = db, onRecords = onRecords, onScale = {}, onPast = onPast, onLibrary = onLibrary,
+        scroll = tabScroll, page = "train", defaults = listOf("training", "muscles", "readiness"),
+        header = {
+        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenTitle("Train")
-        HqCard(Modifier.fillMaxWidth().riseIn("train:week", 0).scrollAway(), onClick = onTraining) {
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
-                EverfitWeek(monday, today, byDate, doneDates, onDay = { d -> byDate[d.toString()]?.firstOrNull()?.let { onOpen(it.id) } ?: onTraining() })
-            }
-        }
         // Up next: the next planned workout, one tap to open it.
-        if (next != null) GradientCard(Modifier.fillMaxWidth().riseIn("train:next", 1).scrollAway(), onClick = { onOpen(next.id) }) {
-            Column(Modifier.padding(20.dp)) {
-                val d = next.localDate()
-                val whenTxt = if (d == today) "TODAY" else if (d == today.plusDays(1)) "TOMORROW" else d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)).uppercase(Locale.UK)
-                val deload = WorkoutPrefs.deloadNow(androidx.compose.ui.platform.LocalContext.current)
-                HqText("UP NEXT \u00b7 $whenTxt" + if (deload) " \u00b7 DELOAD WEEK" else "", 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.85f), letterSpacing = 0.04.em)
-                Spacer(Modifier.height(6.dp))
-                SpacedTitle(next.templateName, color = c.onGradient, size = 22.sp)
-                Spacer(Modifier.height(16.dp))
-                HqPillButton(if (d == today) "Start" else "View", onClick = { onOpen(next.id) }, style = PillStyle.OnGradient)
-            }
+        if (next != null) {
+            val d = next.localDate()
+            val whenTxt = if (d == today) "Today" else if (d == today.plusDays(1)) "Tomorrow" else d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK))
+            val deload = WorkoutPrefs.deloadNow(androidx.compose.ui.platform.LocalContext.current)
+            FocusCard(
+                eyebrow = "Up next \u00b7 $whenTxt" + if (deload) " \u00b7 Deload week" else "",
+                title = next.templateName, caption = null,
+                button = if (d == today) "Start workout" else "View workout",
+                onClick = { onOpen(next.id) },
+                modifier = Modifier.fillMaxWidth().riseIn("train:next", 0).scrollAway(),
+            )
         }
-        // The four places, as big tiles.
+        // The places you go, as big tiles.
         val tiles = listOf(
             Triple(Icons.Rounded.CalendarMonth, "Programmes", onProgrammes),
             Triple(Icons.Rounded.MenuBook, "Exercises", onLibrary),
@@ -175,7 +170,7 @@ fun TrainScreen(
         tiles.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { (icon, label, go) ->
-                    HqCard(Modifier.weight(1f).riseIn("train:$label", 2 + tiles.indexOfFirst { it.second == label }).scrollAway(), onClick = go) {
+                    HqCard(Modifier.weight(1f).riseIn("train:$label", 1 + tiles.indexOfFirst { it.second == label }).scrollAway(), onClick = go) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             Box(Modifier.size(40.dp).clip(CircleShape).background(c.primary.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                                 Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(22.dp))
@@ -186,8 +181,9 @@ fun TrainScreen(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
-    }
+        }
+        },
+    )
     TabTopBar("Train", tabScroll)
     }
 }

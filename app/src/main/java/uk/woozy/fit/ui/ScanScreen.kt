@@ -1,5 +1,11 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import uk.woozy.fit.designsystem.tickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
@@ -100,17 +106,30 @@ fun ScanScreen(
         }
     }
 
+    val live = granted && state is ScanState.Scanning
     Box(Modifier.fillMaxSize()) {
-        if (granted && state is ScanState.Scanning) {
+        if (live) {
             CameraPreview(onCode = { lookup(it) })
+            // Over the camera the words are white on soft dark bands, so they read on any picture.
+            val shade = androidx.compose.ui.graphics.Color.Black
+            Box(Modifier.fillMaxWidth().height(200.dp).align(Alignment.TopCenter).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(shade.copy(alpha = 0.6f), shade.copy(alpha = 0f)))))
+            Box(Modifier.fillMaxWidth().height(220.dp).align(Alignment.BottomCenter).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(shade.copy(alpha = 0f), shade.copy(alpha = 0.65f)))))
         }
+        val ink = if (live) androidx.compose.ui.graphics.Color.White else c.ink
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-            BackBar("Scan barcode", onBack, collapse = false)
+            if (live) Column {
+                Box(
+                    Modifier.padding(vertical = 4.dp).size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f))
+                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Back", onClick = onBack),
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = ink, modifier = Modifier.size(22.dp)) }
+                HqText("Scan barcode", 30.sp, FontWeight.Bold, ink, maxLines = 1, letterSpacing = (-0.6).sp, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+            } else BackBar("Scan barcode", onBack, collapse = false)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 when (val s = state) {
                     ScanState.Scanning -> HqText(
                         if (granted) "Point the camera at a barcode" else "Camera permission is needed to scan. You can still search and create foods by hand.",
-                        15.sp, FontWeight.Medium, c.ink,
+                        15.sp, FontWeight.Medium, ink,
                     )
                     is ScanState.Looking -> HqText("Looking up ${s.code}…", 15.sp, FontWeight.Medium)
                     is ScanState.Missing -> {

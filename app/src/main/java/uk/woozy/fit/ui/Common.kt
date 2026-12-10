@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.unit.em
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
@@ -253,10 +256,14 @@ fun Modifier.scrollAway(depth: Float = 0.08f): Modifier {
 }
 
 
-/** What the shared tab top bar shows; set by the tab page, drawn by the root above the page (outside its fade). */
+/**
+ * What the shared tab top bar shows, per page. Each tab page reports under its own route, and the root draws only
+ * the entry for the route on screen, so a page sliding out never leaves its title over the page sliding in.
+ */
 class TabBarState {
-    var title by androidx.compose.runtime.mutableStateOf("")
-    var visible by androidx.compose.runtime.mutableStateOf(false)
+    val entries = androidx.compose.runtime.mutableStateMapOf<String, Pair<String, Boolean>>()
+    /** Routes whose bar is GymMane's blue one (Profile) rather than the plain page-coloured one. */
+    val hero = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
 }
 val LocalTabBar = androidx.compose.runtime.staticCompositionLocalOf<TabBarState?> { null }
 
@@ -265,29 +272,41 @@ val LocalTabBar = androidx.compose.runtime.staticCompositionLocalOf<TabBarState?
  * slides down into the top of the screen. The page only reports its title and scroll here; the root draws the bar.
  */
 @Composable
-fun BoxScope.TabTopBar(title: String, scroll: androidx.compose.foundation.ScrollState, after: androidx.compose.ui.unit.Dp = 56.dp) {
+fun BoxScope.TabTopBar(title: String, scroll: androidx.compose.foundation.ScrollState, after: androidx.compose.ui.unit.Dp = 56.dp, hero: Boolean = false) {
     val bar = LocalTabBar.current ?: return
+    val owner = (androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current as? androidx.navigation.NavBackStackEntry)?.destination?.route ?: return
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { after.toPx() }
     val show = scroll.value > px
-    androidx.compose.runtime.SideEffect { bar.title = title; bar.visible = show }
-    androidx.compose.runtime.DisposableEffect(title) { onDispose { if (bar.title == title) bar.visible = false } }
+    androidx.compose.runtime.SideEffect { bar.entries[owner] = title to show; bar.hero[owner] = hero }
 }
 
 /** The bar itself: solid page colour behind the clock and title, then a short soft fade below. */
 @Composable
-fun BoxScope.TabTopBarHost(bar: TabBarState) {
+fun BoxScope.TabTopBarHost(bar: TabBarState, route: String?) {
     val c = HqTheme.colors
+    val entry = route?.let { bar.entries[it] }
+    // Keeps the last title while the bar slides away.
+    var title by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    if (entry?.second == true) title = entry.first
+    val heroBar = route?.let { bar.hero[it] } == true
     androidx.compose.animation.AnimatedVisibility(
-        visible = bar.visible,
+        visible = entry?.second == true,
         modifier = Modifier.align(Alignment.TopCenter),
         enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f)) { -it / 2 } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        if (heroBar) androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.gradientStart, c.gradientEnd)))
+                .statusBarsPadding().padding(top = 8.dp, bottom = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) { HqText(title, 17.sp, FontWeight.Bold, c.onGradient, maxLines = 1) }
+        else Column(Modifier.fillMaxWidth()) {
             androidx.compose.foundation.layout.Box(
                 Modifier.fillMaxWidth().background(c.page).statusBarsPadding().padding(top = 6.dp, bottom = 10.dp),
                 contentAlignment = Alignment.Center,
-            ) { HqText(bar.title, 16.sp, FontWeight.SemiBold, maxLines = 1) }
+            ) { HqText(title, 16.sp, FontWeight.SemiBold, maxLines = 1) }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.page, c.page.copy(alpha = 0f)))))
         }
     }
@@ -326,5 +345,47 @@ fun BigWithUnit(value: String, unit: String, size: androidx.compose.ui.unit.Text
     Row(verticalAlignment = Alignment.Bottom) {
         uk.woozy.fit.designsystem.RollingNumber(value, size, FontWeight.Bold)
         HqText(" $unit", 13.sp, FontWeight.Medium, c.muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
+    }
+}
+
+/**
+ * GymMane's focus card, on Home and Train: the blue card with a small spaced label, the workout's name big and in
+ * capitals, an optional line under it and a full-width white Start pill with a play mark. A large faint dumbbell
+ * sits in the top corner. With no [button] (a rest day) the whole card is the tap target.
+ */
+@Composable
+fun FocusCard(eyebrow: String, title: String, caption: String?, button: String?, onClick: () -> Unit, modifier: Modifier = Modifier, titleBig: Boolean = true) {
+    val c = HqTheme.colors
+    uk.woozy.fit.designsystem.GradientCard(modifier, onClick = onClick) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Rounded.FitnessCenter, contentDescription = null,
+                tint = c.onGradient.copy(alpha = 0.12f),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 14.dp).size(84.dp).graphicsLayer { rotationZ = -28f },
+            )
+            Column(Modifier.fillMaxWidth().padding(22.dp)) {
+                HqText(eyebrow.uppercase(java.util.Locale.UK), 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.75f), letterSpacing = 0.14.em, maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+                if (titleBig) HqText(title.uppercase(java.util.Locale.UK), 32.sp, FontWeight.ExtraBold, c.onGradient, maxLines = 2, letterSpacing = (-0.5).sp, modifier = Modifier.padding(end = 72.dp))
+                else HqText(title, 18.sp, FontWeight.SemiBold, c.onGradient, modifier = Modifier.padding(end = 72.dp))
+                if (!caption.isNullOrBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    HqText(caption, 14.sp, color = c.onGradient.copy(alpha = 0.8f), maxLines = 2)
+                }
+                if (button != null) {
+                    Spacer(Modifier.height(20.dp))
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().height(56.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.onGradient)
+                            .tickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.PlayArrow, contentDescription = null, tint = c.gradientStart, modifier = Modifier.size(22.dp))
+                            HqText(button, 17.sp, FontWeight.Bold, c.gradientStart, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

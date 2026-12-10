@@ -373,7 +373,24 @@ fun HqFitRoot(
         ) {
             capped(Routes.TODAY) {
                 HomeScaleListener(db) { kg -> toastText = "Weighed ${"%.1f".format(kg)} kg, saved"; refreshToast = System.currentTimeMillis() }
+                // This week's done days for the week strip, and the run of weeks with at least one workout.
+                val homeDone by produceState(emptySet<String>() to 0, db, calendar) {
+                    val zone = java.time.ZoneId.systemDefault()
+                    val monday = java.time.LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+                    val days = db.sessions().doneSince(monday.minusWeeks(52).atStartOfDay(zone).toInstant().toEpochMilli())
+                        .map { java.time.Instant.ofEpochMilli(it.startedMs).atZone(zone).toLocalDate() }
+                    val weeks = days.map { it.with(java.time.DayOfWeek.MONDAY) }.toSet()
+                    var w = if (monday in weeks) monday else monday.minusWeeks(1)
+                    var run = 0
+                    while (w in weeks) { run++; w = w.minusWeeks(1) }
+                    value = days.filter { it >= monday }.map { it.toString() }.toSet() to run
+                }
                 TodayScreen(
+                    weekPlan = calendar.groupBy { it.date },
+                    weekDone = homeDone.first,
+                    streak = homeDone.second,
+                    onWeekDay = { d -> calendar.firstOrNull { it.date == d.toString() }?.let { nav.navigate("${Routes.PREVIEW}/${it.id}") } ?: nav.navigate(Routes.TRAINING) },
+                    onWeek = { nav.navigate(Routes.TRAINING) },
                     name = remember { ProfilePrefs.name(syncContext) },
                     onPlace = { key ->
                         when (key) {
@@ -460,6 +477,7 @@ fun HqFitRoot(
                     value = db.sessions().doneSince(from).map { java.time.Instant.ofEpochMilli(it.startedMs).atZone(zone).toLocalDate().toString() }.toSet()
                 }
                 TrainScreen(
+                    db = db,
                     calendar = calendar,
                     doneDates = doneDates,
                     onSession = { nav.navigate("${Routes.SUMMARY}/$it") },
@@ -691,7 +709,7 @@ fun HqFitRoot(
         }
         }
         }
-        if (route in tabRoutes) TabTopBarHost(tabBar)
+        if (route in tabRoutes) TabTopBarHost(tabBar, route)
         var showToast by remember { mutableStateOf(false) }
         LaunchedEffect(refreshToast) { if (refreshToast > 0) { showToast = true; kotlinx.coroutines.delay(2200); showToast = false } }
         // GymMane: the pill sinks away when a page opens over the tabs and rises back on the way out.
@@ -703,10 +721,16 @@ fun HqFitRoot(
         ) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
             uk.woozy.fit.designsystem.GlassBottomFade(gc.page, Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
+            // The capsule moves the moment you tap and the page follows a beat later, so the first frames of a heavy
+            // page never stall the glide (GymMane's capsule always glides end to end).
+            val routeSel = tabRoutes.indexOf(route)
+            var pillSel by remember { mutableStateOf(routeSel) }
+            LaunchedEffect(routeSel) { if (routeSel >= 0) pillSel = routeSel }
+            val navScope = androidx.compose.runtime.rememberCoroutineScope()
             if (!wideNav) GlassPillNav(
                 items = barItems.map { GlassItem(it.label, it.icon) },
-                selected = tabRoutes.indexOf(route),
-                onSelect = { nav.navigateTab(tabRoutes[it]) },
+                selected = if (pillSel >= 0) pillSel else routeSel,
+                onSelect = { i -> pillSel = i; navScope.launch { kotlinx.coroutines.delay(150); nav.navigateTab(tabRoutes[i]) } },
                 backdrop = backdrop, style = gStyle,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
                 actionIcon = Icons.Rounded.Add, actionLabel = "Add", onAction = { quickAdd = !quickAdd },

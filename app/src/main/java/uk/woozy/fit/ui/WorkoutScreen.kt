@@ -250,8 +250,6 @@ fun ActiveWorkoutScreen(
     var lastDup by remember { mutableStateOf<SetLogEntity?>(null) }
     var lastMarked by remember { mutableStateOf<List<SetLogEntity>?>(null) }
     LaunchedEffect(lastDup) { if (lastDup != null) { delay(6000); lastDup = null } }
-    var plateFor by remember { mutableStateOf<Double?>(null) }
-    var plateBar by remember { mutableStateOf(20.0) }
     val isDone = session?.status == "done"
     BackHandler { if (locked) Unit else if (isDone) onLeave() else confirmLeave = true }
     // The undo pill shows for a few seconds after a set is deleted, then goes.
@@ -441,7 +439,8 @@ fun ActiveWorkoutScreen(
                         toast = "Last time copied"
                     }
                 },
-                onPlates = loadSet?.weightKg?.let { w -> { plateFor = w; plateBar = bar } },
+                // The plate line is shown for reference; the plate calculator itself lives only in Train, Tools.
+                onPlates = null,
                 onSetType = { set, t -> scope.launch { db.sessions().updateType(set.id, t) } },
                 onSetRpe = { set, r -> scope.launch { db.sessions().updateRpe(set.id, r) } },
                 onInfo = { infoFor = first.exerciseName },
@@ -788,7 +787,6 @@ fun ActiveWorkoutScreen(
         )
     }
 
-    plateFor?.let { kg -> PlateSheet(kg, plateBar) { plateFor = null } }
     settingsFor?.let { f ->
         ExerciseSettingsSheet(db, f.exerciseId, f.exerciseName, f.targetRepsMin, f.targetRepsMax) { settingsFor = null; prefsTick++ }
     }

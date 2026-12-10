@@ -1,5 +1,11 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.FitnessCenter
@@ -89,12 +95,12 @@ data class ProfileStats(
 )
 
 /** [art] names the medal picture in assets/medals (GymMane's medals, by InlitX); "_off" is the locked look. */
-data class Medal(val name: String, val earned: Boolean, val progress: String, val art: String = "", val line: String = "")
+data class Medal(val name: String, val earned: Boolean, val progress: String, val art: String = "", val line: String = "", val frac: Float = if (earned) 1f else 0f)
 
 fun medalsFor(s: ProfileStats): List<Medal> {
     fun m(art: String, name: String, have: Number, goal: Number, unit: String, line: String): Medal {
         val h = have.toDouble(); val g = goal.toDouble()
-        return Medal(name, h >= g, "${formatWhole(minOf(h, g))} / ${formatWhole(g)}$unit", art, line)
+        return Medal(name, h >= g, "${formatWhole(minOf(h, g))} / ${formatWhole(g)}$unit", art, line, (h / g).toFloat().coerceIn(0f, 1f))
     }
     return listOf(
         m("firstWorkout", "First workout", s.workouts, 1, "", "The first one is always the hardest."),
@@ -189,19 +195,27 @@ fun ProfileScreen(
 
     // Tapping the picture opens the recap; the picture and height are changed in Settings, Profile.
 
-    val headerPx = with(density) { 150.dp.toPx() }
-    val folded by animateFloatAsState(if (scroll.value > headerPx) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f), label = "fold")
 
     Box(Modifier.fillMaxSize()) {
         ProgressScreen(
             db = db, onRecords = onRecords, onScale = onScale, onPast = onPast, onMeasure = onMeasure, onPhotos = onPhotos,
             scroll = scroll,
+            // Training cards (volume, muscles, sleep and energy) moved to Train; photos sit straight under the medals.
+            page = "profile_v2", defaults = listOf("body", "weight", "consistency", "calories"),
             header = {
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // GymMane's banner: the same blue card as Today's workout, with the picture overlapping its foot.
                     Box(Modifier.fillMaxWidth().height(186.dp)) {
                         uk.woozy.fit.designsystem.GradientCard(Modifier.fillMaxWidth().height(140.dp)) {
-                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.End) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+                                Row(
+                                    Modifier.height(36.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f))
+                                        .tickable(onClickLabel = "Edit profile", onClick = onEdit).padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(androidx.compose.material.icons.Icons.Rounded.Edit, contentDescription = null, tint = c.onGradient, modifier = Modifier.size(16.dp))
+                                    HqText("Edit profile", 13.sp, FontWeight.SemiBold, c.onGradient)
+                                }
                                 Box(Modifier.size(44.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f)).tickable(onClickLabel = "Settings", onClick = onSettings), contentAlignment = Alignment.Center) {
                                     Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.onGradient, modifier = Modifier.size(22.dp))
                                 }
@@ -226,23 +240,8 @@ fun ProfileScreen(
                 }
             },
         )
-        // The folded bar: small picture and name on glass once the header has scrolled away.
-        if (folded > 0.01f) Row(
-            Modifier
-                .fillMaxWidth()
-                .graphicsLayer { alpha = folded; translationY = (1f - folded) * -24f }
-                .background(c.page.copy(alpha = 0.92f))
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            AvatarCircle(name, 32.dp)
-            HqText(name, 18.sp, FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-            Box(Modifier.size(40.dp).clip(CircleShape).tickable(onClickLabel = "Settings", onClick = onSettings), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.ink, modifier = Modifier.size(22.dp))
-            }
-        }
+        // Once the banner has scrolled away, GymMane's blue bar slides in with your name in the middle.
+        TabTopBar(name, scroll, after = 150.dp, hero = true)
     }
 
     if (recap) RecapDialog(name, stats, avatarAt) { recap = false }
@@ -263,19 +262,35 @@ private fun StatChip(icon: androidx.compose.ui.graphics.vector.ImageVector, valu
     }
 }
 
+/** GymMane's medal strip: swipe across every medal (earned first); tap one to spin it; See all opens the page. */
 @Composable
 private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
     val c = HqTheme.colors
     val earned = medals.count { it.earned }
-    HqCard(Modifier.fillMaxWidth(), onClick = onAll) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                HqText("Medals", 17.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                HqText("$earned / ${medals.size}", 14.sp, color = c.muted)
+    var shown by remember { mutableStateOf<Medal?>(null) }
+    shown?.let { MedalSheet(it) { shown = null } }
+    HqCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                HqText("Medals", 17.sp, FontWeight.SemiBold)
+                HqText("  $earned / ${medals.size}", 15.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.weight(1f))
+                HqText("See all", 14.sp, FontWeight.SemiBold, c.primary, modifier = Modifier.clip(CircleShape).tickable(onClickLabel = "All medals", onClick = onAll).padding(horizontal = 10.dp, vertical = 6.dp))
             }
-            // Earned first, then the next ones to get.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                (medals.filter { it.earned } + medals.filter { !it.earned }).take(5).forEach { MedalBadge(it, 48.dp) }
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val ordered = medals.filter { it.earned } + medals.filter { !it.earned }.sortedByDescending { it.frac }
+                items(ordered.size) { k ->
+                    val m = ordered[k]
+                    Column(
+                        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).tickable(onClickLabel = m.name) { shown = m },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        MedalBadge(m, 64.dp)
+                        HqText(m.name, 11.sp, FontWeight.Medium, if (m.earned) c.ink else c.muted, textAlign = TextAlign.Center, maxLines = 2)
+                    }
+                }
             }
         }
     }
@@ -292,34 +307,69 @@ private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Mo
     else Box(modifier.size(size).clip(CircleShape).background(c.track))
 }
 
-/** Every medal: earned in colour, the rest locked with how far along you are. */
+/**
+ * Every medal, laid out like GymMane: a summary card (earned of total, a percentage and a bar), then the earned
+ * medals and the locked ones as two-column tiles. Tap any medal to spin it.
+ */
 @Composable
 fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
     val stats by produceState<ProfileStats?>(null, db) { value = loadProfileStats(db) }
     var shown by remember { mutableStateOf<Medal?>(null) }
-    shown?.let { MedalCloseUp(it) { shown = null } }
+    shown?.let { MedalSheet(it) { shown = null } }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BackBar("Medals", onBack)
         val s = stats ?: return@Column
         val medals = medalsFor(s)
-        HqText("${medals.count { it.earned }} / ${medals.size} earned", 15.sp, color = c.muted)
-        medals.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                row.forEach { m ->
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).tickable(onClickLabel = m.name) { shown = m }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        MedalBadge(m, 88.dp)
-                        HqText(m.name, 13.sp, FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2)
-                        if (!m.earned) HqText(m.progress, 12.sp, color = c.muted)
+        val won = medals.filter { it.earned }
+        val locked = medals.filter { !it.earned }.sortedByDescending { it.frac }
+        val pct = won.size.toFloat() / medals.size
+        HqCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(52.dp).clip(CircleShape).background(c.track), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = c.primary, modifier = Modifier.size(26.dp))
                     }
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            uk.woozy.fit.designsystem.RollingNumber("${won.size}", 30.sp, FontWeight.ExtraBold)
+                            HqText(" / ${medals.size}", 17.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.padding(bottom = 4.dp))
+                        }
+                        HqText("EARNED", 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = androidx.compose.ui.unit.TextUnit(0.14f, androidx.compose.ui.unit.TextUnitType.Em))
+                    }
+                    HqText("${(pct * 100).roundToInt()}%", 17.sp, FontWeight.Bold, c.primary)
                 }
-                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                uk.woozy.fit.designsystem.HqProgressBar(pct, c.primary)
             }
         }
+        @Composable
+        fun group(label: String, list: List<Medal>) {
+            if (list.isEmpty()) return
+            Row(Modifier.padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HqText(label, 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = androidx.compose.ui.unit.TextUnit(0.14f, androidx.compose.ui.unit.TextUnitType.Em))
+                HqText("  ${list.size}", 12.sp, FontWeight.Bold, c.ink)
+            }
+            list.chunked(2).forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEachIndexed { k, m ->
+                        HqCard(Modifier.weight(1f).riseIn("medal:${m.art}", r * 2 + k), onClick = { shown = m }) {
+                            Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MedalBadge(m, 92.dp)
+                                HqText(m.name, 15.sp, FontWeight.SemiBold, if (m.earned) c.ink else c.muted, textAlign = TextAlign.Center, maxLines = 1)
+                                HqText(if (m.earned) m.line else m.progress, 12.sp, color = c.muted, textAlign = TextAlign.Center, maxLines = 2)
+                            }
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        group("EARNED", won)
+        group("LOCKED", locked)
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -412,29 +462,83 @@ private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose:
     }
 }
 
-/** One medal, big: it flips in on a spring and keeps a slow tilt, with its line and progress. */
+/**
+ * One medal in a sheet, as in GymMane: drag the medal to spin it a full turn either way (it keeps spinning with the
+ * flick and settles face on), with its name, line and progress under it.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun MedalCloseUp(m: Medal, onClose: () -> Unit) {
+private fun MedalSheet(m: Medal, onClose: () -> Unit) {
     val c = HqTheme.colors
-    val spin = remember { Animatable(-200f) }
     val haptic = LocalHapticFeedback.current
-    androidx.compose.runtime.LaunchedEffect(m) {
-        if (m.earned) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        spin.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 120f))
-    }
-    val sway = androidx.compose.animation.core.rememberInfiniteTransition(label = "sway")
-    val tilt by sway.animateFloat(-10f, 10f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(2600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "tilt")
-    Dialog(onDismissRequest = onClose) {
+    androidx.compose.runtime.LaunchedEffect(m) { if (m.earned) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onClose, containerColor = c.card) {
         Column(
-            Modifier.clip(RoundedCornerShape(28.dp)).background(c.card).padding(28.dp),
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MedalBadge(m, 200.dp, Modifier.graphicsLayer { rotationY = spin.value + if (m.earned) tilt else 0f; cameraDistance = 12f * density })
-            HqText(m.name, 22.sp, FontWeight.Bold, textAlign = TextAlign.Center)
-            HqText(if (m.earned) m.line else m.progress, 15.sp, color = c.muted, textAlign = TextAlign.Center)
+            SpinMedal(m, 220.dp)
+            HqText("Drag the medal to spin it", 12.sp, color = c.muted)
+            Spacer(Modifier.height(4.dp))
+            HqText(m.name, 24.sp, FontWeight.Bold, textAlign = TextAlign.Center)
+            HqText(m.line, 15.sp, color = c.muted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            HqPillButton("Close", onClick = onClose, style = PillStyle.Tonal)
+            uk.woozy.fit.designsystem.HqProgressBar(m.frac, c.primary)
+            HqText(if (m.earned) "Earned" else m.progress, 13.sp, color = c.muted)
         }
+    }
+}
+
+/**
+ * A coin you can spin: the face narrows as it turns and a rim shows on the side, so it reads as a solid medal.
+ * Drag to turn it; a flick carries on and slows, then it settles to the nearest face. The back is the face, dimmed.
+ */
+@Composable
+private fun SpinMedal(m: Medal, size: androidx.compose.ui.unit.Dp) {
+    val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val angle = remember { Animatable(-160f) }
+    androidx.compose.runtime.LaunchedEffect(m) { angle.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 90f)) }
+    val rim = if (m.earned) androidx.compose.ui.graphics.Color(0xFFC98E4A) else androidx.compose.ui.graphics.Color(0xFF8A6448)
+    val rimDark = rim.copy(red = rim.red * 0.6f, green = rim.green * 0.6f, blue = rim.blue * 0.6f)
+    Box(
+        Modifier.size(size).pointerInput(m) {
+            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+            detectHorizontalDragGestures(
+                onDragStart = { tracker.resetTracking(); scope.launch { angle.stop() } },
+                onDragEnd = {
+                    val v = tracker.calculateVelocity().x * 0.5f
+                    scope.launch {
+                        val end = angle.animateDecay(v, androidx.compose.animation.core.exponentialDecay(frictionMultiplier = 1.6f)).endState.value
+                        angle.animateTo(kotlin.math.round(end / 180f) * 180f, spring(dampingRatio = 0.6f, stiffness = 160f))
+                        uk.woozy.fit.designsystem.crispTick(view)
+                    }
+                },
+            ) { change, dx ->
+                change.consume()
+                tracker.addPosition(change.uptimeMillis, change.position)
+                scope.launch { angle.snapTo(angle.value + dx * 0.6f) }
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        val rad = Math.toRadians(angle.value.toDouble())
+        val cos = kotlin.math.cos(rad).toFloat()
+        val sin = kotlin.math.sin(rad).toFloat()
+        val thick = size * 0.09f
+        val edge = thick * kotlin.math.abs(sin)
+        val side = if (sin * cos >= 0f) 1f else -1f
+        // The rim: a band beside the narrowed face, on the side turning away.
+        Box(
+            Modifier.offset(x = (size / 2 * kotlin.math.abs(cos) + edge / 2 - 1.dp) * side)
+                .width(edge + 2.dp).height(size * 0.92f)
+                .clip(RoundedCornerShape(50))
+                .background(Brush.verticalGradient(listOf(rimDark, rim, rimDark))),
+        )
+        MedalBadge(m, size, Modifier.graphicsLayer {
+            scaleX = kotlin.math.abs(cos).coerceAtLeast(0.02f)
+            alpha = if (cos < 0f) 0.75f else 1f
+        })
     }
 }
 

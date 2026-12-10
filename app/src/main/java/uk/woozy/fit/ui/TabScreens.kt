@@ -177,6 +177,8 @@ fun ProgressScreen(
     db: HqFitDatabase, onRecords: () -> Unit, onScale: () -> Unit, onPast: () -> Unit = {}, onLibrary: () -> Unit = {}, onMeasure: () -> Unit = {}, onPhotos: () -> Unit = {},
     /** Profile mode: [header] replaces the title and tiles, and the page scrolls with [scroll] under [pageModifier]. */
     header: (@Composable () -> Unit)? = null, scroll: androidx.compose.foundation.ScrollState? = null, pageModifier: Modifier = Modifier,
+    /** Which saved card order to use, and its default cards (Profile and Train each show their own set). */
+    page: String? = null, defaults: List<String>? = null,
 ) {
     val c = HqTheme.colors
     val data by produceState<ProgressData?>(null, db) { value = loadProgress(db) }
@@ -209,7 +211,7 @@ fun ProgressScreen(
             }
         }
 
-        val cards = rememberCardPrefs(if (header != null) "profile" else "progress", if (header != null) listOf("weight", "consistency", "readiness", "training", "muscles", "calories", "body", "strength") else listOf("weight", "body", "calories", "training", "consistency", "muscles", "strength"))
+        val cards = rememberCardPrefs(page ?: if (header != null) "profile" else "progress", defaults ?: if (header != null) listOf("weight", "consistency", "readiness", "training", "muscles", "calories", "body", "strength") else listOf("weight", "body", "calories", "training", "consistency", "muscles", "strength"))
         var editing by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler(editing) { editing = false }
         CardColumn(

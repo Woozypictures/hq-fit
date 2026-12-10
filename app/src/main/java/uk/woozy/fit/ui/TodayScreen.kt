@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -72,8 +74,8 @@ import java.util.Locale
 import uk.woozy.fit.designsystem.tickable
 
 /** Today's cards in their default order, and their names (shared with Settings > Home). */
-val TODAY_CARDS = listOf("workout", "energy", "water", "tasks", "checkin")
-val TODAY_CARD_NAMES = mapOf("workout" to "Today's workout", "energy" to "Energy and macros", "nutrients" to "Highlighted nutrients", "water" to "Water and steps", "tasks" to "Tasks", "checkin" to "Sunday check-in")
+val TODAY_CARDS = listOf("workout", "week", "tasks", "energy", "water", "checkin")
+val TODAY_CARD_NAMES = mapOf("workout" to "Today's workout", "week" to "This week", "energy" to "Energy and macros", "nutrients" to "Highlighted nutrients", "water" to "Water and steps", "tasks" to "Tasks", "checkin" to "Sunday check-in")
 
 /** Whether the More folder tiles show at the bottom of Today (Settings > Home). */
 fun showTodayTiles(c: android.content.Context): Boolean = c.getSharedPreferences("cards", 0).getBoolean("tiles_today", true)
@@ -133,6 +135,13 @@ fun TodayScreen(
     onScale: () -> Unit = {},
     /** Folder tiles at the bottom (GymMane style): programmes, history, records, library, scale. */
     onPlace: ((String) -> Unit)? = null,
+    /** The week strip (moved here from Train): planned workouts by date and the days already trained. */
+    weekPlan: Map<String, List<uk.woozy.fit.data.db.ScheduledWorkoutEntity>> = emptyMap(),
+    weekDone: Set<String> = emptySet(),
+    onWeekDay: (java.time.LocalDate) -> Unit = {},
+    onWeek: () -> Unit = {},
+    /** Weeks in a row with at least one workout, shown as a flame by the date. */
+    streak: Int = 0,
 ) {
     val c = HqTheme.colors
     // A different rest-day line each time Home opens, like Everfit.
@@ -142,7 +151,7 @@ fun TodayScreen(
     }
     val defaultOrder = TODAY_CARDS
     val names = TODAY_CARD_NAMES
-    val cards = rememberCardPrefs("today", defaultOrder)
+    val cards = rememberCardPrefs("today_v2", defaultOrder)
     var editing by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(editing) { editing = false }
 
@@ -171,14 +180,18 @@ fun TodayScreen(
             .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp + LocalGlassInset.current),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        // GymMane's header: a small TODAY over the date in big type, and the streak flame on the right.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                // Same header as HQ: weekday, big date, greeting.
-                val hour = java.time.LocalTime.now().hour
-                val greet = if (hour < 12) "Good morning" else if (hour < 18) "Good afternoon" else "Good evening"
-                // Three lines at most, same as HQ: date, greeting.
-                HqText(today.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), 13.sp, FontWeight.Medium, c.muted)
-                HqText("$greet, ${name.trim().substringBefore(' ')}.", if (c.flat) 28.sp else 24.sp, FontWeight.Bold, maxLines = 2, letterSpacing = if (c.flat) (-0.6).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
+                HqText("TODAY", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.14.em)
+                HqText(today.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)), 28.sp, FontWeight.ExtraBold, maxLines = 1, letterSpacing = (-0.6).sp)
+            }
+            Row(
+                Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(c.card).padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = if (streak > 0) c.fat else c.muted, modifier = Modifier.size(18.dp))
+                uk.woozy.fit.designsystem.RollingNumber("$streak", 16.sp, FontWeight.Bold)
             }
         }
 
@@ -206,18 +219,14 @@ fun TodayScreen(
 
         CardColumn(cards, names, available = { it in TODAY_CARDS && (it != "checkin" || checkIn != null) }, editing = editing, onEditing = { editing = it }) { key ->
                     when (key) {
-                        "workout" -> GradientCard(modifier = Modifier.fillMaxWidth(), onClick = if (workoutTitle == null) onRestDay else onStartWorkout) {
-                            Column(Modifier.padding(20.dp)) {
-                                HqText(if (workoutTitle == null) "REST DAY" else if (workoutDone) "WORKOUT COMPLETE \u2713" else "TODAY'S WORKOUT", 12.sp, FontWeight.SemiBold, c.onGradient, letterSpacing = 0.04.em)
-                                Spacer(Modifier.height(6.dp))
-                                if (workoutTitle == null) HqText(restLine, 18.sp, FontWeight.SemiBold, c.onGradient)
-                                else SpacedTitle(workoutTitle, color = c.onGradient, size = 20.sp)
-                                Spacer(Modifier.height(4.dp))
-                                if (workoutCaption.isNotBlank()) HqText(workoutCaption, 13.sp, color = c.onGradient.copy(alpha = 0.8f))
-                                if (workoutTitle != null) {
-                                    Spacer(Modifier.height(16.dp))
-                                    HqPillButton(buttonLabel, onClick = onStartWorkout, style = PillStyle.OnGradient)
-                                }
+                        "workout" -> if (workoutTitle == null) FocusCard("Rest day", restLine, null, null, onRestDay, Modifier.fillMaxWidth(), titleBig = false)
+                            else FocusCard(
+                                if (workoutDone) "Workout complete" else "Today's focus", workoutTitle,
+                                workoutCaption.takeIf { it.isNotBlank() }, buttonLabel, onStartWorkout, Modifier.fillMaxWidth(),
+                            )
+                        "week" -> HqCard(Modifier.fillMaxWidth(), onClick = onWeek) {
+                            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
+                                EverfitWeek(today.with(java.time.DayOfWeek.MONDAY), today, weekPlan, weekDone, onDay = onWeekDay)
                             }
                         }
                         "energy" -> HqCard(Modifier.fillMaxWidth(), onClick = onDiary) {
@@ -263,11 +272,7 @@ fun TodayScreen(
                                     .semantics { contentDescription = "Water: $waterMl of ${targets.waterMl} millilitres" },
                             ) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.WaterDrop, contentDescription = null, tint = c.carbs, modifier = Modifier.size(20.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        HqText("Water", 15.sp, FontWeight.SemiBold)
-                                    }
+                                    SectionLabel("Water")
                                     // GymMane's number style: the figure big, its unit and target small beside it.
                                     BigWithUnit(formatOne(waterMl / 1000.0), "/ ${formatOne(targets.waterMl / 1000.0)} L")
                                     Segments((waterMl.toFloat() / targets.waterMl.coerceAtLeast(1)).coerceIn(0f, 1f), c.carbs)
@@ -276,11 +281,7 @@ fun TodayScreen(
                             }
                             HqCard(Modifier.weight(1f).fillMaxHeight(), onClick = onSteps) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Rounded.DirectionsWalk, contentDescription = null, tint = c.primary, modifier = Modifier.size(20.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        HqText("Steps", 15.sp, FontWeight.SemiBold)
-                                    }
+                                    SectionLabel("Steps")
                                     BigWithUnit(steps?.let { formatWhole(it.toDouble()) } ?: "-", "/ ${formatWhole(targets.steps.toDouble())}")
                                     Segments(((steps ?: 0L).toFloat() / targets.steps.coerceAtLeast(1)).coerceIn(0f, 1f), c.primary)
                                     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -291,25 +292,31 @@ fun TodayScreen(
                             }
                         }
                         "tasks" -> HqCard(Modifier.fillMaxWidth()) {
+                            // Each task fills a ring as it goes (like HQ) and ticks only when it is all done: food at 90% of
+                            // the day's calories, water at the full target.
+                            val foodF = (eaten / targets.energyKcal.coerceAtLeast(1)).toFloat().coerceIn(0f, 1f).let { if (it >= 0.9f) 1f else it }
+                            val waterF = (waterMl.toFloat() / targets.waterMl.coerceAtLeast(1)).coerceIn(0f, 1f)
                             val rows = listOf(
-                                Triple("Log your meals", eaten > 0, onDiary),
-                                Triple("Drink your water", waterMl >= targets.waterMl, onDiary),
-                                Triple("Weigh in", weighedToday, onScale),
+                                Triple("Log your meals", foodF, onDiary),
+                                Triple("Drink your water", waterF, onDiary),
+                                Triple("Weigh in", if (weighedToday) 1f else 0f, onScale),
                             )
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     SectionLabel("Tasks")
                                     Spacer(Modifier.weight(1f))
-                                    HqText("${rows.count { it.second }} of ${rows.size} done", 13.sp, color = c.muted)
+                                    HqText("${rows.count { it.second >= 1f }} of ${rows.size} done", 13.sp, color = c.muted)
                                 }
-                                rows.forEach { (label, done, go) ->
+                                rows.forEach { (label, f, go) ->
+                                    val done = f >= 1f
                                     Row(
                                         Modifier.fillMaxWidth().tickable(role = Role.Button, onClick = go).padding(vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        androidx.compose.material3.Checkbox(checked = done, onCheckedChange = null)
-                                        HqText(label, 16.sp, color = if (done) c.muted else c.ink)
+                                        TaskRing(f)
+                                        HqText(label, 16.sp, color = if (done) c.muted else c.ink, modifier = Modifier.weight(1f))
+                                        if (!done && f > 0f) HqText("${(f * 100).toInt()}%", 13.sp, color = c.muted)
                                     }
                                 }
                             }
@@ -391,3 +398,23 @@ private val REST_LINES = listOf(
     "Nothing to lift today.",
     "Recovery day. Sleep and protein do the work.",
 )
+
+
+/** A task's progress: an empty ring, an arc filling round as it goes, and a filled tick when it is all done. */
+@Composable
+private fun TaskRing(f: Float) {
+    val c = HqTheme.colors
+    val shown by androidx.compose.animation.core.animateFloatAsState(f, androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 200f), label = "task")
+    Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = 2.5.dp.toPx()
+            val inset = w / 2
+            val sz = androidx.compose.ui.geometry.Size(size.width - w, size.height - w)
+            val tl = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(c.track, 0f, 360f, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            if (shown >= 0.999f) drawCircle(c.primary)
+            else if (shown > 0f) drawArc(c.primary, -90f, 360f * shown, false, tl, sz, style = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+        }
+        if (f >= 1f) Icon(Icons.Rounded.Check, contentDescription = "Done", tint = c.onPrimary, modifier = Modifier.size(16.dp))
+    }
+}
