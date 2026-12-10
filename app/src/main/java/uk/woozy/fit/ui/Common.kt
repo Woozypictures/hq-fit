@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import uk.woozy.fit.designsystem.crispTick
 import androidx.compose.material.icons.rounded.Delete
 import kotlinx.coroutines.launch
@@ -411,7 +412,7 @@ fun SwipeDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Box(
         Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                detectHorizontalDragGestures(
                     onDragEnd = {
                         if (-dx.value > width * 0.4f) scope.launch { dx.animateTo(-width, androidx.compose.animation.core.tween(180)); onDelete(); dx.snapTo(0f) }
                         else scope.launch { dx.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f)) }
