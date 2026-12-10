@@ -204,6 +204,13 @@ fun rememberKeptScroll(): androidx.compose.foundation.ScrollState {
     }
     // Keep the latest position for the next time this page is rebuilt.
     androidx.compose.runtime.LaunchedEffect(s) { kotlinx.coroutines.delay(2600); androidx.compose.runtime.snapshotFlow { s.value }.collect { want[0] = it } }
+    // Tell the nav where this page's scroll is, so tapping its tab again can send it to the top.
+    val owner = (androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner.current as? androidx.navigation.NavBackStackEntry)?.destination?.route
+    val reg = LocalTabScrolls.current
+    if (owner != null && reg != null) androidx.compose.runtime.DisposableEffect(owner, s) {
+        reg.byRoute[owner] = s
+        onDispose { if (reg.byRoute[owner] === s) reg.byRoute.remove(owner) }
+    }
     return s
 }
 
@@ -272,6 +279,10 @@ class TabBarState {
     val hero = androidx.compose.runtime.mutableStateMapOf<String, Boolean>()
 }
 val LocalTabBar = androidx.compose.runtime.staticCompositionLocalOf<TabBarState?> { null }
+
+/** Each tab page's scroll, by route, for tap to top. */
+class TabScrolls { val byRoute = mutableMapOf<String, androidx.compose.foundation.ScrollState>() }
+val LocalTabScrolls = androidx.compose.runtime.staticCompositionLocalOf<TabScrolls?> { null }
 
 /**
  * GymMane's tab top bar: once the page's big title has scrolled away, a small centred title (Home shows the date)

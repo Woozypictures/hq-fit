@@ -271,6 +271,8 @@ private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
     val earned = medals.count { it.earned }
     var shown by remember { mutableStateOf<Medal?>(null) }
     shown?.let { MedalSheet(it) { shown = null } }
+    val seenCtx = LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(shown) { if (shown != null) MedalSeen.markSeen(seenCtx, earned) }
     HqCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -343,6 +345,8 @@ fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
         val s = stats ?: return@Column
         val medals = medalsFor(s)
         val won = medals.filter { it.earned }
+        val seenCtx = LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(won.size) { MedalSeen.markSeen(seenCtx, won.size) }
         val locked = medals.filter { !it.earned }.sortedByDescending { it.frac }
         val pct = won.size.toFloat() / medals.size
         HqCard(Modifier.fillMaxWidth()) {
@@ -740,5 +744,22 @@ half4 main(float2 p) {
         sh.setFloatUniform("turn", turn)
         sh.setFloatUniform("strength", strength)
         return android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "image").asComposeRenderEffect()
+    }
+}
+
+
+/**
+ * How many earned medals you had last time you looked at them (Medals page or a medal's sheet), so the Profile tab
+ * can show a dot for a new one. [tick] changes when it is updated, so the nav redraws.
+ */
+object MedalSeen {
+    var tick by androidx.compose.runtime.mutableIntStateOf(0)
+        private set
+    private fun p(c: android.content.Context) = c.getSharedPreferences("medals", android.content.Context.MODE_PRIVATE)
+    fun seen(c: android.content.Context): Int = p(c).getInt("seen", -1)
+    fun markSeen(c: android.content.Context, earned: Int) {
+        if (seen(c) == earned) return
+        p(c).edit().putInt("seen", earned).apply()
+        tick++
     }
 }

@@ -1,5 +1,14 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Home
 import uk.woozy.fit.designsystem.topoBackground
 import uk.woozy.fit.designsystem.topEdgeFade
 import kotlinx.coroutines.channels.awaitClose
@@ -166,6 +175,13 @@ private val barItems = listOf(
     BarItem("Train", Icons.Rounded.FitnessCenter),
     BarItem("Diary", Icons.Rounded.Restaurant),
     BarItem("Profile", Icons.Rounded.Person),
+)
+// Outlined when not picked, filled when picked (Material's convention).
+private val barOutlines = listOf(
+    androidx.compose.material.icons.Icons.Outlined.Home,
+    androidx.compose.material.icons.Icons.Outlined.FitnessCenter,
+    androidx.compose.material.icons.Icons.Outlined.Restaurant,
+    androidx.compose.material.icons.Icons.Outlined.Person,
 )
 
 /** +1 when moving right (or pushing a page), -1 when moving left (or going back). */
@@ -366,10 +382,35 @@ fun HqFitRoot(
         val topoA = androidx.compose.animation.core.animateFloatAsState(if (route in tabRoutes) 1f else 0f, androidx.compose.animation.core.tween(300), label = "topo")
         val topoAlpha = remember(topoA) { { topoA.value } }
         val tabBar = remember { TabBarState() }
+        val tabScrolls = remember { TabScrolls() }
+        // Tab shortcuts: which tab is held and where its centre sits across the pill.
+        var holdTab by remember { mutableStateOf<Pair<Int, Float>?>(null) }
+        // A dot on Profile once you earn a medal you have not looked at yet (cleared on Medals or a medal's sheet).
+        val navCtx = androidx.compose.ui.platform.LocalContext.current
+        val earnedNow by produceState(-1, db, refreshToast) { value = medalsFor(loadProfileStats(db)).count { it.earned } }
+        // First run: what you already have counts as seen, so a fresh install shows no dot.
+        LaunchedEffect(earnedNow) { if (earnedNow >= 0 && MedalSeen.seen(navCtx) < 0) MedalSeen.markSeen(navCtx, earnedNow) }
+        val newMedal = earnedNow >= 0 && MedalSeen.tick >= 0 && MedalSeen.seen(navCtx).let { it >= 0 && earnedNow > it }
+        val navItems = barItems.mapIndexed { i, it ->
+            GlassItem(
+                it.label, barOutlines[i], it.icon,
+                badge = (i == 1 && active != null) || (i == 3 && newMedal),
+                badgeLabel = if (i == 1) "workout running" else "new medal",
+                shortcuts = true,
+            )
+        }
+        val reduceNav = uk.woozy.fit.designsystem.rememberReduceMotion()
+        val reselect: (Int) -> Unit = { i ->
+            val r = tabRoutes[i]
+            if (route != r) nav.navigateTab(r)
+            else tabScrolls.byRoute[r]?.let { s ->
+                scope.launch { if (reduceNav) s.scrollTo(0) else s.animateScrollTo(0, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+            }
+        }
         androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.primary.copy(alpha = 0.12f), topoAlpha), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
-        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar, LocalTabScrolls provides tabScrolls) {
         NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize()
             // Pages that open with a full-bleed coloured header (a workout, its preview and summary) keep their top
             // edge; every other page fades out under the clock.
@@ -739,13 +780,17 @@ fun HqFitRoot(
             LaunchedEffect(routeSel) { if (routeSel >= 0) pillSel = routeSel }
             val navScope = androidx.compose.runtime.rememberCoroutineScope()
             if (!wideNav) GlassPillNav(
-                items = barItems.map { GlassItem(it.label, it.icon) },
+                items = navItems,
                 selected = if (pillSel >= 0) pillSel else routeSel,
                 onSelect = { i -> pillSel = i; navScope.launch { kotlinx.coroutines.delay(150); nav.navigateTab(tabRoutes[i]) } },
                 backdrop = backdrop, style = gStyle,
                 modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
                 actionIcon = Icons.Rounded.Add, actionLabel = "Add", onAction = { quickAdd = !quickAdd },
                 actionAt = 2, actionColor = uk.woozy.fit.designsystem.HqTheme.colors.primary, actionInk = uk.woozy.fit.designsystem.HqTheme.colors.onPrimary,
+                onReselect = reselect,
+                onHold = { i, at -> quickAdd = false; holdTab = i to at },
+                holdOpen = holdTab != null,
+                actionOpen = quickAdd,
             )
         }
         }
@@ -812,6 +857,44 @@ fun HqFitRoot(
             action = "Undo",
             onAction = { val a = undoAction; undoAction = null; if (a != null) scope.launch { a() } },
         )
+        // Hold a tab: its shortcuts in a bubble over it.
+        if (route in tabRoutes && !wideNav) uk.woozy.fit.designsystem.GlassPopupMenu(
+            visible = holdTab != null, onDismiss = { holdTab = null }, backdrop = backdrop, style = gStyle, bottomInset = navInset,
+            anchor = holdTab?.second,
+            items = when (holdTab?.first) {
+                0 -> listOf(
+                    GlassMenuItem("Add water", Icons.Rounded.WaterDrop) {
+                        holdTab = null
+                        scope.launch { db.water().insert(WaterEntryEntity(epochMs = System.currentTimeMillis(), ml = targets.waterGlassMl)) }
+                        if (route != Routes.TODAY) nav.navigateTab(Routes.TODAY)
+                        waterFocus = System.currentTimeMillis()
+                        undoHost.offer("${targets.waterGlassMl} ml of water added") { undoWater(db, syncContext, dayFrom, dayTo) }
+                    },
+                    GlassMenuItem("Weigh in", Icons.Rounded.MonitorWeight) { holdTab = null; nav.navigate(Routes.SCALE) },
+                )
+                1 -> listOf(
+                    GlassMenuItem(if (active != null) "Back to workout" else "Today's workout", Icons.Rounded.PlayArrow) {
+                        holdTab = null
+                        val a = active
+                        if (a != null) nav.navigate("${Routes.WORKOUT}/${a.id}")
+                        else if (todays != null) nav.navigate("${Routes.PREVIEW}/${todays.id}")
+                        else nav.navigateTab(Routes.TRAIN)
+                    },
+                    GlassMenuItem("Exercises", Icons.Rounded.MenuBook) { holdTab = null; nav.navigate(Routes.LIBRARY) },
+                    GlassMenuItem("History", Icons.Rounded.History) { holdTab = null; nav.navigate(Routes.PAST) },
+                )
+                2 -> listOf(
+                    GlassMenuItem("Add food", Icons.Rounded.Search) { holdTab = null; nav.navigate("${Routes.ADD}/${guessMeal(java.time.LocalTime.now().hour).key}/$todayText") },
+                    GlassMenuItem("Scan barcode", Icons.Rounded.QrCodeScanner) { holdTab = null; nav.navigate("${Routes.SCAN}/${guessMeal(java.time.LocalTime.now().hour).key}/$todayText") },
+                    GlassMenuItem("Quick add", Icons.Rounded.EditNote) { holdTab = null; nav.navigate("${Routes.ADD}/${guessMeal(java.time.LocalTime.now().hour).key}/$todayText?quick=true") },
+                )
+                3 -> listOf(
+                    GlassMenuItem("Medals", Icons.Rounded.EmojiEvents) { holdTab = null; nav.navigate(Routes.MEDALS) },
+                    GlassMenuItem("Settings", Icons.Rounded.Settings) { holdTab = null; nav.navigate(Routes.SETTINGS) },
+                )
+                else -> emptyList()
+            },
+        )
         if (route in tabRoutes) uk.woozy.fit.designsystem.GlassPopupMenu(
             visible = quickAdd, onDismiss = { quickAdd = false }, backdrop = backdrop, style = gStyle, bottomInset = navInset, centred = !wideNav,
             items = listOf(
@@ -849,10 +932,11 @@ fun HqFitRoot(
         // The sidebar sits beside the content on every page except a running workout, which keeps the full screen.
         if (wideNav && route?.startsWith(Routes.WORKOUT) != true) uk.woozy.fit.designsystem.GlassSidebar(
             width = sideW, open = sideOpen, onToggle = { sideOpen = !sideOpen },
-            items = barItems.map { GlassItem(it.label, it.icon) },
+            items = navItems,
             colours = emptyList(),
             selected = tabRoutes.indexOf(route),
-            onSelect = { nav.navigateTab(tabRoutes[it]) },
+            // The tab you are on: back to its top; from one of its inner pages, back to the tab.
+            onSelect = { i -> if (route == tabRoutes[i]) reselect(i) else nav.navigateTab(tabRoutes[i]) },
             subPages = { emptyList() }, selectedSub = "", onSub = {},
             onSettings = { nav.navigate(Routes.SETTINGS) },
             backdrop = backdrop, style = gStyle,

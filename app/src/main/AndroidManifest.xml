@@ -45,6 +45,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
+        android:enableOnBackInvokedCallback="true"
         android:name=".HqFitApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

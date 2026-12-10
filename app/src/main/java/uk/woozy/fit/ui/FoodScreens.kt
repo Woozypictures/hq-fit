@@ -574,24 +574,6 @@ fun AddFoodScreen(
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { BackBar("Add to ${meal.title}", onBack) }
-        // Cronometer-style: one search field with the barcode scanner inside it, then four one-tap tiles.
-        OutlinedTextField(
-            value = text, onValueChange = { text = it }, singleLine = true,
-            placeholder = { HqText("Search all foods", 15.sp, color = c.muted) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = c.muted) },
-            trailingIcon = {
-                Icon(
-                    Icons.Rounded.QrCodeScanner, contentDescription = "Scan barcode", tint = c.primary,
-                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = Role.Button, onClick = onScan).padding(10.dp),
-                )
-            },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = c.track, focusedContainerColor = c.track,
-                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = c.primary.copy(alpha = 0.4f),
-            ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
-        )
         androidx.compose.foundation.layout.Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -703,6 +685,25 @@ fun AddFoodScreen(
                 }
             }
         }
+        // The search sits at the bottom, in thumb reach and just above the keyboard (the nav pill is hidden here);
+        // the scanner is inside it.
+        OutlinedTextField(
+            value = text, onValueChange = { text = it }, singleLine = true,
+            placeholder = { HqText("Search all foods", 15.sp, color = c.muted) },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = c.muted) },
+            trailingIcon = {
+                Icon(
+                    Icons.Rounded.QrCodeScanner, contentDescription = "Scan barcode", tint = c.primary,
+                    modifier = Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = Role.Button, onClick = onScan).padding(10.dp),
+                )
+            },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = c.track, focusedContainerColor = c.track,
+                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent, focusedBorderColor = c.primary.copy(alpha = 0.4f),
+            ),
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 8.dp).focusRequester(focus),
+        )
         // Sticky bar as in Cronometer: review amounts, or add every ticked food at its usual serving in one tap.
         if (selected.isNotEmpty()) Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
