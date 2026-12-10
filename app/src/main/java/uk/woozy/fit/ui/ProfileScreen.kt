@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.width
@@ -297,13 +298,18 @@ private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
 }
 
 @Composable
-private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, shine: (() -> Float)? = null) {
     val c = HqTheme.colors
     val context = LocalContext.current
     val key = if (m.earned) m.art else m.art + "_off"
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
     val pic = img
-    if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = m.name, modifier = modifier.size(size))
+    // Earned medals catch the light now and then on their own; the big one in the sheet follows the spin instead.
+    val glint = shine ?: if (m.earned) rememberGlint() else null
+    if (pic != null) androidx.compose.foundation.Image(
+        pic, contentDescription = m.name,
+        modifier = modifier.size(size).then(if (glint != null) Modifier.medalShine(glint, if (m.earned) 0.55f else 0.22f) else Modifier),
+    )
     else Box(modifier.size(size).clip(CircleShape).background(c.track))
 }
 
@@ -533,12 +539,19 @@ private fun SpinMedal(m: Medal, size: androidx.compose.ui.unit.Dp) {
             Modifier.offset(x = (size / 2 * kotlin.math.abs(cos) + edge / 2 - 1.dp) * side)
                 .width(edge + 2.dp).height(size * 0.92f)
                 .clip(RoundedCornerShape(50))
-                .background(Brush.verticalGradient(listOf(rimDark, rim, rimDark))),
+                // The rim's highlight slides along it as the coin turns.
+                .background(Brush.verticalGradient(
+                    0f to rimDark,
+                    (0.5f + 0.35f * sin).coerceIn(0.1f, 0.9f) to rim.copy(red = (rim.red * 1.35f).coerceAtMost(1f), green = (rim.green * 1.35f).coerceAtMost(1f), blue = (rim.blue * 1.35f).coerceAtMost(1f)),
+                    1f to rimDark,
+                )),
         )
+        // The light travels across the face as it turns, and drifts slowly while it rests.
+        val idle = rememberGlint(period = 5200)
         MedalBadge(m, size, Modifier.graphicsLayer {
             scaleX = kotlin.math.abs(cos).coerceAtLeast(0.02f)
             alpha = if (cos < 0f) 0.75f else 1f
-        })
+        }, shine = { val t = idle() + angle.value / 220f; ((t + 0.4f) % 1.8f + 1.8f) % 1.8f - 0.4f })
     }
 }
 
@@ -605,3 +618,50 @@ fun ReadinessCard(db: HqFitDatabase) {
         }
     }
 }
+
+
+/**
+ * Where a glint sits across a medal (-0.4 to 1.4, off one corner to off the other). It sweeps across in the first
+ * part of each [period] and rests off the edge the rest of the time; it stays off with reduce motion.
+ */
+@Composable
+private fun rememberGlint(period: Int = 4200): () -> Float {
+    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
+    if (still) return { -0.4f }
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "glint").animateFloat(
+        -0.4f, 1.4f,
+        androidx.compose.animation.core.infiniteRepeatable(
+            androidx.compose.animation.core.keyframes {
+                durationMillis = period
+                -0.4f at 0
+                1.4f at (period * 0.32f).toInt() using androidx.compose.animation.core.FastOutSlowInEasing
+                1.4f at period
+            },
+        ),
+        label = "pos",
+    )
+    return { t.value }
+}
+
+/**
+ * GymMane's metal shine, drawn without a shader: a soft diagonal band of light, plus a thin bright core, painted
+ * only where the medal is (SrcAtop), at the position [pos] gives (0 is the top-left corner, 1 the bottom-right).
+ */
+private fun Modifier.medalShine(pos: () -> Float, strength: Float): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val t = pos()
+        if (t < -0.35f || t > 1.35f) return@drawWithContent
+        val w = size.width; val h = size.height
+        val centre = Offset(t * w, t * h)
+        val len = kotlin.math.sqrt(w * w + h * h)
+        val dir = Offset(w / len, h / len)
+        val white = androidx.compose.ui.graphics.Color.White
+        fun band(half: Float, a: Float) = Brush.linearGradient(
+            0f to white.copy(alpha = 0f), 0.5f to white.copy(alpha = a), 1f to white.copy(alpha = 0f),
+            start = centre - dir * half, end = centre + dir * half,
+        )
+        drawRect(band(len * 0.16f, strength * 0.7f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+        drawRect(band(len * 0.035f, strength), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+    }
