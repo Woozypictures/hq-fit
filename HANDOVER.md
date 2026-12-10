@@ -425,3 +425,21 @@ Not checked: anything on a real phone or tablet.
 - Flesh out Tools (Train). It has nine plain calculators (1RM, RPE load, Warm-up, Plates, Calories, Protein, Water, BMI, Body fat). Ideas: fill 1RM from your best logged set per lift, open Plates and Warm-up from inside a workout, save a result to targets (Calories, Protein, Water), add a rest timer and a kg/lb converter.
 - GymMane tidy for Home and Profile: eyebrow plus big date header with a streak chip; a "This week" card (volume, sets, records, days ring); section labels outside cards with a See all pill; 2-column stat tiles with small uppercase labels and small units.
 - Commit core/data/schemas/.../11.json before any further database change.
+
+## 10 Dec 2026 (late morning): GymMane round
+- Portrait only (MainActivity screenOrientation).
+- Home: TODAY over the date in big type, a weeks-in-a-row flame on the right. Card order (new saved key today_v2): workout (FocusCard), This week strip (moved from Train), tasks, energy, water and steps. Water and Steps use the same small capital label as Tasks and Energy.
+- FocusCard (Common.kt): GymMane's focus card on the animated blue card, used on Home and Train.
+- Tasks fill a ring as they go and tick only when done: food at 90% of the day's calories, water at the full target.
+- Train: focus card, then the six tiles, then Training, Muscles, and Sleep and energy cards (moved from Profile; ProgressScreen takes page and defaults).
+- Profile: Edit profile pill on the banner; photos card straight under the medals; medal strip scrolls sideways, tapping a medal opens a sheet with a coin you drag to spin (face narrows, rim shows, flick carries on and settles face on). Scrolling down shows a blue bar with your name in the middle.
+- Medals page: summary card (earned of total, percentage, bar), then Earned and Locked as two-column tiles.
+- Edit profile: blue banner with picture and camera badge, name, sex, age, height, activity. These fill the calculators.
+- Tools rebuilt like GymMane: result card on top, - and + rows (hold to repeat), sliding sex and goal choices, chips. Added DOTS, Wilks and FFMI (checked against GymMane's screenshots: DOTS 301.3, Wilks 299.3 for 420 kg at 75 kg). The in-workout plate sheet is gone; the plate line under a set stays as text.
+- Scan: white text on dark bands over the camera.
+- Tab top bar now keyed by route (NavBackStackEntry), so a page sliding out never leaves its title over the next one. Profile uses it with the blue style.
+- Nav: the capsule moves on tap and the page follows 150 ms later, so the glide is never stalled by the new page's first frames.
+- Page changes follow GymMane: old page fades out first (about 110 ms) and shrinks a touch, new page fades in from a small shift and a 3% zoom. Sideways between tabs, a short rise or drop for pages.
+- Diary: swipe an entry left to delete it, with Undo.
+- Topo lines cover the whole background on tabs and fade towards the bottom.
+- Checked: CI green, diff read, formulas worked by hand. Not checked on a device.
