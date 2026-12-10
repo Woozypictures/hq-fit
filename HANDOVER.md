@@ -443,3 +443,9 @@ Not checked: anything on a real phone or tablet.
 - Diary: swipe an entry left to delete it, with Undo.
 - Topo lines cover the whole background on tabs and fade towards the bottom.
 - Checked: CI green, diff read, formulas worked by hand. Not checked on a device.
+
+## 10 Dec 2026 (midday): medal shine
+- MedalBadge takes an optional shine; Modifier.medalShine draws a soft diagonal band plus a thin bright core, clipped to the medal (SrcAtop on an offscreen layer). No shader, so it runs on every Android version.
+- Earned medals in the strip and on the Medals page glint every few seconds (rememberGlint, off with reduce motion). In the spin sheet the glint follows the turn and drifts while resting; the rim's highlight slides as the coin turns.
+- GymMane UX teardown written to the DASHBOARD project (claude/gymmane-ux-teardown-10-dec.md), with a suggested build order.
+- Checked: CI green, diff read. Not checked on a device.
