@@ -242,32 +242,50 @@ fun Modifier.scrollAway(depth: Float = 0.08f): Modifier {
             if (v > 0f) {
                 val sc = 1f - depth * v
                 scaleX = sc; scaleY = sc
-                translationY = v * size.height * 0.25f
-                alpha = 1f - ((v - 0.2f) / 0.75f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.35f)
+                // Shrinks towards its top edge and fades as it leaves, without moving down into the card below.
+                alpha = 1f - (v / 0.8f).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
             }
         }
 }
 
 
+/** What the shared tab top bar shows; set by the tab page, drawn by the root above the page (outside its fade). */
+class TabBarState {
+    var title by androidx.compose.runtime.mutableStateOf("")
+    var visible by androidx.compose.runtime.mutableStateOf(false)
+}
+val LocalTabBar = androidx.compose.runtime.staticCompositionLocalOf<TabBarState?> { null }
+
 /**
  * GymMane's tab top bar: once the page's big title has scrolled away, a small centred title (Home shows the date)
- * slides down into the top of the screen. It sits on the page colour under the status bar, so it reads cleanly.
+ * slides down into the top of the screen. The page only reports its title and scroll here; the root draws the bar.
  */
 @Composable
 fun BoxScope.TabTopBar(title: String, scroll: androidx.compose.foundation.ScrollState, after: androidx.compose.ui.unit.Dp = 56.dp) {
-    val c = HqTheme.colors
+    val bar = LocalTabBar.current ?: return
     val px = with(androidx.compose.ui.platform.LocalDensity.current) { after.toPx() }
     val show = scroll.value > px
+    androidx.compose.runtime.SideEffect { bar.title = title; bar.visible = show }
+    androidx.compose.runtime.DisposableEffect(title) { onDispose { if (bar.title == title) bar.visible = false } }
+}
+
+/** The bar itself: solid page colour behind the clock and title, then a short soft fade below. */
+@Composable
+fun BoxScope.TabTopBarHost(bar: TabBarState) {
+    val c = HqTheme.colors
     androidx.compose.animation.AnimatedVisibility(
-        visible = show,
+        visible = bar.visible,
         modifier = Modifier.align(Alignment.TopCenter),
         enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f)) { -it / 2 } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(160)) { -it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)),
     ) {
-        androidx.compose.foundation.layout.Box(
-            Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.page, c.page, c.page.copy(alpha = 0f)))).statusBarsPadding().padding(top = 6.dp, bottom = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) { HqText(title, 16.sp, FontWeight.SemiBold, maxLines = 1) }
+        Column(Modifier.fillMaxWidth()) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.fillMaxWidth().background(c.page).statusBarsPadding().padding(top = 6.dp, bottom = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { HqText(bar.title, 16.sp, FontWeight.SemiBold, maxLines = 1) }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.page, c.page.copy(alpha = 0f)))))
+        }
     }
 }

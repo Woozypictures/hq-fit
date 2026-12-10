@@ -75,8 +75,11 @@ fun SettingsScreen(
     onWorkoutSettings: () -> Unit,
     onHqConnection: () -> Unit,
     onTargets: () -> Unit,
+    db: uk.woozy.fit.data.db.HqFitDatabase? = null,
 ) {
     val c = HqTheme.colors
+    var reportOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
+    if (reportOpen && db != null) ReportSheet(db) { reportOpen = false }
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     androidx.activity.compose.BackHandler(open.isNotEmpty() || query.isNotEmpty()) { if (open.isNotEmpty()) open = "" else query = "" }
@@ -94,6 +97,7 @@ fun SettingsScreen(
         Entry("You and targets", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
         Entry("Data and connections", Icons.Rounded.FavoriteBorder, "Health Connect", "Permissions, steps, sleep, sync", "health connect samsung watch steps sleep sync permissions", onHealth),
         Entry("Data and connections", Icons.Rounded.Backup, "Backup, restore and import", "Encrypted backups, CSV export, Cronometer import", "backup restore export csv import cronometer everfit drive", onBackup),
+        Entry("Data and connections", androidx.compose.material.icons.Icons.Rounded.Description, "Training report", "Your training as a PDF", "report pdf print share coach summary strength", { reportOpen = true }),
         Entry("Data and connections", Icons.Rounded.Link, "HQ connection", "What HQ can read from this app", "hq connection widget desktop share", onHqConnection),
         Entry("Data and connections", Icons.Rounded.Palette, "About", "Version and socials", "about version socials instagram youtube design components gallery", { open = "advanced" }),
     )

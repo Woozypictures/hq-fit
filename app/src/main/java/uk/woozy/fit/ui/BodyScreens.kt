@@ -1,5 +1,11 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.offset
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
@@ -322,31 +328,60 @@ fun BodyCard(db: HqFitDatabase, onMeasure: () -> Unit, onPhotos: () -> Unit) {
     val c = HqTheme.colors
     val rows by remember(db) { db.measurements().observeAll() }.collectAsState(initial = emptyList())
     val thumbs by remember(db) { db.photos().observeThumbs() }.collectAsState(initial = emptyList())
-    SectionLabel("Body")
+    // GymMane's box: a recessed panel holding a fan of the latest four progress photos (faded frames when there are
+    // none), with the title, count and See all underneath, then the latest measurements as one quiet line each.
     HqCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val byPart = rows.groupBy { it.part }
-            if (byPart.isEmpty()) HqText("No measurements yet.", 14.sp, color = c.muted)
-            Measure.PARTS.filter { byPart[it] != null }.take(4).forEach { p ->
-                val list = byPart.getValue(p)
-                Row(Modifier.fillMaxWidth()) {
-                    HqText(Measure.NAMES.getValue(p), 14.sp, modifier = Modifier.weight(1f))
-                    HqText("${cm(list.last().cm)} cm", 14.sp, FontWeight.SemiBold)
-                    if (list.size > 1) { val d = list.last().cm - list.first().cm; HqText("  " + (if (d > 0) "+" else "") + cm(d), 13.sp, FontWeight.Medium, if (d <= 0) c.ok else c.warn) }
-                }
-            }
-            if (thumbs.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                thumbs.take(4).forEach { t ->
-                    val img = remember(t.id) { bitmapOf(t.thumb) }
-                    Box(Modifier.weight(1f).aspectRatio(0.75f).clip(RoundedCornerShape(12.dp)).background(c.track)) {
-                        img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        Column(Modifier.padding(6.dp)) {
+            Box(
+                Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(22.dp))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.track, c.page)))
+                    .tickable(onClickLabel = "Progress photos", onClick = onPhotos),
+                contentAlignment = Alignment.Center,
+            ) {
+                val turns = listOf(-7f, 4f, -3f, 8f)
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                    val w = 96.dp; val h = 128.dp
+                    val step = minOf(w * 0.8f, (maxWidth - w) / 3)
+                    val pad = ((maxWidth - w - step * 3) / 2).coerceAtLeast(0.dp)
+                    for (i in 0 until 4) {
+                        val t = thumbs.getOrNull(i)
+                        Box(
+                            Modifier.offset(x = pad + step * i, y = if (i % 2 == 1) 24.dp else 16.dp).size(w, h)
+                                .graphicsLayer { rotationZ = turns[i]; alpha = if (t == null) 0.5f else 1f }
+                                .clip(RoundedCornerShape(16.dp)).background(c.card).padding(2.dp)
+                                .clip(RoundedCornerShape(14.dp)).background(c.track),
+                        ) {
+                            if (t != null) {
+                                val img = remember(t.id) { bitmapOf(t.thumb) }
+                                img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                            }
+                        }
                     }
                 }
-                repeat(4 - minOf(4, thumbs.size)) { Box(Modifier.weight(1f)) }
+                if (thumbs.isEmpty()) Row(
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(c.ink).padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.PhotoCamera, contentDescription = null, tint = c.page, modifier = Modifier.size(16.dp))
+                    HqText("Add a photo", 13.sp, FontWeight.Bold, c.page)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HqPillButton("Measurements", style = PillStyle.Outline, onClick = onMeasure)
-                HqPillButton("Progress photos", style = PillStyle.Outline, onClick = onPhotos)
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                HqText("Body", 14.sp, FontWeight.Bold)
+                if (thumbs.isNotEmpty()) HqText("  ${thumbs.size}", 14.sp, FontWeight.Bold, c.muted)
+                Spacer(Modifier.weight(1f))
+                HqText("Measurements", 13.sp, FontWeight.SemiBold, c.primary, modifier = Modifier.clip(RoundedCornerShape(14.dp)).tickable(onClickLabel = "Measurements", onClick = onMeasure).padding(horizontal = 10.dp, vertical = 8.dp))
+            }
+            val byPart = rows.groupBy { it.part }
+            val parts = Measure.PARTS.filter { byPart[it] != null }.take(4)
+            if (parts.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                parts.forEach { p ->
+                    val list = byPart.getValue(p)
+                    Column(Modifier.weight(1f)) {
+                        HqText(Measure.NAMES.getValue(p), 12.sp, color = c.muted, maxLines = 1)
+                        HqText("${cm(list.last().cm)} cm", 14.sp, FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
             }
         }
     }

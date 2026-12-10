@@ -178,8 +178,6 @@ fun ProgressScreen(
     /** Profile mode: [header] replaces the title and tiles, and the page scrolls with [scroll] under [pageModifier]. */
     header: (@Composable () -> Unit)? = null, scroll: androidx.compose.foundation.ScrollState? = null, pageModifier: Modifier = Modifier,
 ) {
-    var reportOpen by remember { mutableStateOf(false) }
-    if (reportOpen) ReportSheet(db) { reportOpen = false }
     val c = HqTheme.colors
     val data by produceState<ProgressData?>(null, db) { value = loadProgress(db) }
     TabPage(scroll, pageModifier, top = header == null) {
@@ -366,16 +364,14 @@ fun ProgressScreen(
                                 SectionLabel("Muscles")
                                 MuscleCard(db)
                     }
-                    "strength" -> {
+                    // On Profile these links live in Train, and the report is in Settings, so the card only shows elsewhere.
+                    "strength" -> if (header == null) {
                                 SectionLabel("Strength")
                                 HqCard(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        if (header == null) {
                                             ListRow(androidx.compose.material.icons.Icons.Rounded.Star, "Personal records", "Best lifts and history", onClick = onRecords)
                                             ListRow(androidx.compose.material.icons.Icons.Rounded.CalendarMonth, "History", "Every workout you have done", onClick = onPast)
                                             ListRow(androidx.compose.material.icons.Icons.Rounded.MenuBook, "Exercise library", "Search and filter every exercise", onClick = onLibrary)
-                                        }
-                                        ListRow(androidx.compose.material.icons.Icons.Rounded.Description, "Report", "Your training as a PDF", onClick = { reportOpen = true })
                                     }
                                 }
                     }

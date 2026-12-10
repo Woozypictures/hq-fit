@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.FitnessCenter
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.animation.core.animateFloat
@@ -228,20 +231,29 @@ fun ProfileScreen(
             header = {
                 val grow = 1f + (pull.value / trigger).coerceIn(0f, 1f) * 0.25f
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Box(Modifier.size(44.dp).clip(CircleShape).tickable(onClickLabel = "Settings", onClick = onSettings), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.ink, modifier = Modifier.size(24.dp))
+                    // GymMane's banner: the same blue card as Today's workout, with the picture overlapping its foot.
+                    Box(Modifier.fillMaxWidth().height(186.dp)) {
+                        uk.woozy.fit.designsystem.GradientCard(Modifier.fillMaxWidth().height(140.dp)) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.End) {
+                                Box(Modifier.size(44.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.18f)).tickable(onClickLabel = "Settings", onClick = onSettings), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.onGradient, modifier = Modifier.size(22.dp))
+                                }
+                            }
                         }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }.graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (recap) 0f else 1f }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
-                        HqText(name, 28.sp, FontWeight.Bold, maxLines = 1)
+                        Row(Modifier.align(Alignment.BottomStart).padding(start = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Box(Modifier.size(92.dp).clip(CircleShape).background(c.page), contentAlignment = Alignment.Center) {
+                                AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }.graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (recap) 0f else 1f }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
+                            }
+                            HqText(name, 26.sp, FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
+                        }
                     }
                     val s = stats
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatChip(s?.workouts?.toString() ?: "-", "Workouts", Modifier.weight(1f))
-                        StatChip(s?.let { formatWhole(it.minutes / 60.0) } ?: "-", "Hours", Modifier.weight(1f))
-                        StatChip(s?.let { kgShort(it.kg) } ?: "-", if ((s?.kg ?: 0.0) >= 10_000) "lifted" else "kg lifted", Modifier.weight(1f))
+                        StatChip(Icons.Rounded.FitnessCenter, s?.workouts?.toString() ?: "-", "Workouts", Modifier.weight(1f))
+                        StatChip(Icons.Rounded.Timer, s?.let { formatWhole(it.minutes / 60.0) } ?: "-", "Hours", Modifier.weight(1f))
+                        // Total weight lifted: tonnes once it passes ten tonnes, so the number stays short.
+                        val big = (s?.kg ?: 0.0) >= 10_000
+                        StatChip(Icons.Rounded.TrendingUp, s?.let { if (big) formatWhole(it.kg / 1000) else formatWhole(it.kg) } ?: "-", if (big) "Tonnes lifted" else "Kg lifted", Modifier.weight(1f))
                     }
                     if (s != null) MedalsRow(medalsFor(s), onMedals)
                 }
@@ -270,14 +282,17 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun StatChip(value: String, label: String, modifier: Modifier = Modifier) {
+private fun StatChip(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, label: String, modifier: Modifier = Modifier) {
     val c = HqTheme.colors
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(c.track).padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        uk.woozy.fit.designsystem.RollingNumber(value, 20.sp, FontWeight.Bold)
-        HqText(label, 12.sp, color = c.muted)
+    // White cards like the rest of the page, all the same height: icon, number, label.
+    HqCard(modifier) {
+        Column(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Icon(icon, contentDescription = null, tint = c.primary, modifier = Modifier.size(20.dp))
+            Column {
+                uk.woozy.fit.designsystem.RollingNumber(value, 20.sp, FontWeight.Bold)
+                HqText(label, 12.sp, color = c.muted, maxLines = 1)
+            }
+        }
     }
 }
 

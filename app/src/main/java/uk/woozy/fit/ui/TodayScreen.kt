@@ -341,24 +341,7 @@ fun TodayScreen(
                         }
                     }
         }
-        val tilesCtx = androidx.compose.ui.platform.LocalContext.current
-        val tilesOn = remember { showTodayTiles(tilesCtx) }
-        if (onPlace != null && !editing && tilesOn) {
-            HqText("MORE", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 10.dp))
-            val places = listOf(
-                Triple("programmes", "Programmes", androidx.compose.material.icons.Icons.Rounded.CalendarMonth),
-                Triple("history", "History", androidx.compose.material.icons.Icons.Rounded.History),
-                Triple("records", "Records", androidx.compose.material.icons.Icons.Rounded.EmojiEvents),
-                Triple("library", "Library", androidx.compose.material.icons.Icons.Rounded.FitnessCenter),
-                Triple("scale", "Scale", androidx.compose.material.icons.Icons.Rounded.MonitorWeight),
-            )
-            places.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { (key, label, icon) -> FolderTile(label, icon, Modifier.weight(1f)) { onPlace(key) } }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
+        // The "More" tiles are gone: Train has Programmes, History, Records and the library; Scale is on Profile.
         Spacer(Modifier.height(8.dp))
     }
     TabTopBar(java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE d MMMM", java.util.Locale.UK)), tabScroll)

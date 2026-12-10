@@ -351,11 +351,16 @@ fun HqFitRoot(
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
         // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
-        androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.primary.copy(alpha = 0.14f)), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        val tabBar = remember { TabBarState() }
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).then(if (route in tabRoutes) Modifier.topoBackground(HqTheme.colors.primary.copy(alpha = 0.07f)) else Modifier), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
-        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse) {
-        NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize().topEdgeFade().nestedScroll(titleCollapse.connection),
+        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar) {
+        NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize()
+            // Pages that open with a full-bleed coloured header (a workout, its preview and summary) keep their top
+            // edge; every other page fades out under the clock.
+            .then(if (listOf(Routes.PREVIEW, Routes.WORKOUT, Routes.SUMMARY).none { route?.startsWith(it) == true }) Modifier.topEdgeFade() else Modifier)
+            .nestedScroll(titleCollapse.connection),
             // Tabs slide towards the side you moved to, with a spring and a fade; pages push in from the right and
             // drop back to the right when you go back.
             enterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route)) },
@@ -592,6 +597,7 @@ fun HqFitRoot(
                     onWorkoutSettings = { nav.navigate("workoutsettings") },
                     onHqConnection = { nav.navigate("hqconnection") },
                     onTargets = { nav.navigate(Routes.TARGETS) },
+                    db = db,
                 )
             }
             capped(Routes.BACKUP) { BackupScreen(db = db, container = container, onBack = { nav.popBackStack() }) }
@@ -682,6 +688,7 @@ fun HqFitRoot(
         }
         }
         }
+        if (route in tabRoutes) TabTopBarHost(tabBar)
         var showToast by remember { mutableStateOf(false) }
         LaunchedEffect(refreshToast) { if (refreshToast > 0) { showToast = true; kotlinx.coroutines.delay(2200); showToast = false } }
         // GymMane: the pill sinks away when a page opens over the tabs and rises back on the way out.

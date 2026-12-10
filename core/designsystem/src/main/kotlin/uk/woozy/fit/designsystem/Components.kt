@@ -1,5 +1,8 @@
 package uk.woozy.fit.designsystem
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -233,7 +236,75 @@ fun HqChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onCli
     }
 }
 
-/** Two or three options in a row; the chosen one is filled blue. Used for the theme switch. */
+/**
+ * A row of segments with one thumb, worked like the nav pill: tap a segment, or hold the thumb and slide it. It
+ * follows the finger, ticks as it crosses each segment, and springs into place on release.
+ */
+@Composable
+fun DragSegments(
+    count: Int,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 48.dp,
+    inset: androidx.compose.ui.unit.Dp = 4.dp,
+    thumb: Color = HqTheme.colors.primary,
+    outlined: Boolean = false,
+    label: @Composable (index: Int, on: Boolean) -> Unit,
+) {
+    val c = HqTheme.colors
+    val view = androidx.compose.ui.platform.LocalView.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pos = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(selected.toFloat()) }
+    var dragging by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val curSelected by androidx.compose.runtime.rememberUpdatedState(selected)
+    val curOnSelect by androidx.compose.runtime.rememberUpdatedState(onSelect)
+    androidx.compose.runtime.LaunchedEffect(selected) { if (!dragging) pos.animateTo(selected.toFloat(), WoozyTokens.Motion.pill) }
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier.fillMaxWidth().height(height).clip(CircleShape).background(c.track).padding(inset),
+    ) {
+        val seg = maxWidth / count
+        val segPx = with(androidx.compose.ui.platform.LocalDensity.current) { seg.toPx() }
+        val shown = kotlin.math.round(pos.value).toInt().coerceIn(0, count - 1)
+        Box(
+            Modifier.offset(x = seg * pos.value).width(seg).fillMaxHeight().clip(CircleShape).background(thumb)
+                .then(if (outlined && !c.dark) Modifier.border(0.5.dp, c.ink.copy(alpha = 0.06f), CircleShape) else Modifier),
+        )
+        Row(
+            Modifier.fillMaxSize().pointerInput(count, segPx) {
+                var last = -1
+                detectHorizontalDragGestures(
+                    onDragStart = { dragging = true; last = kotlin.math.round(pos.value).toInt() },
+                    onDragEnd = {
+                        val to = kotlin.math.round(pos.value).toInt().coerceIn(0, count - 1)
+                        dragging = false
+                        scope.launch { pos.animateTo(to.toFloat(), WoozyTokens.Motion.pill) }
+                        if (to != curSelected) curOnSelect(to)
+                    },
+                    onDragCancel = { dragging = false; scope.launch { pos.animateTo(curSelected.toFloat(), WoozyTokens.Motion.pill) } },
+                ) { change, dx ->
+                    change.consume()
+                    val next = (pos.value + dx / segPx).coerceIn(0f, (count - 1).toFloat())
+                    scope.launch { pos.snapTo(next) }
+                    val idx = kotlin.math.round(next).toInt()
+                    if (idx != last) { last = idx; crispTick(view) }
+                }
+            },
+        ) {
+            for (i in 0 until count) {
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
+                        .selectable(selected = i == selected, role = Role.RadioButton, interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                            if (i != selected) { crispTick(view); onSelect(i) }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) { label(i, i == shown) }
+            }
+        }
+    }
+}
+
+/** Two or three options in a row; the chosen one is filled blue. Used for the theme switch. Slides like the nav pill. */
 @Composable
 fun SegmentedChoice(
     options: List<String>,
@@ -242,29 +313,8 @@ fun SegmentedChoice(
     modifier: Modifier = Modifier,
 ) {
     val c = HqTheme.colors
-    val view = androidx.compose.ui.platform.LocalView.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(c.track)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEachIndexed { i, label ->
-            val on = i == selectedIndex
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .clip(CircleShape)
-                    .background(if (on) c.primary else Color.Transparent)
-                    .selectable(selected = on, role = Role.RadioButton, onClick = { crispTick(view); onSelect(i) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                HqText(label, 14.sp, FontWeight.SemiBold, if (on) c.onPrimary else c.muted)
-            }
-        }
+    DragSegments(options.size, selectedIndex, onSelect, modifier) { i, on ->
+        HqText(options[i], 14.sp, FontWeight.SemiBold, if (on) c.onPrimary else c.muted, maxLines = 1)
     }
 }
 
@@ -673,28 +723,8 @@ fun ConsumedRemainingToggle(modifier: Modifier = Modifier) {
     val c = HqTheme.colors
     val ctx = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) { MacroMode.load(ctx) }
-    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val on = MacroMode.remaining
-    val pos by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, WoozyTokens.Motion.pill, label = "seg")
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.height(36.dp).clip(CircleShape).background(c.track).padding(3.dp),
-    ) {
-        val half = maxWidth / 2
-        Box(
-            Modifier.offset(x = half * pos).width(half).fillMaxHeight().clip(CircleShape).background(c.card)
-                .then(if (c.dark) Modifier else Modifier.border(0.5.dp, c.ink.copy(alpha = 0.06f), CircleShape)),
-        )
-        Row(Modifier.fillMaxSize()) {
-            listOf("Consumed" to false, "Remaining" to true).forEach { (label, v) ->
-                Box(
-                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
-                        .clickable(role = Role.Tab, interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
-                            if (on != v) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); MacroMode.set(ctx, v) }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) { HqText(label, 13.sp, if (on == v) FontWeight.SemiBold else FontWeight.Normal, if (on == v) c.ink else c.muted) }
-            }
-        }
+    DragSegments(2, if (MacroMode.remaining) 1 else 0, { MacroMode.set(ctx, it == 1) }, modifier, height = 36.dp, inset = 3.dp, thumb = c.card, outlined = true) { i, on ->
+        HqText(if (i == 0) "Consumed" else "Remaining", 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, if (on) c.ink else c.muted)
     }
 }
 

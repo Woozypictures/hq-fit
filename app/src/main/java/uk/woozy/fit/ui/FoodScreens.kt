@@ -289,11 +289,15 @@ fun DiaryScreen(
         }
 
         // Each meal folds like water: tap the row to open or close it, + adds to it.
-        Meal.entries.filter { it != Meal.SUPPLEMENTS }.forEach { m ->
+        // All four meals in one card (one fold per meal), hairlines between them.
+        HqCard(Modifier.fillMaxWidth().riseIn("diary:meals", 3).scrollAway()) {
+        val meals = Meal.entries.filter { it != Meal.SUPPLEMENTS }
+        meals.forEachIndexed { mi, m ->
             val mRows = entries.filter { it.meal == m.key }
             var open by rememberSaveable(m.key) { mutableStateOf(true) }
             val mN = remember(mRows) { Diary.totals(mRows) }
-            HqCard(Modifier.fillMaxWidth().riseIn("diary:${m.key}", 3 + m.ordinal).scrollAway()) {
+            if (mi > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
+            run {
                 Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f))) {
                     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
@@ -338,6 +342,7 @@ fun DiaryScreen(
                     }
                 }
             }
+        }
         }
 
         Spacer(Modifier.height(8.dp))
