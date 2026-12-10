@@ -399,6 +399,7 @@ fun HqFitRoot(
             else tabScrolls.byRoute[r]?.let { s ->
                 scope.launch { if (reduceNav) s.scrollTo(0) else s.animateScrollTo(0, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
             }
+        }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
         // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
@@ -406,7 +407,6 @@ fun HqFitRoot(
         val topoA = androidx.compose.animation.core.animateFloatAsState(if (route in tabRoutes) 1f else 0f, androidx.compose.animation.core.tween(300), label = "topo")
         val topoAlpha = remember(topoA) { { topoA.value } }
         val tabBar = remember { TabBarState() }
-        }
         androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.primary.copy(alpha = 0.12f), topoAlpha), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
