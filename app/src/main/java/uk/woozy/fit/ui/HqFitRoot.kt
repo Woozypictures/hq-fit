@@ -375,13 +375,6 @@ fun HqFitRoot(
         val sideW = if (wideNav) uk.woozy.fit.designsystem.sidebarWidth(sideOpen) else 0.dp
         val sysBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navInset = if (wideNav) sysBottom + 12.dp else sysBottom + GlassNavHeight + GlassNavLift
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
-        // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
-        // The lines fade in and out with the tabs instead of popping, so a back swipe stays smooth.
-        val topoA = androidx.compose.animation.core.animateFloatAsState(if (route in tabRoutes) 1f else 0f, androidx.compose.animation.core.tween(300), label = "topo")
-        val topoAlpha = remember(topoA) { { topoA.value } }
-        val tabBar = remember { TabBarState() }
         val tabScrolls = remember { TabScrolls() }
         // Tab shortcuts: which tab is held and where its centre sits across the pill.
         var holdTab by remember { mutableStateOf<Pair<Int, Float>?>(null) }
@@ -406,6 +399,13 @@ fun HqFitRoot(
             else tabScrolls.byRoute[r]?.let { s ->
                 scope.launch { if (reduceNav) s.scrollTo(0) else s.animateScrollTo(0, androidx.compose.animation.core.tween(360, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
             }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
+        // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
+        // The lines fade in and out with the tabs instead of popping, so a back swipe stays smooth.
+        val topoA = androidx.compose.animation.core.animateFloatAsState(if (route in tabRoutes) 1f else 0f, androidx.compose.animation.core.tween(300), label = "topo")
+        val topoAlpha = remember(topoA) { { topoA.value } }
+        val tabBar = remember { TabBarState() }
         }
         androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.primary.copy(alpha = 0.12f), topoAlpha), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
