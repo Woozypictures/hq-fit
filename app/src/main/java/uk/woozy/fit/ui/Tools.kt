@@ -214,12 +214,13 @@ private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, onSte
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(c.track)
             .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown()
-                    if (on) { step(); crispTick(view) }
-                    // Held: repeat, quicker the longer it is held, until the finger lifts.
-                    coroutineScope {
-                        val repeat = launch {
+                coroutineScope {
+                    val jobs = this
+                    awaitEachGesture {
+                        awaitFirstDown()
+                        if (on) { step(); crispTick(view) }
+                        // Held: repeat, quicker the longer it is held, until the finger lifts.
+                        val repeat = jobs.launch {
                             delay(420)
                             var gap = 120L
                             while (true) { if (on) { step(); crispTick(view) }; delay(gap); gap = (gap - 10).coerceAtLeast(45) }

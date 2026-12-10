@@ -324,8 +324,16 @@ fun DiaryScreen(
                         }
                         mRows.forEach { e ->
                             if (c.flat) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
+                            // GymMane: swipe an entry left to delete it, with Undo.
+                            val undoHost = LocalUndo.current
+                            SwipeDelete(onDelete = {
+                                scope.launch {
+                                    val gone = Diary.delete(db, e.id, stopRepeat = false)
+                                    if (gone != null) undoHost.offer("${e.name.take(24)} deleted") { Diary.restore(db, gone) }
+                                }
+                            }) {
                             Row(
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp).tickable(role = Role.Button) { editing = e }.padding(horizontal = 16.dp, vertical = 6.dp),
+                                Modifier.fillMaxWidth().background(c.card).heightIn(min = 52.dp).tickable(role = Role.Button) { editing = e }.padding(horizontal = 16.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -333,6 +341,7 @@ fun DiaryScreen(
                                     if (e.grams != null) HqText("${NumberEntry.format(e.grams!!)} g", 12.sp, color = c.muted)
                                 }
                                 HqText(formatWhole(Nutrients.decode(e.nutrients)[Nutrients.ENERGY] ?: 0.0), 14.sp, color = c.muted)
+                            }
                             }
                         }
                         Spacer(Modifier.height(6.dp))

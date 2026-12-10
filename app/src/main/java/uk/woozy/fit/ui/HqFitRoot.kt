@@ -173,14 +173,25 @@ private fun tabDir(from: String?, to: String?, pop: Boolean = false): Int {
     val a = tabRoutes.indexOf(from); val b = tabRoutes.indexOf(to)
     return if (a >= 0 && b >= 0) (if (b > a) 1 else -1) else if (pop) -1 else 1
 }
-private val pageSpring = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.86f, stiffness = 420f)
-private fun pageEnter(dir: Int) =
-    androidx.compose.animation.slideInHorizontally(pageSpring) { w -> dir * w / 6 } +
-        androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40)) +
-        androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 420f), initialScale = 0.98f)
-private fun pageExit(dir: Int) =
-    androidx.compose.animation.slideOutHorizontally(pageSpring) { w -> -dir * w / 8 } +
-        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+// GymMane's page change (380 ms): the old page fades out first (about 110 ms) while shrinking a touch, then the new
+// one fades in, settling from a small shift and a 3% zoom. Between tabs the shift is sideways towards the tab you
+// picked; opening or closing a page it is a short rise or drop.
+private val gmEase = androidx.compose.animation.core.CubicBezierEasing(0.215f, 0.61f, 0.355f, 1f)
+private fun sideways(from: String?, to: String?) = from in tabRoutes && to in tabRoutes
+private fun pageEnter(dir: Int, side: Boolean = true): androidx.compose.animation.EnterTransition {
+    val spec = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(266, delayMillis = 114, easing = gmEase)
+    val move = if (side) androidx.compose.animation.slideInHorizontally(spec) { w -> dir * w / 15 }
+    else androidx.compose.animation.slideInVertically(spec) { h -> dir * h / 40 }
+    return move + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(266, delayMillis = 114, easing = gmEase)) +
+        androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(266, delayMillis = 114, easing = gmEase), initialScale = 1.03f)
+}
+private fun pageExit(dir: Int, side: Boolean = true): androidx.compose.animation.ExitTransition {
+    val spec = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(140, easing = androidx.compose.animation.core.FastOutLinearInEasing)
+    val move = if (side) androidx.compose.animation.slideOutHorizontally(spec) { w -> -dir * w / 22 }
+    else androidx.compose.animation.slideOutVertically(spec) { h -> -dir * h / 110 }
+    return move + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(114)) +
+        androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(140), targetScale = 0.96f)
+}
 
 private fun NavHostController.navigateTab(route: String) {
     navigate(route) {
@@ -366,10 +377,10 @@ fun HqFitRoot(
             .nestedScroll(titleCollapse.connection),
             // Tabs slide towards the side you moved to, with a spring and a fade; pages push in from the right and
             // drop back to the right when you go back.
-            enterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route)) },
-            exitTransition = { pageExit(tabDir(initialState.destination.route, targetState.destination.route)) },
-            popEnterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route, pop = true)) },
-            popExitTransition = { pageExit(tabDir(initialState.destination.route, targetState.destination.route, pop = true)) },
+            enterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route), sideways(initialState.destination.route, targetState.destination.route)) },
+            exitTransition = { pageExit(tabDir(initialState.destination.route, targetState.destination.route), sideways(initialState.destination.route, targetState.destination.route)) },
+            popEnterTransition = { pageEnter(tabDir(initialState.destination.route, targetState.destination.route, pop = true), sideways(initialState.destination.route, targetState.destination.route)) },
+            popExitTransition = { pageExit(tabDir(initialState.destination.route, targetState.destination.route, pop = true), sideways(initialState.destination.route, targetState.destination.route)) },
         ) {
             capped(Routes.TODAY) {
                 HomeScaleListener(db) { kg -> toastText = "Weighed ${"%.1f".format(kg)} kg, saved"; refreshToast = System.currentTimeMillis() }

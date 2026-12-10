@@ -1,5 +1,10 @@
 package uk.woozy.fit.ui
 
+import uk.woozy.fit.designsystem.crispTick
+import androidx.compose.material.icons.rounded.Delete
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.em
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.FitnessCenter
@@ -387,5 +392,45 @@ fun FocusCard(eyebrow: String, title: String, caption: String?, button: String?,
                 }
             }
         }
+    }
+}
+
+
+/**
+ * GymMane's swipe to delete: drag a row left and a red bin shows behind it; past 40% of the width it slides away
+ * and [onDelete] runs (callers offer Undo), otherwise it springs back.
+ */
+@Composable
+fun SwipeDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    val c = HqTheme.colors
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dx = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    var width by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    var armed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxWidth().onSizeChanged { width = it.width.toFloat().coerceAtLeast(1f) }
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (-dx.value > width * 0.4f) scope.launch { dx.animateTo(-width, androidx.compose.animation.core.tween(180)); onDelete(); dx.snapTo(0f) }
+                        else scope.launch { dx.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 500f)) }
+                        armed = false
+                    },
+                    onDragCancel = { scope.launch { dx.animateTo(0f) }; armed = false },
+                ) { change, d ->
+                    val next = (dx.value + d).coerceIn(-width, 0f)
+                    if (next < 0f || dx.value < 0f) change.consume()
+                    scope.launch { dx.snapTo(next) }
+                    val past = -next > width * 0.4f
+                    if (past != armed) { armed = past; crispTick(view) }
+                }
+            },
+    ) {
+        if (dx.value < 0f) androidx.compose.foundation.layout.Box(
+            Modifier.matchParentSize().background(c.warn.copy(alpha = if (armed) 0.32f else 0.18f)).padding(end = 22.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Delete, contentDescription = null, tint = c.warn, modifier = Modifier.size(20.dp)) }
+        androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { translationX = dx.value }) { content() }
     }
 }
