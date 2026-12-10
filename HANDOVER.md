@@ -467,3 +467,14 @@ Not checked: anything on a real phone or tablet.
   12. Effort: new, setting "Ask how hard each set was" (off by default). RPE 6 to 10 chips under the set you just ticked.
   13. Supersets: already grouped; rest now waits for the end of the round (see 3).
 - Checked: CI green including the new swap tests, diff read. Not checked on a device; the shader has not been seen running.
+
+## 10 Dec 2026 (evening): navigation upgrade (claude/navigation-plan-10-dec.md)
+- GlassItem now carries an outlined icon, a filled icon, a badge dot with a spoken label, and whether it has shortcuts. GlassNav.kt and GlassSidebar.kt changed in both apps (GlassNav still byte-identical apart from package and theme lines).
+- Tap to top: tapping the tab you are on scrolls its page to the top (360 ms, instant with reduce motion). rememberKeptScroll registers each page's scroll by route (LocalTabScrolls). On the tablet sidebar, from an inner page it goes back to the tab.
+- Predictive back: android:enableOnBackInvokedCallback="true"; the existing pop transitions follow the swipe.
+- Icons: outlined when not picked, filled when picked, cross-faded in 180 ms.
+- The centre + turns into an x while the quick add menu is open; TalkBack reads Close.
+- Badges: a dot on Train while a workout runs; a dot on Profile for a medal earned since you last opened Medals or a medal's sheet (MedalSeen; a fresh install counts what you have as seen).
+- Hold a tab for shortcuts in a bubble over it: Home (Add water, Weigh in), Train (Today's workout or Back to workout, Exercises, History), Diary (Add food, Scan barcode, Quick add), Profile (Medals, Settings). A drag along the pill is ignored while the bubble is open. Shortcuts are also TalkBack actions.
+- Add food: the search box (with the scanner) now sits at the bottom, above the keyboard. Results keep their order (best match at the top of the list, not reversed as the plan suggested).
+- Checked: CI green, diff read. Not checked on a device; the test checklist is in the plan doc.
