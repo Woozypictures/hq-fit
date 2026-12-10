@@ -276,17 +276,36 @@ class DatabaseTest {
     }
 
     @Test
-    fun replacingAnExerciseKeepsWeightsAndClearsTicks() = runBlocking {
+    fun replacingAnExerciseKeepsWeightsWhenNothingIsTicked() = runBlocking {
         Seed.run(db, today = wednesday)
         val id = Sessions.start(db, scheduledB(), nowMs = 1_000)
         val before = db.sessions().sets(id).first { it.exerciseName == "Leg Extensions" }
-        db.sessions().updateDone(before.id, true, 5_000)
         val other = ExerciseEntity(id = db.exercises().insert(ExerciseEntity(name = "Sissy Squat", muscle = "quads", equipment = "body weight")), name = "Sissy Squat", muscle = "quads", equipment = "body weight")
         Sessions.replace(db, id, before.position, other)
         val after = db.sessions().sets(id).filter { it.position == before.position }
         assertEquals(listOf("Sissy Squat", "Sissy Squat"), after.map { it.exerciseName })
         assertEquals(50.0, after.first().weightKg!!, 0.0)
         assertEquals(false, after.first().done)
+    }
+
+    @Test
+    fun swappingMidExerciseKeepsDoneSetsAndAddsTheRestAfter() = runBlocking {
+        Seed.run(db, today = wednesday)
+        val id = Sessions.start(db, scheduledB(), nowMs = 1_000)
+        val rows = db.sessions().sets(id).filter { it.exerciseName == "Leg Extensions" }.sortedBy { it.setIndex }
+        db.sessions().updateDone(rows.first().id, true, 5_000)
+        val namesBefore = db.sessions().sets(id).map { it.position to it.exerciseName }.distinct().sortedBy { it.first }.map { it.second }
+        val other = ExerciseEntity(id = db.exercises().insert(ExerciseEntity(name = "Sissy Squat", muscle = "quads", equipment = "body weight")), name = "Sissy Squat", muscle = "quads", equipment = "body weight")
+        Sessions.replace(db, id, rows.first().position, other)
+        val all = db.sessions().sets(id)
+        val kept = all.filter { it.position == rows.first().position }
+        assertEquals(listOf("Leg Extensions"), kept.map { it.exerciseName }.distinct())
+        assertEquals(true, kept.all { it.done })
+        val added = all.filter { it.position == rows.first().position + 1 }
+        assertEquals(rows.count { it.setType != "warmup" } - 1, added.size)
+        assertEquals(true, added.all { it.exerciseName == "Sissy Squat" && !it.done })
+        val namesAfter = all.map { it.position to it.exerciseName }.distinct().sortedBy { it.first }.map { it.second }
+        assertEquals(namesBefore.size + 1, namesAfter.size)
     }
 
     @Test
