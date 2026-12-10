@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
