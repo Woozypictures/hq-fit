@@ -1,5 +1,7 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.foundation.layout.fillMaxHeight
 import uk.woozy.fit.designsystem.formatOne
 import androidx.compose.material.icons.rounded.DirectionsWalk
@@ -266,12 +268,10 @@ fun TodayScreen(
                                         Spacer(Modifier.width(6.dp))
                                         HqText("Water", 15.sp, FontWeight.SemiBold)
                                     }
-                                    HqText("${formatOne(waterMl / 1000.0)} / ${formatOne(targets.waterMl / 1000.0)} L", 18.sp, FontWeight.Bold)
+                                    // GymMane's number style: the figure big, its unit and target small beside it.
+                                    BigWithUnit(formatOne(waterMl / 1000.0), "/ ${formatOne(targets.waterMl / 1000.0)} L")
                                     Segments((waterMl.toFloat() / targets.waterMl.coerceAtLeast(1)).coerceIn(0f, 1f), c.carbs)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        HqPillButton("+${targets.waterGlassMl}", onClick = onAddWater)
-                                        if (waterMl > 0) HqPillButton("Undo", onClick = onUndoWater, style = PillStyle.Outline)
-                                    }
+                                    WaterButtons(waterMl > 0, targets.waterGlassMl, onAddWater, onUndoWater)
                                 }
                             }
                             HqCard(Modifier.weight(1f).fillMaxHeight(), onClick = onSteps) {
@@ -281,7 +281,7 @@ fun TodayScreen(
                                         Spacer(Modifier.width(6.dp))
                                         HqText("Steps", 15.sp, FontWeight.SemiBold)
                                     }
-                                    HqText(steps?.let { formatWhole(it.toDouble()) } ?: "-", 18.sp, FontWeight.Bold)
+                                    BigWithUnit(steps?.let { formatWhole(it.toDouble()) } ?: "-", "/ ${formatWhole(targets.steps.toDouble())}")
                                     Segments(((steps ?: 0L).toFloat() / targets.steps.coerceAtLeast(1)).coerceIn(0f, 1f), c.primary)
                                     val ctx = androidx.compose.ui.platform.LocalContext.current
                                     val at = remember(refreshing) { uk.woozy.fit.health.HealthSync.lastSyncMs(ctx) }

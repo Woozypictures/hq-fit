@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.statusBars
@@ -287,5 +290,41 @@ fun BoxScope.TabTopBarHost(bar: TabBarState) {
             ) { HqText(bar.title, 16.sp, FontWeight.SemiBold, maxLines = 1) }
             androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(20.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.page, c.page.copy(alpha = 0f)))))
         }
+    }
+}
+
+
+/** Water's two buttons, on Home and in Diary: a round minus that takes the last glass off, and a wide plus. */
+@Composable
+fun WaterButtons(any: Boolean, glassMl: Int, onAdd: () -> Unit, onRemove: () -> Unit) {
+    val c = HqTheme.colors
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .border(1.5.dp, if (any) c.primary else c.hairline, androidx.compose.foundation.shape.CircleShape)
+                .tickable(enabled = any, role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Remove a glass", onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Remove, contentDescription = "Remove a glass", tint = if (any) c.primary else c.muted, modifier = Modifier.size(22.dp)) }
+        androidx.compose.foundation.layout.Box(
+            Modifier.weight(1f).height(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary)
+                .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Add $glassMl ml", onClick = onAdd),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Add, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(20.dp))
+                HqText("$glassMl ml", 15.sp, FontWeight.SemiBold, c.onPrimary, maxLines = 1)
+            }
+        }
+    }
+}
+
+
+/** A big figure with a small muted unit after it on the same baseline ("2.0 / 2.0 L"), as GymMane sets numbers. */
+@Composable
+fun BigWithUnit(value: String, unit: String, size: androidx.compose.ui.unit.TextUnit = 22.sp) {
+    val c = HqTheme.colors
+    Row(verticalAlignment = Alignment.Bottom) {
+        uk.woozy.fit.designsystem.RollingNumber(value, size, FontWeight.Bold)
+        HqText(" $unit", 13.sp, FontWeight.Medium, c.muted, maxLines = 1, modifier = Modifier.padding(bottom = 4.dp))
     }
 }

@@ -103,6 +103,10 @@ fun GradientCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = HqTheme.colors
+    // The waves and circles breathe very slowly (a 14 second loop), still when reduce motion is on.
+    val still = rememberReduceMotion()
+    val phase = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "card")
+        .animateFloat(0f, (2 * Math.PI).toFloat(), androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14_000, easing = androidx.compose.animation.core.LinearEasing)), label = "phase")
     val base = modifier
         .clip(RoundedCornerShape(if (c.flat) 22.dp else 18.dp))
         .background(Brush.linearGradient(listOf(c.gradientStart, c.gradientEnd)))
@@ -110,24 +114,26 @@ fun GradientCard(
         .drawBehind {
             val w = size.width
             val h = size.height
+            val p = phase?.value ?: 0f
+            val s1 = kotlin.math.sin(p); val c1 = kotlin.math.cos(p)
             val wave = androidx.compose.ui.graphics.Path().apply {
                 moveTo(w * 0.45f, 0f)
-                cubicTo(w * 0.62f, h * 0.30f, w * 0.80f, h * 0.02f, w, h * 0.34f)
+                cubicTo(w * (0.62f + 0.04f * s1), h * (0.30f + 0.06f * c1), w * (0.80f - 0.03f * c1), h * (0.02f + 0.05f * s1), w, h * (0.34f + 0.05f * s1))
                 lineTo(w, 0f)
                 close()
             }
             drawPath(wave, Color.White.copy(alpha = 0.07f))
             val wave2 = androidx.compose.ui.graphics.Path().apply {
                 moveTo(0f, h * 0.78f)
-                cubicTo(w * 0.22f, h * 0.60f, w * 0.48f, h * 1.00f, w * 0.78f, h * 0.76f)
+                cubicTo(w * 0.22f, h * (0.60f - 0.05f * c1), w * 0.48f, h * (1.00f + 0.04f * s1), w * 0.78f, h * (0.76f - 0.04f * s1))
                 cubicTo(w * 0.90f, h * 0.68f, w * 0.96f, h * 0.70f, w, h * 0.66f)
                 lineTo(w, h)
                 lineTo(0f, h)
                 close()
             }
             drawPath(wave2, Color.Black.copy(alpha = 0.07f))
-            drawCircle(Color.White.copy(alpha = 0.06f), radius = h * 0.55f, center = androidx.compose.ui.geometry.Offset(w * 0.92f, h * 0.18f))
-            drawCircle(Color.White.copy(alpha = 0.04f), radius = h * 0.32f, center = androidx.compose.ui.geometry.Offset(w * 0.12f, h * 0.95f))
+            drawCircle(Color.White.copy(alpha = 0.06f), radius = h * (0.55f + 0.03f * s1), center = androidx.compose.ui.geometry.Offset(w * (0.92f - 0.02f * c1), h * (0.18f + 0.04f * s1)))
+            drawCircle(Color.White.copy(alpha = 0.04f), radius = h * (0.32f + 0.03f * c1), center = androidx.compose.ui.geometry.Offset(w * (0.12f + 0.03f * s1), h * (0.95f - 0.04f * c1)))
         }
     Column(modifier = if (onClick != null) base.pressable(onClick = onClick) else base, content = content)
 }

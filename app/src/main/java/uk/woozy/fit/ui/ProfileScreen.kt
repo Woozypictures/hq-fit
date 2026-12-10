@@ -162,7 +162,7 @@ private fun kgShort(kg: Double): String = if (kg >= 10_000) "${formatWhole(kg / 
 
 /**
  * Profile: picture, name and three totals, the medals row, then Progress below. The header folds into a small bar as
- * you scroll, and pulling down at the top opens this month's recap.
+ * you scroll, and tapping the picture opens this month's recap.
  */
 @Composable
 fun ProfileScreen(
@@ -187,39 +187,7 @@ fun ProfileScreen(
     var recap by remember { mutableStateOf(false) }
     var avatarAt by remember { mutableStateOf(Offset.Zero) }
 
-    // Pull down at the top: the picture grows with the pull and the recap opens past the line.
-    val pull = remember { Animatable(0f) }
-    val trigger = with(density) { 110.dp.toPx() }
-    var armed by remember { mutableStateOf(false) }
-    val conn = remember(trigger) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < 0 && pull.value > 0f) {
-                    val used = maxOf(available.y, -pull.value)
-                    scope.launch { pull.snapTo(pull.value + used) }
-                    return Offset(0f, used)
-                }
-                return Offset.Zero
-            }
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (available.y > 0 && source == NestedScrollSource.UserInput) {
-                    val next = pull.value + available.y * 0.5f
-                    scope.launch { pull.snapTo(next) }
-                    if (!armed && next >= trigger) { armed = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-                    if (armed && next < trigger) armed = false
-                    return Offset(0f, available.y)
-                }
-                return Offset.Zero
-            }
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pull.value > 0f) {
-                    if (armed) { armed = false; recap = true }
-                    pull.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 400f))
-                }
-                return Velocity.Zero
-            }
-        }
-    }
+    // Tapping the picture opens the recap; the picture and height are changed in Settings, Profile.
 
     val headerPx = with(density) { 150.dp.toPx() }
     val folded by animateFloatAsState(if (scroll.value > headerPx) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f), label = "fold")
@@ -227,9 +195,8 @@ fun ProfileScreen(
     Box(Modifier.fillMaxSize()) {
         ProgressScreen(
             db = db, onRecords = onRecords, onScale = onScale, onPast = onPast, onMeasure = onMeasure, onPhotos = onPhotos,
-            scroll = scroll, pageModifier = Modifier.nestedScroll(conn),
+            scroll = scroll,
             header = {
-                val grow = 1f + (pull.value / trigger).coerceIn(0f, 1f) * 0.25f
                 Column(Modifier.fillMaxWidth().statusBarsPadding().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // GymMane's banner: the same blue card as Today's workout, with the picture overlapping its foot.
                     Box(Modifier.fillMaxWidth().height(186.dp)) {
@@ -242,7 +209,7 @@ fun ProfileScreen(
                         }
                         Row(Modifier.align(Alignment.BottomStart).padding(start = 16.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Box(Modifier.size(92.dp).clip(CircleShape).background(c.page), contentAlignment = Alignment.Center) {
-                                AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }.graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (recap) 0f else 1f }.tickable(onClickLabel = "Edit profile", onClick = onEdit))
+                                AvatarCircle(name, 84.dp, Modifier.onGloballyPositioned { avatarAt = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }.graphicsLayer { alpha = if (recap) 0f else 1f }.tickable(onClickLabel = "Open your recap") { recap = true })
                             }
                             HqText(name, 26.sp, FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp))
                         }

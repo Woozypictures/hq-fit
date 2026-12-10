@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -220,15 +221,20 @@ fun WorkoutPreviewScreen(
 
     // Everfit's workout preview: a full-bleed hero with a diagonal sheen and a white Start pill, equipment chips,
     // then the plan as a timeline (section headers with an emoji, one row per exercise, sets on the right).
+    // The sheens sway gently, like the blue cards; still when reduce motion is on.
+    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
+    val sway = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "sheen")
+        .animateFloat(0f, (2 * Math.PI).toFloat(), androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14_000, easing = androidx.compose.animation.core.LinearEasing)), label = "sway")
     Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
         Box(
             Modifier.fillMaxWidth()
                 .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.gradientStart, c.gradientEnd)))
                 .drawBehind {
                     val w = size.width; val h = size.height
-                    val sheen = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.35f, h); lineTo(w, h * 0.12f); lineTo(w, h * 0.48f); lineTo(w * 0.68f, h); close() }
+                    val d = kotlin.math.sin(sway?.value ?: 0f) * 0.05f
+                    val sheen = androidx.compose.ui.graphics.Path().apply { moveTo(w * (0.35f + d), h); lineTo(w, h * (0.12f - d)); lineTo(w, h * (0.48f - d)); lineTo(w * (0.68f + d), h); close() }
                     drawPath(sheen, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.08f))
-                    val sheen2 = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.55f, h); lineTo(w, h * 0.55f); lineTo(w, h * 0.7f); lineTo(w * 0.72f, h); close() }
+                    val sheen2 = androidx.compose.ui.graphics.Path().apply { moveTo(w * (0.55f - d), h); lineTo(w, h * (0.55f + d)); lineTo(w, h * (0.7f + d)); lineTo(w * (0.72f - d), h); close() }
                     drawPath(sheen2, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f))
                 }
                 .statusBarsPadding(),

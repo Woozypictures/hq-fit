@@ -412,3 +412,16 @@ Not checked: anything on a real phone or tablet.
 - Profile: blue banner with the picture over its foot; stat chips are equal white cards with icons; "Tonnes lifted" spelt out. Body card rebuilt like GymMane's box (photo fan, title, Measurements link, latest measurements). Strength card hidden on Profile; Training report moved to Settings, Data and connections.
 - DragSegments (designsystem): tap or hold and slide like the pill. Used by SegmentedChoice and Consumed / Remaining.
 - Checked: CI green, diff read. Not checked on a device.
+
+## 10 Dec 2026 (early): moving cards, water buttons, recap on tap
+- Blue cards: the waves and circles drift slowly (14 second loop); the workout preview's sheens sway. Still with reduce motion.
+- Top fade and topo lines now ease in and out over about 0.3 s when the route changes, so a back swipe from the workout preview to Train no longer flashes the fade across the blue card. topoBackground takes an alpha lambda, so the path is not rebuilt during the fade.
+- Topo back up to 0.12, reaching half way down.
+- Profile: the pull-down gesture is gone; tapping the picture opens the recap. Picture and height stay in Settings, Profile.
+- Water (Home and Diary): round minus (takes the last glass off) and a wide plus with the glass size. Water and Steps show the figure big with the target small beside it.
+- Checked: CI, diff read. Not checked on a device.
+
+## To do
+- Flesh out Tools (Train): today it only has the plate maths and one-rep max. Ideas: warm-up calculator, rest timer, RPE chart, unit converter.
+- GymMane tidy for Home and Profile: eyebrow plus big date header with a streak chip; a "This week" card (volume, sets, records, days ring); section labels outside cards with a See all pill; 2-column stat tiles with small uppercase labels and small units.
+- Commit core/data/schemas/.../11.json before any further database change.

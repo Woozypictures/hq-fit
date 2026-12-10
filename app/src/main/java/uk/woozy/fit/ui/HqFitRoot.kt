@@ -351,15 +351,18 @@ fun HqFitRoot(
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
         // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
+        // The lines fade in and out with the tabs instead of popping, so a back swipe stays smooth.
+        val topoA = androidx.compose.animation.core.animateFloatAsState(if (route in tabRoutes) 1f else 0f, androidx.compose.animation.core.tween(300), label = "topo")
+        val topoAlpha = remember(topoA) { { topoA.value } }
         val tabBar = remember { TabBarState() }
-        androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).then(if (route in tabRoutes) Modifier.topoBackground(HqTheme.colors.primary.copy(alpha = 0.07f)) else Modifier), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.primary.copy(alpha = 0.12f), topoAlpha), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
         androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar) {
         NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize()
             // Pages that open with a full-bleed coloured header (a workout, its preview and summary) keep their top
             // edge; every other page fades out under the clock.
-            .then(if (listOf(Routes.PREVIEW, Routes.WORKOUT, Routes.SUMMARY).none { route?.startsWith(it) == true }) Modifier.topEdgeFade() else Modifier)
+            .topEdgeFade(listOf(Routes.PREVIEW, Routes.WORKOUT, Routes.SUMMARY).none { route?.startsWith(it) == true })
             .nestedScroll(titleCollapse.connection),
             // Tabs slide towards the side you moved to, with a spring and a fade; pages push in from the right and
             // drop back to the right when you go back.

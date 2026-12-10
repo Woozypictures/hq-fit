@@ -277,12 +277,9 @@ fun DiaryScreen(
                 if (waterOpen) {
                     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         HqProgressBar((waterMl.toFloat() / targets.waterMl).coerceIn(0f, 1f), c.carbs)
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            HqPillButton("+ ${targets.waterGlassMl} ml", onClick = {
-                                scope.launch { db.water().insert(WaterEntryEntity(epochMs = waterStamp(date), ml = targets.waterGlassMl)) }
-                            }, modifier = Modifier.weight(1f))
-                            HqPillButton("Undo", onClick = { scope.launch { undoWater(db, waterContext, from, to) } }, modifier = Modifier.weight(1f), style = PillStyle.Outline)
-                        }
+                        WaterButtons(waterMl > 0, targets.waterGlassMl,
+                            onAdd = { scope.launch { db.water().insert(WaterEntryEntity(epochMs = waterStamp(date), ml = targets.waterGlassMl)) } },
+                            onRemove = { scope.launch { undoWater(db, waterContext, from, to) } })
                     }
                 }
             }
