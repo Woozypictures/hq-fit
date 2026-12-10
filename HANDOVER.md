@@ -449,3 +449,21 @@ Not checked: anything on a real phone or tablet.
 - Earned medals in the strip and on the Medals page glint every few seconds (rememberGlint, off with reduce motion). In the spin sheet the glint follows the turn and drifts while resting; the rim's highlight slides as the coin turns.
 - GymMane UX teardown written to the DASHBOARD project (claude/gymmane-ux-teardown-10-dec.md), with a suggested build order.
 - Checked: CI green, diff read. Not checked on a device.
+
+## 10 Dec 2026 (evening): metal medals and the GymMane build order
+- Medals: real metal on Android 13+ (AGSL RuntimeShader in MedalMetal, ProfileScreen.kt): the art's shading becomes a bump map with a slight dome, lit by a circling key light, reflected light strips and a rim. The light drifts slowly in the strip and on the Medals page, and follows the spin in the sheet. Older Android keeps the painted glint.
+- Build order from claude/gymmane-ux-teardown-10-dec.md, checked against what Fit already had:
+  1. Forward copy: new. Editing a set's weight or reps updates later sets of the same exercise while they are undone, the same type and still hold the old value.
+  2. Last time chip: already there (tap the Previous numbers).
+  3. Rest lengths: new. No rest in the middle of a superset round; after an exercise's last set, at least "Rest before the next exercise" (setting, default 2:30, or Same).
+  4. Rest bar: new -15 and +15 (clamped 5 s to 10 min); tap to edit, swipe to skip and Skip were already there.
+  5. Keep screen on: already there.
+  6. Swipe a set right to copy, left to delete, with Undo: already there.
+  7. Warm-ups: the button now removes the ramp again when none of it is ticked.
+  8. Swap: new. Once sets are ticked they stay under the old exercise and the new one goes straight after with the sets that were left (Sessions.replace, two tests). Suggestions ranked: same equipment, favourites, done before.
+  9. Auto-advance: already there.
+  10. Lock with hold to unlock: already there.
+  11. Set types: new. Tap the set number to choose Normal, Warm-up, Drop or To failure; the number is coloured by type.
+  12. Effort: new, setting "Ask how hard each set was" (off by default). RPE 6 to 10 chips under the set you just ticked.
+  13. Supersets: already grouped; rest now waits for the end of the round (see 3).
+- Checked: CI green including the new swap tests, diff read. Not checked on a device; the shader has not been seen running.
