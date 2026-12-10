@@ -401,3 +401,14 @@ Not checked: anything on a real phone or tablet.
 - Built: the pill sinks away on inner pages and rises back; a small centred title bar slides in on Home (date), Train and Diary once the big title scrolls off.
 - Not built: fade-through tabs (kept the slide you liked), exercise page as a full page (still a sheet).
 - Checked: CI green, diff read. Not checked on a phone.
+
+## 10 Dec 2026: background clashes, Profile, Diary, sliding toggles
+- Topo lines: half the strength (0.07), only on the four tabs, fade out by 42% down the screen and drift slowly (40 s loop, off with reduce motion). Inner pages (Add food, scan, quick add) have no lines.
+- Workout, its preview and summary no longer get the top fade, so the blue header is whole.
+- Tab top bar is drawn by the root above the fade: solid page colour behind the clock and title, then a short fade. Pages report title and scroll via LocalTabBar.
+- scrollAway no longer moves cards down; they shrink towards their top edge and fade, so they cannot cover the card below.
+- Home: the More tiles are gone (all in Train; Scale in Profile).
+- Diary: Breakfast, Lunch, Dinner and Snacks in one card, each still folds.
+- Profile: blue banner with the picture over its foot; stat chips are equal white cards with icons; "Tonnes lifted" spelt out. Body card rebuilt like GymMane's box (photo fan, title, Measurements link, latest measurements). Strength card hidden on Profile; Training report moved to Settings, Data and connections.
+- DragSegments (designsystem): tap or hold and slide like the pill. Used by SegmentedChoice and Consumed / Remaining.
+- Checked: CI green, diff read. Not checked on a device.
