@@ -164,8 +164,28 @@ object Sessions {
     }
 
     /** Swaps the exercise in a position for another. Weights stay, ticks and reps are cleared. */
-    suspend fun replace(db: HqFitDatabase, sessionId: Long, position: Int, exercise: ExerciseEntity) =
-        db.sessions().replaceExercise(sessionId, position, exercise.id, exercise.name)
+    /**
+     * Swaps the exercise at [position] for [exercise] (GymMane). With nothing ticked it is replaced in place. Once
+     * some sets are done they stay, under the original exercise; only its unticked sets go, and the new exercise
+     * comes straight after with that many sets, keeping the section, superset, targets and rest. Weights start empty
+     * so the new exercise's own last time shows as the ghost.
+     */
+    suspend fun replace(db: HqFitDatabase, sessionId: Long, position: Int, exercise: ExerciseEntity) {
+        val rows = db.sessions().sets(sessionId).filter { it.position == position }.sortedBy { it.setIndex }
+        if (rows.none { it.done }) {
+            db.sessions().replaceExercise(sessionId, position, exercise.id, exercise.name)
+            return
+        }
+        val left = rows.filter { !it.done && it.setType != "warmup" }
+        rows.filter { !it.done }.forEach { db.sessions().deleteSet(it.id) }
+        if (left.isEmpty()) return
+        db.sessions().shiftAfter(sessionId, position)
+        db.sessions().insertSets(
+            left.mapIndexed { i, r ->
+                r.copy(id = 0, position = position + 1, setIndex = i + 1, exerciseId = exercise.id, exerciseName = exercise.name, weightKg = null, reps = null, done = false, doneAtMs = null, rpe = null, note = "")
+            },
+        )
+    }
 
     enum class Where { BEFORE, AFTER, SUPERSET }
 

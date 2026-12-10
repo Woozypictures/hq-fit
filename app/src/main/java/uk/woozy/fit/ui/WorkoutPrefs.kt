@@ -14,6 +14,12 @@ object WorkoutPrefs {
     fun setStepKeys(c: Context, v: Boolean) = p(c).edit().putBoolean("step_keys", v).apply()
     fun autoRest(c: Context): Boolean = p(c).getBoolean("auto_rest", true)
     fun setAutoRest(c: Context, v: Boolean) = p(c).edit().putBoolean("auto_rest", v).apply()
+    /** Rest after the last set of an exercise when another follows (0 keeps the set's own rest). */
+    fun changeRest(c: Context): Int = p(c).getInt("change_rest", 150)
+    fun setChangeRest(c: Context, v: Int) = p(c).edit().putInt("change_rest", v).apply()
+    /** Offer RPE chips on the set you just ticked. */
+    fun askEffort(c: Context): Boolean = p(c).getBoolean("ask_effort", false)
+    fun setAskEffort(c: Context, v: Boolean) = p(c).edit().putBoolean("ask_effort", v).apply()
     /** 3-2-1 "Get ready" before the first set of a workout. On by default. */
     fun countdown(c: Context): Boolean = p(c).getBoolean("countdown", true)
     fun setCountdown(c: Context, v: Boolean) = p(c).edit().putBoolean("countdown", v).apply()

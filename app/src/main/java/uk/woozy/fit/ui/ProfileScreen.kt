@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.foundation.lazy.items
@@ -305,10 +306,20 @@ private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Mo
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
     val pic = img
     // Earned medals catch the light now and then on their own; the big one in the sheet follows the spin instead.
-    val glint = shine ?: if (m.earned) rememberGlint() else null
+    // Android 13 and newer: real metal, lit per pixel by a light that moves (see MedalMetal). Older phones get the
+    // painted glint instead.
+    val metal: Any? = remember { if (android.os.Build.VERSION.SDK_INT >= 33) MedalMetal.create() else null }
+    val phase = shine ?: if (metal != null) rememberDrift() else if (m.earned) rememberGlint() else null
+    val strength = if (m.earned) 1f else 0.45f
     if (pic != null) androidx.compose.foundation.Image(
         pic, contentDescription = m.name,
-        modifier = modifier.size(size).then(if (glint != null) Modifier.medalShine(glint, if (m.earned) 0.55f else 0.22f) else Modifier),
+        modifier = modifier.size(size).then(
+            when {
+                metal != null && phase != null && android.os.Build.VERSION.SDK_INT >= 33 -> Modifier.graphicsLayer { renderEffect = MedalMetal.effect(metal as android.graphics.RuntimeShader, this.size.width, this.size.height, phase(), strength) }
+                phase != null -> Modifier.medalShine({ val t = phase(); ((t + 0.4f) % 1.8f + 1.8f) % 1.8f - 0.4f }, if (m.earned) 0.55f else 0.22f)
+                else -> Modifier
+            },
+        ),
     )
     else Box(modifier.size(size).clip(CircleShape).background(c.track))
 }
@@ -551,7 +562,7 @@ private fun SpinMedal(m: Medal, size: androidx.compose.ui.unit.Dp) {
         MedalBadge(m, size, Modifier.graphicsLayer {
             scaleX = kotlin.math.abs(cos).coerceAtLeast(0.02f)
             alpha = if (cos < 0f) 0.75f else 1f
-        }, shine = { val t = idle() + angle.value / 220f; ((t + 0.4f) % 1.8f + 1.8f) % 1.8f - 0.4f })
+        }, shine = { idle() + angle.value / 220f })
     }
 }
 
@@ -665,3 +676,69 @@ private fun Modifier.medalShine(pos: () -> Float, strength: Float): Modifier = t
         drawRect(band(len * 0.16f, strength * 0.7f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
         drawRect(band(len * 0.035f, strength), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
     }
+
+
+/** A slow, endless drift of the light (phase 0 to 2 over 9 seconds, linear); still with reduce motion. */
+@Composable
+private fun rememberDrift(): () -> Float {
+    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
+    if (still) return { 0.3f }
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "drift").animateFloat(
+        0f, 2f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "phase",
+    )
+    return { t.value }
+}
+
+/**
+ * GymMane's metal medal, on the GPU (AGSL, Android 13+). The medal picture's own shading becomes a bump map; a
+ * gentle dome is added so the coin bulges; then each pixel is lit by a key light that circles with [turn], a
+ * studio of soft light strips seen in reflection, and a cool rim (Fresnel). Highlights take the metal's own colour,
+ * as real bronze, silver and gold do. [turn] is a phase: the lighting repeats every 2.
+ */
+@androidx.annotation.RequiresApi(33)
+private object MedalMetal {
+    private const val SRC = """
+uniform shader image;
+uniform float2 size;
+uniform float turn;
+uniform float strength;
+
+float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
+
+half4 main(float2 p) {
+    float4 s = image.eval(p);
+    if (s.a < 0.004) { return half4(s); }
+    float3 base = s.rgb / s.a;
+    float e = max(size.x / 140.0, 1.0);
+    float hl = lum(image.eval(p - float2(e, 0.0)).rgb);
+    float hr = lum(image.eval(p + float2(e, 0.0)).rgb);
+    float hu = lum(image.eval(p - float2(0.0, e)).rgb);
+    float hd = lum(image.eval(p + float2(0.0, e)).rgb);
+    float2 uv = (p / size) * 2.0 - 1.0;
+    float3 n = normalize(float3((hl - hr) * 2.4 - uv.x * 0.4, (hu - hd) * 2.4 - uv.y * 0.4, 1.0));
+    float a = turn * 3.14159265;
+    float3 l = normalize(float3(sin(a) * 0.9, -0.55, 0.75));
+    float3 v = float3(0.0, 0.0, 1.0);
+    float3 h = normalize(l + v);
+    float spec = pow(max(dot(n, h), 0.0), 46.0);
+    float diff = max(dot(n, l), 0.0);
+    float3 r = reflect(-v, n);
+    float env = smoothstep(0.55, 1.0, cos((r.x * 2.2 + r.y * 0.6) * 3.14159265 + a * 1.4));
+    float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
+    float3 tint = mix(base, float3(lum(base)), 0.15) * 0.65 + float3(0.35);
+    float3 col = base * (0.80 + 0.30 * diff) + tint * (spec * 1.25 + env * 0.42) * strength + float3(fres * 0.22 * strength);
+    col = clamp(col, 0.0, 1.0);
+    return half4(half3(col * s.a), half(s.a));
+}
+"""
+    fun create(): android.graphics.RuntimeShader = android.graphics.RuntimeShader(SRC)
+
+    fun effect(sh: android.graphics.RuntimeShader, w: Float, h: Float, turn: Float, strength: Float): androidx.compose.ui.graphics.RenderEffect {
+        sh.setFloatUniform("size", w, h)
+        sh.setFloatUniform("turn", turn)
+        sh.setFloatUniform("strength", strength)
+        return android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "image").asComposeRenderEffect()
+    }
+}

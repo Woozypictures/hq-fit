@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -244,6 +245,8 @@ fun ActiveWorkoutScreen(
     }
 
     var editing by remember { mutableStateOf<Editing?>(null) }
+    // The set just ticked, while its "how hard" chips are showing (setting).
+    var effortFor by remember { mutableStateOf<Long?>(null) }
     var confirmFinish by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var lastDeleted by remember { mutableStateOf<SetLogEntity?>(null) }
@@ -266,8 +269,22 @@ fun ActiveWorkoutScreen(
                     db.sessions().updateValues(set.id, set.weightKg ?: prev?.first, prev?.second ?: set.targetRepsMax ?: set.targetRepsMin)
                 }
                 db.sessions().updateDone(set.id, true, System.currentTimeMillis())
-                if (set.restSec > 0 && WorkoutPrefs.autoRest(context)) {
-                    restEnd = System.currentTimeMillis() + set.restSec * 1000L
+                if (WorkoutPrefs.askEffort(context) && set.setType != "warmup" && set.durationSec == null) effortFor = set.id
+                // How long to rest: none in the middle of a superset round (the partner comes next); at least the
+                // "before the next exercise" rest after an exercise's last set when another exercise follows.
+                val sg = set.supersetGroup
+                val roundOrder = if (sg != null) sets.filter { it.supersetGroup == sg }.map { it.position }.distinct().sorted() else emptyList()
+                val midRound = sg != null && set.position != roundOrder.last() &&
+                    sets.any { it.supersetGroup == sg && it.position > set.position && !it.done }
+                val lastHere = sets.none { it.id != set.id && !it.done && it.position == set.position }
+                val more = sets.any { it.id != set.id && !it.done && it.position > set.position }
+                val restFor = when {
+                    midRound -> 0
+                    lastHere && more && set.restSec > 0 -> maxOf(set.restSec, WorkoutPrefs.changeRest(context))
+                    else -> set.restSec
+                }
+                if (restFor > 0 && WorkoutPrefs.autoRest(context)) {
+                    restEnd = System.currentTimeMillis() + restFor * 1000L
                     if (Build.VERSION.SDK_INT >= 33 && !asked) {
                         asked = true
                         askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -294,8 +311,17 @@ fun ActiveWorkoutScreen(
         fun save(text: String) {
             editing = e.copy(buffer = text, fresh = false)
             scope.launch {
-                if (e.weight) db.sessions().updateValues(set.id, text.toDoubleOrNull(), set.reps)
-                else db.sessions().updateValues(set.id, set.weightKg, text.toDoubleOrNull()?.toInt())
+                val w = if (e.weight) text.toDoubleOrNull() else set.weightKg
+                val r = if (e.weight) set.reps else text.toDoubleOrNull()?.toInt()
+                db.sessions().updateValues(set.id, w, r)
+                // GymMane's carry: the later sets of this exercise follow the change while they are not done, are
+                // the same kind of set, and still hold the old value. A deliberate pyramid stops it at once.
+                val later = sets.filter { it.position == set.position && it.setIndex > set.setIndex }.sortedBy { it.setIndex }
+                for (s in later) {
+                    if (s.done || s.setType != set.setType) break
+                    if (e.weight) { if (s.weightKg != set.weightKg) break; db.sessions().updateValues(s.id, w, s.reps) }
+                    else { if (s.reps != set.reps) break; db.sessions().updateValues(s.id, s.weightKg, r) }
+                }
             }
         }
         val base = if (e.fresh) "" else e.buffer
@@ -388,10 +414,18 @@ fun ActiveWorkoutScreen(
         val ez = equipment[first.exerciseId].orEmpty().contains("ez", true) || first.exerciseName.contains("ez bar", true) || first.exerciseName.contains("ez-bar", true) || first.exerciseName.contains("preacher", true)
         val bar = if (ez) 10.0 else barKg
         val plates = if (!barbell) null else loadSet?.weightKg?.let { w -> uk.woozy.fit.model.Plates.perSide(w, bar)?.let { "Per side: ${uk.woozy.fit.model.Plates.label(it)} kg" } }
-        val warm: (() -> Unit)? = if (isDone || first.durationSec != null || group.any { it.setType == "warmup" }) null else ({
+        // One tap adds the ramp; once it is there (and none of it ticked) the same button takes it away again.
+        val warmUps = group.filter { it.setType == "warmup" }
+        val warmOn = warmUps.isNotEmpty()
+        val warm: (() -> Unit)? = if (isDone || first.durationSec != null || warmUps.any { it.done }) null else ({
             scope.launch {
-                val n = Sessions.addWarmups(db, sessionId, first.position, weightStep, if (barbell) bar else null)
-                toast = if (n > 0) "$n warm-up sets added" else "Set a working weight first"
+                if (warmOn) {
+                    warmUps.forEach { db.sessions().deleteSet(it.id) }
+                    toast = "Warm-up sets removed"
+                } else {
+                    val n = Sessions.addWarmups(db, sessionId, first.position, weightStep, if (barbell) bar else null)
+                    toast = if (n > 0) "$n warm-up sets added" else "Set a working weight first"
+                }
             }
         })
         val target = targets[first.exerciseId]
@@ -449,6 +483,9 @@ fun ActiveWorkoutScreen(
                 onMarkAll = { tick(view); scope.launch { lastMarked = markAllDone(db, group).takeIf { it.isNotEmpty() } } },
                 plates = plates,
                 onWarmup = warm,
+                warmOn = warmOn,
+                effortFor = effortFor,
+                onEffortClose = { effortFor = null },
                 nextLine = nextLine,
                 onUseTarget = useTarget,
                 onSettings = { settingsFor = first },
@@ -532,6 +569,18 @@ fun ActiveWorkoutScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         HqText("Rest ${clock(restLeft + 999)}", if (c.flat) 24.sp else 15.sp, FontWeight.Bold, c.onGradient, Modifier.weight(1f).tickable(role = Role.Button, onClickLabel = "Change rest") { restSheet = true }, letterSpacing = if (c.flat) (-0.5).sp else androidx.compose.ui.unit.TextUnit.Unspecified)
+                        // GymMane's dock: take 15 s off or add 15 s without opening anything.
+                        listOf(-15, 15).forEach { d ->
+                            HqText(
+                                if (d < 0) "-15" else "+15", 14.sp, FontWeight.SemiBold, c.onGradient,
+                                Modifier.clip(CircleShape).background(c.onGradient.copy(alpha = 0.14f)).tickable(role = Role.Button, onClickLabel = if (d < 0) "15 seconds less" else "15 seconds more") {
+                                    val nowMs = System.currentTimeMillis()
+                                    restEnd = (restEnd + d * 1000L).coerceIn(nowMs + 5_000L, nowMs + 600_000L)
+                                    RestTimer.start(context, restEnd, "Rest", extend = true)
+                                }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
                         HqText(
                             "Skip", 14.sp, FontWeight.SemiBold, c.onGradient,
                             Modifier.clip(CircleShape).tickable(role = Role.Button) { restEnd = 0; RestTimer.cancel(context) }.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -870,12 +919,16 @@ private fun ExerciseCard(
     showThumb: Boolean = true,
     plates: String? = null,
     onWarmup: (() -> Unit)? = null,
+    warmOn: Boolean = false,
     nextLine: String? = null,
     onUseTarget: (() -> Unit)? = null,
     onSettings: () -> Unit = {},
     onCopyPrevious: (SetLogEntity) -> Unit = {},
     onDuplicateSet: (SetLogEntity) -> Unit = {},
     onPlates: (() -> Unit)? = null,
+    /** The set showing its "how hard" chips, and how to close them. */
+    effortFor: Long? = null,
+    onEffortClose: () -> Unit = {},
 ) {
     val c = HqTheme.colors
     val first = group.first()
@@ -906,7 +959,7 @@ private fun ExerciseCard(
                 onReplace = { onPick(PickMode.REPLACE) },
                 onAdd = onPick, onInfo = onInfo, onMarkAll = onMarkAll,
                 onAddSet = onAddSet, onRemoveSet = if (group.size > 1 && first.durationSec == null) onDeleteLast else null,
-                onWarmup = onWarmup,
+                onWarmup = onWarmup, warmOn = warmOn,
             )
             if (first.durationSec != null) {
                 group.forEach { set -> TimedRow(set, onToggle) }
@@ -917,6 +970,7 @@ private fun ExerciseCard(
                     androidx.compose.runtime.key(set.id) {
                         val e = editing?.takeIf { it.setId == set.id }
                         var setMenu by remember { mutableStateOf(false) }
+                        var typeMenu by remember { mutableStateOf(false) }
                         // GymMane: swipe right to duplicate the set, left to delete it. Both undo from the toast; the row springs back.
                         val dismiss = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
                             when (v) {
@@ -959,7 +1013,18 @@ private fun ExerciseCard(
                                     current = set.id == currentId,
                                     divider = idx > 0,
                                     onPreviousClick = if (prevVals[set.exerciseId to set.setIndex]?.first != null) ({ onCopyPrevious(set) }) else null,
+                                    // The number is the set-type button, coloured by type (GymMane).
+                                    onNumberClick = { typeMenu = true },
+                                    numberColor = when (set.setType) { "warmup" -> c.carbs; "drop" -> c.fat; "failure" -> c.warn; else -> null },
                                 )
+                                uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
+                                    listOf("normal" to "Normal set", "warmup" to "Warm-up (W)", "drop" to "Drop set (D)", "failure" to "To failure (F)").forEach { (k, label) ->
+                                        uk.woozy.fit.designsystem.GlassDropdownItem(
+                                            text = { HqText(label, 15.sp, if (set.setType == k) FontWeight.SemiBold else FontWeight.Normal, if (set.setType == k) c.primary else c.ink) },
+                                            onClick = { typeMenu = false; onSetType(set, k) },
+                                        )
+                                    }
+                                }
                                 uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = setMenu, onDismissRequest = { setMenu = false }) {
                                     uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Duplicate set", 15.sp) }, onClick = { setMenu = false; onDuplicateSet(set) })
                                     if (group.size > 1) uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Delete set", 15.sp, color = c.warn) }, onClick = { setMenu = false; onDeleteSet(set) })
@@ -971,6 +1036,20 @@ private fun ExerciseCard(
                                     }
                                     uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Clear RPE", 15.sp) }, onClick = { setMenu = false; onSetRpe(set, null) })
                                 }
+                            }
+                        }
+                        // GymMane asks only about the set you just did: RPE chips under it, or ignore them.
+                        androidx.compose.animation.AnimatedVisibility(set.id == effortFor && set.done && set.rpe == null) {
+                            Row(Modifier.fillMaxWidth().padding(start = 52.dp, end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                HqText("How hard?", 12.sp, FontWeight.SemiBold, c.muted)
+                                listOf(6.0, 7.0, 8.0, 9.0, 10.0).forEach { r ->
+                                    Box(
+                                        Modifier.weight(1f).height(32.dp).clip(CircleShape).border(1.dp, c.primary.copy(alpha = 0.5f), CircleShape)
+                                            .tickable(role = Role.Button, onClickLabel = "RPE ${r.toInt()}") { onSetRpe(set, r); onEffortClose() },
+                                        contentAlignment = Alignment.Center,
+                                    ) { HqText(r.toInt().toString(), 13.sp, FontWeight.SemiBold, c.primary) }
+                                }
+                                Icon(Icons.Rounded.Close, contentDescription = "Not now", tint = c.muted, modifier = Modifier.size(32.dp).clip(CircleShape).tickable(role = Role.Button, onClick = onEffortClose).padding(6.dp))
                             }
                         }
                     }
@@ -1247,12 +1326,17 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
     LaunchedEffect(text) { results = db.exercises().searchFiltered(text.trim(), "", "") }
     // Replacing: same-muscle swaps first (GymMane), ones you have done before at the top, then same equipment.
     var swaps by remember { mutableStateOf(emptyList<ExerciseEntity>()) }
+    val pickCtx = LocalContext.current
     LaunchedEffect(swapFor) {
         val from = swapFor?.let { db.exercises().findById(it) } ?: return@LaunchedEffect
         val pool = db.exercises().similar(from.muscle, from.equipment, from.id, 40)
         val done = pool.filter { db.sessions().latestRow(it.id) != null }.map { it.id }.toSet()
-        swaps = pool.sortedByDescending { e -> (if (e.id in done) 2 else 0) + (if (e.equipment == from.equipment) 1 else 0) }
-            .distinctBy { it.name.trim().lowercase() }.take(8) // the library has a few same-named entries
+        val favs = Favourites.all(pickCtx)
+        // GymMane's ranking: same equipment you have here (8), favourites (4), done before (3), then library order.
+        swaps = pool.withIndex().sortedWith(compareByDescending<IndexedValue<ExerciseEntity>> { (_, e) ->
+            (if (e.equipment == from.equipment) 8 else 0) + (if (e.name in favs) 4 else 0) + (if (e.id in done) 3 else 0)
+        }.thenBy { it.index }).map { it.value }
+            .distinctBy { it.name.trim().lowercase() }.take(12) // the library has a few same-named entries
     }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1484,6 +1568,7 @@ private fun ExerciseIconRow(
     onAddSet: () -> Unit,
     onRemoveSet: (() -> Unit)?,
     onWarmup: (() -> Unit)? = null,
+    warmOn: Boolean = false,
 ) {
     val c = HqTheme.colors
     var addMenu by remember { mutableStateOf(false) }
@@ -1509,13 +1594,13 @@ private fun ExerciseIconRow(
             }
         }
         if (onRemoveSet != null) Tool(Icons.Rounded.Remove, "Remove last set", onClick = onRemoveSet)
-        if (onWarmup != null) Tool(Icons.Rounded.Whatshot, "Add warm-up sets", onClick = onWarmup)
+        if (onWarmup != null) Tool(Icons.Rounded.Whatshot, if (warmOn) "Remove warm-up sets" else "Add warm-up sets", onClick = onWarmup)
         Box {
             Tool(Icons.Rounded.MoreVert, "More options", onClick = { moreMenu = true })
             uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                 uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("How to do it", 15.sp) }, onClick = { moreMenu = false; onInfo() })
                 uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Settings for this exercise", 15.sp) }, onClick = { moreMenu = false; onSettings() })
-                if (onWarmup != null) uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Add warm-up sets", 15.sp) }, onClick = { moreMenu = false; onWarmup() })
+                if (onWarmup != null) uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText(if (warmOn) "Remove warm-up sets" else "Add warm-up sets", 15.sp) }, onClick = { moreMenu = false; onWarmup() })
                 uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Mark all complete", 15.sp) }, onClick = { moreMenu = false; onMarkAll() })
             }
         }

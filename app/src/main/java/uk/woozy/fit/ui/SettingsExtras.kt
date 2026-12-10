@@ -176,6 +176,8 @@ fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
     var auto by remember { mutableStateOf(WorkoutPrefs.autoRest(context)) }
     var stepKeys by remember { mutableStateOf(WorkoutPrefs.stepKeys(context)) }
     var countdown by remember { mutableStateOf(WorkoutPrefs.countdown(context)) }
+    var changeRest by remember { mutableStateOf(WorkoutPrefs.changeRest(context)) }
+    var askEffort by remember { mutableStateOf(WorkoutPrefs.askEffort(context)) }
     var bar by remember { mutableStateOf(WorkoutPrefs.barKg(context)) }
     var order by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -202,6 +204,15 @@ fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
         HqCard(Modifier.fillMaxWidth()) {
             Column {
                 Toggle("Start rest timer after each set", "Uses the rest time in the workout, or the exercise's own. Off means ticking a set starts nothing.", auto) { auto = it; WorkoutPrefs.setAutoRest(context, it) }
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqText("Rest before the next exercise", 16.sp, FontWeight.Medium)
+                    HqText("After the last set of an exercise, rest at least this long. In a superset the rest comes after the round.", 12.sp, color = c.muted)
+                    val opts = listOf(0, 90, 120, 150, 180)
+                    SegmentedChoice(
+                        opts.map { if (it == 0) "Same" else "${it / 60}:${"%02d".format(it % 60)}" }, opts.indexOf(changeRest).coerceAtLeast(0),
+                        onSelect = { changeRest = opts[it]; WorkoutPrefs.setChangeRest(context, changeRest) },
+                    )
+                }
             }
         }
         HqText("Tap the rest time during a workout to change it on the dial. Each exercise can have its own rest in Settings for this exercise.", 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
@@ -209,6 +220,7 @@ fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
         HqCard(Modifier.fillMaxWidth()) {
             Column {
                 Toggle("Countdown before starting", "3, 2, 1 before the first set of a workout. Tap it to start straight away.", countdown) { countdown = it; WorkoutPrefs.setCountdown(context, it) }
+                Toggle("Ask how hard each set was", "After you tick a set, tap RPE 6 to 10 under it, or ignore it. The next tick clears the question.", askEffort) { askEffort = it; WorkoutPrefs.setAskEffort(context, it) }
                 Toggle("Show - and + on the keypad", "Step the weight or reps up and down. Off keeps the keypad to numbers and Done.", stepKeys) { stepKeys = it; WorkoutPrefs.setStepKeys(context, it) }
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HqText("Weight step", 16.sp, FontWeight.Medium)

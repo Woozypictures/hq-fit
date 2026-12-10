@@ -491,6 +491,10 @@ fun SetRow(
     divider: Boolean = false,
     /** Tap last time's numbers to copy them into this set (GymMane's one-tap previous). */
     onPreviousClick: (() -> Unit)? = null,
+    /** Tap the set number to choose its kind (GymMane's set badge). */
+    onNumberClick: (() -> Unit)? = null,
+    /** Colour for the number when the set is a warm-up, drop or failure set. */
+    numberColor: Color? = null,
 ) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -520,7 +524,10 @@ fun SetRow(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        HqText(number, 15.sp, FontWeight.SemiBold, if (current && !done) c.primary else c.muted, Modifier.width(36.dp))
+        HqText(
+            number, 15.sp, FontWeight.Bold, numberColor ?: if (current && !done) c.primary else c.muted,
+            Modifier.width(36.dp).then(if (onNumberClick != null) Modifier.clip(RoundedCornerShape(8.dp)).tickable(role = Role.Button, onClickLabel = "Set type") { onNumberClick() }.padding(vertical = 10.dp) else Modifier),
+        )
         if (onPreviousClick != null && previous.isNotBlank() && !done) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 HqText(
