@@ -422,6 +422,6 @@ Not checked: anything on a real phone or tablet.
 - Checked: CI, diff read. Not checked on a device.
 
 ## To do
-- Flesh out Tools (Train): today it only has the plate maths and one-rep max. Ideas: warm-up calculator, rest timer, RPE chart, unit converter.
+- Flesh out Tools (Train). It has nine plain calculators (1RM, RPE load, Warm-up, Plates, Calories, Protein, Water, BMI, Body fat). Ideas: fill 1RM from your best logged set per lift, open Plates and Warm-up from inside a workout, save a result to targets (Calories, Protein, Water), add a rest timer and a kg/lb converter.
 - GymMane tidy for Home and Profile: eyebrow plus big date header with a streak chip; a "This week" card (volume, sets, records, days ring); section labels outside cards with a See all pill; 2-column stat tiles with small uppercase labels and small units.
 - Commit core/data/schemas/.../11.json before any further database change.
