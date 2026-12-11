@@ -494,3 +494,9 @@ Not checked: anything on a real phone or tablet.
 - Last section complete: Everfit's swipe to complete slider (drag the round button to the end). Unticked sets still ask first.
 - End screen: blue summary card (date and times, name, headline, minutes, sets, kg lifted, volume against last time), then one card with three matching sliders (How hard was it, Sleep last night, Energy), then records one line each with the value on the right, then Light session. It now has the edge fade like other pages.
 - Checked: CI green, diff read. Not checked on a device; no workout was started.
+
+## 11 Dec 2026 (afternoon): topo that reshapes, solid medals
+- Topo: back to one set of lines (two overlapping layers clashed). The contours are now recomputed about 20 times a second from a landscape that is warped over time (domain warp), while the heights the lines are drawn at creep upwards, so lines bend, swell, split and join. Still with reduce motion. HQ (GlassNav copy) and the desktop (one canvas, paused when the tab is hidden) match. Desktop frames were checked headless at 0, 6 and 12 s: the shapes change.
+- Medals: drawn as solid coins (Coin in ProfileScreen). The body is the medal's own outline stacked along its axis in darker metal, with a lighter middle like a rolled rim, so hexagonal medals get a hexagonal edge. The face sits on the near end; past 90 degrees you see the back. The big medal rests turned 18 degrees and sways slowly; the small ones in Profile and Medals sit at 16 degrees so the edge shows. The old detached rim bar is gone.
+- Audit of the three dashboards in the DASHBOARD project: claude/reels-audit-11-dec.md.
+- Checked: CI, diff read. Not checked on a device.
