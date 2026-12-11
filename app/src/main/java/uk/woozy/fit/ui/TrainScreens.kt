@@ -153,7 +153,7 @@ fun TrainScreen(
             FocusCard(
                 eyebrow = "Up next \u00b7 $whenTxt" + if (deload) " \u00b7 Deload week" else "",
                 title = next.templateName, caption = null,
-                button = if (d == today) "Start workout" else "View workout",
+                button = "View workout",
                 onClick = { onOpen(next.id) },
                 modifier = Modifier.fillMaxWidth().riseIn("train:next", 0).scrollAway(),
             )

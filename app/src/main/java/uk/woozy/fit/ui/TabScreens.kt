@@ -353,7 +353,8 @@ fun ProgressScreen(
                                         while (!w.isBefore(d.heatStart) && (0..6).any { w.plusDays(it.toLong()) in trainedDays }) { streak++; w = w.minusWeeks(1) }
                                         Row(Modifier.fillMaxWidth()) {
                                             HqText(if (streak == 1) "1-week streak" else "$streak-week streak", 14.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                                            HqText("${trainedDays.size} days trained", 13.sp, color = c.muted)
+                                            val from = if (year) d.heatStart else d.heatStart.plusWeeks(40)
+                                            HqText("${trainedDays.count { !it.isBefore(from) }} days trained", 13.sp, color = c.muted)
                                         }
                                     }
                                 }

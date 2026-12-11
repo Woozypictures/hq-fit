@@ -281,7 +281,7 @@ fun TodayScreen(
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SectionLabel("Water")
                                     // GymMane's number style: the figure big, its unit and target small beside it.
-                                    BigWithUnit(formatOne(waterMl / 1000.0), "/ ${formatOne(targets.waterMl / 1000.0)} L")
+                                    BigWithUnit(if (waterMl < 1000) "$waterMl" else formatOne(waterMl / 1000.0), if (waterMl < 1000) "ml / ${formatOne(targets.waterMl / 1000.0)} L" else "/ ${formatOne(targets.waterMl / 1000.0)} L")
                                     Segments((waterMl.toFloat() / targets.waterMl.coerceAtLeast(1)).coerceIn(0f, 1f), c.carbs)
                                     WaterButtons(waterMl > 0, targets.waterGlassMl, onAddWater, onUndoWater)
                                 }

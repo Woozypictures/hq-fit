@@ -460,7 +460,7 @@ private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose:
                         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                             RecapNum(s.monthWorkouts.toString(), if (s.monthWorkouts == 1) "workout" else "workouts")
                             RecapNum(formatWhole(s.monthMinutes / 60.0), if (s.monthMinutes in 1..89) "hour" else "hours")
-                            RecapNum(kgShort(s.monthKg), "kg")
+                            RecapNum(kgShort(s.monthKg), if (s.monthKg >= 10_000) "lifted" else "kg")
                         }
                     }
                 }

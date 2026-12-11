@@ -506,3 +506,11 @@ Not checked: anything on a real phone or tablet.
 - Small medals are GymMane's renders shown as they are (the metal shader and glint on them are gone).
 - Lag: the topo was rebuilt on the main thread 20 times a second and HWUI had to tessellate a new path each time. It is now drawn into an alpha bitmap on a background thread (15 a second, three buffers) and the main thread draws one image. HQ has the same (GlassNav).
 - Checked: CI green. Not checked on a device; the shader has never been seen running.
+
+## 11 Dec 2026, late: Flow 2 audit fixes
+- Recap: tonnage over 10 t is labelled "lifted", not "kg".
+- Profile consistency: "days trained" now counts only the 12 weeks or 12 months on show.
+- Train focus card always says "View workout" (it opens the preview).
+- Home water card shows ml under 1 L (250 ml no longer reads 0.3 L).
+- Checked: CI build, diff read. Not checked on a device.
+- Still open from the audit (AUDIT_PARITY.md, not committed): Flow 1 top fixes, Flow 2 rows 5, 7, 8, 12, 14, 18, 32.
