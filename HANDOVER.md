@@ -478,3 +478,19 @@ Not checked: anything on a real phone or tablet.
 - Hold a tab for shortcuts in a bubble over it: Home (Add water, Weigh in), Train (Today's workout or Back to workout, Exercises, History), Diary (Add food, Scan barcode, Quick add), Profile (Medals, Settings). A drag along the pill is ignored while the bubble is open. Shortcuts are also TalkBack actions.
 - Add food: the search box (with the scanner) now sits at the bottom, above the keyboard. Results keep their order (best match at the top of the list, not reversed as the plan suggested).
 - Checked: CI green, diff read. Not checked on a device; the test checklist is in the plan doc.
+
+## 11 Dec 2026: feedback from a real workout (10 Dec)
+- Home: the energy switch now changes the first ring (Consumed, or Remaining/Over); the third ring is the goal. The streak pill opens the training calendar. The focus card title is the name as written in real bold (Google Sans has no extra bold, so the forced weight looked smeared); the same fix on the Home date, medal count and tool results.
+- Tabs: the small top bar is one per page (keyed by route), so Diary's title no longer slides out over Profile. No edge fade on Profile (its banner is full bleed).
+- Topo: two layers now, drifting opposite ways over 30 s, the second fading in and out, so the lines visibly move. Desktop matches (two fixed layers, CSS). Still with reduce motion.
+- Workout header: the clock big with a live dot, section dots, sets line, and a lock button. The menu (finish, lock, light session, discard) is gone: Finish workout and Discard sit at the foot of every exercise page, Light session moved to the end screen.
+- Exercise card (GymMane): name (tap for how to), Swap chip, one menu (How to do it, History, Add or Edit note, Add exercise after, Add as superset, Exercise settings, Mark all done). The Target line is gone (the goal is the faint reps). Under the sets, dashed Add set and Add warm-up / Remove warm-up; the fire, plus and minus icons are gone.
+- Set rows no longer swipe (a page swipe kept copying or deleting sets). Tap the set number or hold the row: Normal, Warm-up, Drop set, To failure, Copy set, Delete set. Deleting closes the number gap; Undo reopens it.
+- One toast for the whole workout, at the bottom, with Undo for delete, copy, warm-ups added or removed and mark all done. GlassToast is now the solid panel the menus use (card colour, light rim), in HQ and the desktop too.
+- Menus: the shadow was cut off at the popup's edge (the band under the menu). The popup now carries clear space round the panel.
+- How-to sheet: drawing, name, Works, Also, Equipment, note, steps (first four, then Show all). Stats, chart, history and similar exercises are gone from it. The drawings were solid black because their paths need even-odd fill (as GymMane draws them); fixed.
+- Exercise history page: record (heaviest set, estimated max, small trend line), goal, next target, then one line per workout (tap for its sets), six shown then Show all.
+- Rest notification: title "Next: Romanian deadlift, dumbbells", load under it ("50 kg × 10"); Rest over reads the same.
+- Last section complete: Everfit's swipe to complete slider (drag the round button to the end). Unticked sets still ask first.
+- End screen: blue summary card (date and times, name, headline, minutes, sets, kg lifted, volume against last time), then one card with three matching sliders (How hard was it, Sleep last night, Energy), then records one line each with the value on the right, then Light session. It now has the edge fade like other pages.
+- Checked: CI green, diff read. Not checked on a device; no workout was started.
