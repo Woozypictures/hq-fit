@@ -55,9 +55,9 @@ object RestTimer {
         )
         val n = NotificationCompat.Builder(c, CHANNEL_COUNT)
             .setSmallIcon(R.drawable.ic_notify)
-            // Short on purpose: the countdown, then the next exercise and its load on one line.
-            .setContentTitle("Rest")
-            .setContentText(listOfNotNull(title.takeIf { it.isNotBlank() && it != "Rest" }, nextLine).joinToString(", ").ifEmpty { null })
+            // Short on purpose: what is next as the title, its load under it; the countdown runs on the right.
+            .setContentTitle(title.takeIf { it.isNotBlank() && it != "Rest" }?.let { "Next: ${short(it)}" } ?: "Rest")
+            .setContentText(nextLine)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .addAction(0, "+15s", action(c, "add"))
             .addAction(0, "Skip rest", action(c, "skip"))
@@ -73,6 +73,12 @@ object RestTimer {
         nm.cancel(ID_DONE)
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endMs, alarmIntent(c))
+    }
+
+    /** "Romanian Deadlift With Dumbbells" reads as "Romanian deadlift, dumbbells": sentence case, short acronyms kept. */
+    internal fun short(name: String): String {
+        val words = name.trim().replace(Regex("\\s+[Ww]ith\\s+"), ", ").split(' ')
+        return words.mapIndexed { i, w -> if (w.length in 2..3 && w.all { it.isUpperCase() }) w else if (i == 0) w.lowercase().replaceFirstChar { it.uppercase() } else w.lowercase() }.joinToString(" ")
     }
 
     fun cancel(c: Context) {
@@ -95,7 +101,7 @@ object RestTimer {
         val n = NotificationCompat.Builder(c, CHANNEL_DONE)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle("Rest over")
-            .setContentText(listOfNotNull(prefs(c).getString("ex", null)?.takeIf { it.isNotBlank() && it != "Rest" }, prefs(c).getString("next", null)).joinToString(", ").ifEmpty { null })
+            .setContentText(listOfNotNull(prefs(c).getString("ex", null)?.takeIf { it.isNotBlank() && it != "Rest" }?.let { short(it) }, prefs(c).getString("next", null)).joinToString(" \u00b7 ").ifEmpty { null })
             .setAutoCancel(true)
             .setTimeoutAfter(15_000)
             .setContentIntent(open)

@@ -42,6 +42,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import uk.woozy.fit.designsystem.pressable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
@@ -184,10 +185,13 @@ fun TodayScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 HqText("TODAY", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.14.em)
-                HqText(today.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)), 28.sp, FontWeight.ExtraBold, maxLines = 1, letterSpacing = (-0.6).sp)
+                HqText(today.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)), 28.sp, FontWeight.Bold, maxLines = 1, letterSpacing = (-0.6).sp)
             }
+            // The streak (weeks in a row with a workout) opens the training calendar, where those weeks are.
             Row(
-                Modifier.clip(androidx.compose.foundation.shape.CircleShape).background(c.card).padding(horizontal = 14.dp, vertical = 10.dp),
+                Modifier.pressable { onWeek() }.clip(androidx.compose.foundation.shape.CircleShape).background(c.card)
+                    .semantics(mergeDescendants = true) { contentDescription = "$streak week streak, open training calendar" }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Rounded.LocalFireDepartment, contentDescription = null, tint = if (streak > 0) c.fat else c.muted, modifier = Modifier.size(18.dp))
@@ -251,11 +255,14 @@ fun TodayScreen(
                                     uk.woozy.fit.designsystem.ConsumedRemainingToggle(Modifier.width(200.dp))
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                    EnergyRing("Consumed", formatWhole(uk.woozy.fit.designsystem.countUp(eaten)), (eaten / target).toFloat().coerceIn(0f, 1f), c.primary)
+                                    // The switch decides the first ring: what you have eaten, or what is left (or over).
+                                    // The last ring is the day's goal, so the two never say the same thing.
+                                    val left = target - eaten
+                                    if (!uk.woozy.fit.designsystem.MacroMode.remaining) EnergyRing("Consumed", formatWhole(uk.woozy.fit.designsystem.countUp(eaten)), (eaten / target).toFloat().coerceIn(0f, 1f), c.primary)
+                                    else EnergyRing(if (left < 0) "Over" else "Remaining", formatWhole(uk.woozy.fit.designsystem.countUp(kotlin.math.abs(left))), if (left < 0) 1f else (left / target).toFloat().coerceIn(0f, 1f), if (left < 0) c.warn else c.primary)
                                     // Like HQ: the burned ring is full once there is a reading, and empty without one.
                                     EnergyRing("Active", burnedKcal?.let { formatWhole(uk.woozy.fit.designsystem.countUp(it)) } ?: "-", if ((burnedKcal ?: 0.0) > 0) 1f else 0f, c.protein)
-                                    val left = target - eaten
-                                    EnergyRing(if (left < 0) "Over" else "Remaining", formatWhole(uk.woozy.fit.designsystem.countUp(kotlin.math.abs(left))), (left / target).toFloat().coerceIn(0f, 1f), c.fat)
+                                    EnergyRing("Goal", formatWhole(target), 1f, c.fat)
                                 }
                                 uk.woozy.fit.designsystem.MacroBar("Protein", proteinG, targets.proteinG.toDouble(), "g", c.protein)
                                 uk.woozy.fit.designsystem.MacroBar("Net carbs", netCarbsG, targets.netCarbsG.toDouble(), "g", c.carbs)

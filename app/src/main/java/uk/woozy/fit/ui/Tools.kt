@@ -163,7 +163,7 @@ private fun ResultCard(big: String, small: String) {
     HqCard(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             HqText("RESULT", 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.16.em)
-            RollingNumber(big, 40.sp, FontWeight.ExtraBold)
+            RollingNumber(big, 40.sp, FontWeight.Bold)
             HqText(small, 14.sp, color = c.muted, textAlign = TextAlign.Center)
         }
     }

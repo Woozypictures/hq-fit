@@ -300,6 +300,12 @@ fun BoxScope.TabTopBar(title: String, scroll: androidx.compose.foundation.Scroll
 /** The bar itself: solid page colour behind the clock and title, then a short soft fade below. */
 @Composable
 fun BoxScope.TabTopBarHost(bar: TabBarState, route: String?) {
+    // One bar per page: on a tab change the old page's bar goes at once instead of sliding out over the new page.
+    androidx.compose.runtime.key(route) { TabTopBarFor(bar, route) }
+}
+
+@Composable
+private fun BoxScope.TabTopBarFor(bar: TabBarState, route: String?) {
     val c = HqTheme.colors
     val entry = route?.let { bar.entries[it] }
     // Keeps the last title while the bar slides away.
@@ -383,7 +389,9 @@ fun FocusCard(eyebrow: String, title: String, caption: String?, button: String?,
             Column(Modifier.fillMaxWidth().padding(22.dp)) {
                 HqText(eyebrow.uppercase(java.util.Locale.UK), 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.75f), letterSpacing = 0.14.em, maxLines = 1)
                 Spacer(Modifier.height(8.dp))
-                if (titleBig) HqText(title.uppercase(java.util.Locale.UK), 32.sp, FontWeight.ExtraBold, c.onGradient, maxLines = 2, letterSpacing = (-0.5).sp, modifier = Modifier.padding(end = 72.dp))
+                // Google Sans has no extra bold, so a forced heavy weight came out smeared. The name as you wrote it, in
+                // the real bold, reads cleaner.
+                if (titleBig) HqText(title, 28.sp, FontWeight.Bold, c.onGradient, maxLines = 2, letterSpacing = (-0.3).sp, modifier = Modifier.padding(end = 72.dp))
                 else HqText(title, 18.sp, FontWeight.SemiBold, c.onGradient, modifier = Modifier.padding(end = 72.dp))
                 if (!caption.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))

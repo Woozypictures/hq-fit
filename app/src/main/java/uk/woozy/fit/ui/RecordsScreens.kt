@@ -22,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -97,13 +98,15 @@ fun RecordsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
     }
 }
 
-/** Every finished set of one lift, newest workout first. */
+/**
+ * One lift's page, laid out like GymMane's: the record with a small trend line, the next target, then the last few
+ * workouts as one line each (tap one to see its sets). Nothing else, so it reads at a glance.
+ */
 @Composable
 fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Unit) {
     val c = HqTheme.colors
     val name by produceState("") { value = db.exercises().findById(exerciseId)?.name.orEmpty() }
     val history by produceState(emptyList<HistoryRow>(), exerciseId) { value = db.sessions().exerciseHistory(exerciseId) }
-    // Everfit-style: newest first, each session with its workout name, estimated 1RM and volume.
     val bySession = remember(history) { history.groupBy { it.sessionId }.values.toList() }
     val context = androidx.compose.ui.platform.LocalContext.current
     var prefsTick by remember { mutableStateOf(0) }
@@ -113,71 +116,101 @@ fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Uni
         value = uk.woozy.fit.data.db.Coach.next(db, exerciseId, row?.targetRepsMin, row?.targetRepsMax, WorkoutPrefs.weightStep(context))
     }
     if (settingsOpen) ExerciseSettingsSheet(db, exerciseId, name, row?.targetRepsMin, row?.targetRepsMax) { settingsOpen = false; prefsTick++ }
-    var range by remember { mutableStateOf(HistoryRange.MONTHS_2) }
-    val cutoff = remember(range) { range.days?.let { System.currentTimeMillis() - it * 86_400_000L } ?: Long.MIN_VALUE }
-    // Memoised: only rebuilt when the sets or the range change, not on every recomposition.
-    val chart = remember(bySession, cutoff) {
-        bySession.filter { it.first().startedMs >= cutoff }.map { s -> DayValue(s.first().startedMs / 86_400_000.0, s.maxOf { it.weightKg }) }
-    }
+    val lifts = remember(history) { history.filter { it.weightKg > 0 && it.reps > 0 } }
+    // Best estimated one-rep max per workout, oldest first, for the trend line.
+    val trend = remember(bySession) { bySession.reversed().mapNotNull { s -> s.filter { it.weightKg > 0 && it.reps > 0 }.maxOfOrNull { Strength.e1rm(SetPoint(it.weightKg, it.reps)) } } }
+    var showAll by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf<Long?>(null) }
+    @Composable fun Label(t: String) = HqText(t, 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, maxLines = 1)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { BackBar(name.ifEmpty { "History" }, onBack) }
-        // Lazy: one item per workout, so six months of sessions scroll without building them all.
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
-            item(key = "next") {
-            HqCard(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        HqText("NEXT TIME", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp)
-                        HqText(next?.let { uk.woozy.fit.model.Progression.label(it) } ?: "No target yet", 20.sp, FontWeight.Bold)
-                        next?.let { HqText(it.why, 13.sp, color = c.primary) }
+            if (lifts.isNotEmpty()) item(key = "record") {
+                val best = lifts.maxWith(compareBy<HistoryRow> { it.weightKg }.thenBy { it.reps })
+                val e1 = lifts.maxOf { Strength.e1rm(SetPoint(it.weightKg, it.reps)) }
+                HqCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Label("PERSONAL RECORD")
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            HqText("${NumberEntry.format(best.weightKg)} kg \u00d7 ${best.reps}", 28.sp, FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 1)
+                            HqText("Max ${uk.woozy.fit.designsystem.formatWhole(e1)} kg", 13.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
+                        }
+                        if (trend.size >= 3) Trend(trend, c.primary, Modifier.fillMaxWidth().height(64.dp).padding(top = 10.dp))
                     }
-                    HqText("Settings", 14.sp, FontWeight.SemiBold, c.primary, Modifier.tickable(role = Role.Button) { settingsOpen = true }.padding(8.dp))
                 }
             }
+            if (lifts.isNotEmpty()) item(key = "goal") { ExerciseGoalRow(name, lifts.maxOf { it.weightKg }) }
+            item(key = "next") {
+                HqCard(Modifier.fillMaxWidth(), onClick = { settingsOpen = true }) {
+                    Row(Modifier.fillMaxWidth().padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Label("NEXT TIME")
+                            HqText(next?.let { uk.woozy.fit.model.Progression.label(it) } ?: "No target yet", 20.sp, FontWeight.Bold)
+                        }
+                        HqText("Settings", 14.sp, FontWeight.SemiBold, c.primary)
+                    }
+                }
             }
             if (bySession.isEmpty()) {
                 item(key = "empty") { EmptyCard("No history yet", "It appears after your first workout with this exercise.", emoji = "\uD83D\uDCC8") }
             } else {
-                item(key = "chart") {
-                HqCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HqText("Heaviest set per workout", 15.sp, FontWeight.Medium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HistoryRange.entries.forEach { r ->
-                                val on = r == range
-                                HqText(r.label, 13.sp, if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) c.primary else c.muted,
-                                    modifier = Modifier.tickable(role = Role.Button) { range = r }.padding(horizontal = 6.dp, vertical = 8.dp))
+                item(key = "h") { HqText("History", 17.sp, FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
+                val shown = if (showAll) bySession else bySession.take(6)
+                item(key = "list") {
+                    HqCard(Modifier.fillMaxWidth()) {
+                        shown.forEachIndexed { i, sets ->
+                            val first = sets.first()
+                            val top = sets.maxWith(compareBy<HistoryRow> { it.weightKg }.thenBy { it.reps })
+                            val vol = Strength.volume(sets.map { SetPoint(it.weightKg, it.reps) })
+                            if (i > 0) androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
+                            Column(Modifier.fillMaxWidth().tickable(role = Role.Button, onClickLabel = "Show sets") { open = if (open == first.sessionId) null else first.sessionId }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        HqText(shortFmt.format(Instant.ofEpochMilli(first.startedMs)), 15.sp, FontWeight.SemiBold)
+                                        HqText("${sets.size} set${if (sets.size == 1) "" else "s"}", 12.sp, color = c.muted)
+                                    }
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        HqText("${NumberEntry.format(top.weightKg)} kg \u00d7 ${top.reps}", 16.sp, FontWeight.Bold)
+                                        if (vol > 0) HqText("${uk.woozy.fit.designsystem.formatWhole(vol)} kg moved", 12.sp, color = c.muted)
+                                    }
+                                }
+                                androidx.compose.animation.AnimatedVisibility(open == first.sessionId) {
+                                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        sets.forEach { st ->
+                                            Row {
+                                                HqText("Set ${st.setIndex}", 14.sp, color = c.muted, modifier = Modifier.weight(1f))
+                                                HqText("${NumberEntry.format(st.weightKg)} kg \u00d7 ${st.reps}", 14.sp)
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
-                        if (chart.isEmpty()) HqText("Nothing in this period.", 13.sp, color = c.muted)
-                        else LineChart(chart, goal = null, unit = "kg")
-                    }
-                }
-                }
-            }
-            items(bySession.size, key = { bySession[it].first().sessionId }) { idx ->
-                val sets = bySession[idx]
-                val first = sets.first()
-                val points = sets.map { SetPoint(it.weightKg, it.reps) }
-                val e1rm = points.maxOf { Strength.e1rm(it) }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel(dateFmt.format(Instant.ofEpochMilli(first.startedMs)) + if (first.sessionName.isNotBlank()) "  ·  ${first.sessionName}" else "")
-                HqCard(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        HqText("1RM est. ${NumberEntry.format(Math.round(e1rm * 10) / 10.0)} kg", 13.sp, color = c.muted)
-                        HqText("Volume ${NumberEntry.format(Math.round(Strength.volume(points)).toDouble())} kg", 13.sp, color = c.muted)
-                    }
-                    sets.forEach { s ->
-                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            HqText("Set ${s.setIndex}", 14.sp, color = c.muted, modifier = Modifier.weight(1f))
-                            HqText("${NumberEntry.format(s.weightKg)} kg x ${s.reps}", 16.sp, FontWeight.Medium)
+                        if (bySession.size > 6 && !showAll) {
+                            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(0.5.dp).background(c.hairline))
+                            HqText("Show all ${bySession.size}", 14.sp, FontWeight.SemiBold, c.primary, Modifier.fillMaxWidth().tickable(role = Role.Button) { showAll = true }.padding(16.dp))
                         }
                     }
-                }
                 }
             }
         }
     }
 }
 
-private enum class HistoryRange(val label: String, val days: Long?) { MONTH_1("1 month", 31), MONTHS_2("2 months", 62), MONTHS_6("6 months", 183), ALL("All", null) }
+private val shortFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK).withZone(ZoneId.systemDefault())
+
+/** A quiet trend line with a soft fill under it and a dot on the latest value (GymMane's small chart). */
+@Composable
+internal fun Trend(values: List<Double>, color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        if (values.size < 2) return@Canvas
+        val lo = values.min(); val hi = values.max(); val span = (hi - lo).takeIf { it > 0 } ?: 1.0
+        val r = 3.dp.toPx()
+        fun pt(i: Int) = androidx.compose.ui.geometry.Offset(r + (size.width - 2 * r) * i / (values.size - 1), r + (size.height - 2 * r) * (1 - ((values[i] - lo) / span).toFloat()))
+        val line = androidx.compose.ui.graphics.Path().apply { values.indices.forEach { i -> val p = pt(i); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) } }
+        val fill = androidx.compose.ui.graphics.Path().apply { addPath(line); lineTo(pt(values.lastIndex).x, size.height); lineTo(pt(0).x, size.height); close() }
+        drawPath(fill, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(color.copy(alpha = 0.18f), color.copy(alpha = 0f))))
+        drawPath(line, color, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(color, r, pt(values.lastIndex))
+    }
+}

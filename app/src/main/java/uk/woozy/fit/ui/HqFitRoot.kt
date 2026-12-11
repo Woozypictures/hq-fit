@@ -412,9 +412,9 @@ fun HqFitRoot(
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
         androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar, LocalTabScrolls provides tabScrolls) {
         NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize()
-            // Pages that open with a full-bleed coloured header (a workout, its preview and summary) keep their top
+            // Pages that open with a full-bleed coloured header (Profile, a workout and its preview) keep their top
             // edge; every other page fades out under the clock.
-            .topEdgeFade(listOf(Routes.PREVIEW, Routes.WORKOUT, Routes.SUMMARY).none { route?.startsWith(it) == true })
+            .topEdgeFade(route != Routes.PROFILE && listOf(Routes.PREVIEW, Routes.WORKOUT).none { route?.startsWith(it) == true })
             .nestedScroll(titleCollapse.connection),
             // Tabs slide towards the side you moved to, with a spring and a fade; pages push in from the right and
             // drop back to the right when you go back.

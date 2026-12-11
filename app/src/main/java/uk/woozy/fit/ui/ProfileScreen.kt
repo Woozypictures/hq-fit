@@ -357,7 +357,7 @@ fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
                     }
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.Bottom) {
-                            uk.woozy.fit.designsystem.RollingNumber("${won.size}", 30.sp, FontWeight.ExtraBold)
+                            uk.woozy.fit.designsystem.RollingNumber("${won.size}", 30.sp, FontWeight.Bold)
                             HqText(" / ${medals.size}", 17.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.padding(bottom = 4.dp))
                         }
                         HqText("EARNED", 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = androidx.compose.ui.unit.TextUnit(0.14f, androidx.compose.ui.unit.TextUnitType.Em))

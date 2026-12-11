@@ -105,9 +105,9 @@ fun ExerciseHero(name: String, onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 /**
- * The exercise page, all in one sheet (GymMane style): pictures, main muscle and equipment, your note, the next
- * target with its settings, how to do it as numbered steps, what it works and why, your recent history and
- * similar exercises (tap one to look at it here). Opens from a workout's picture or ⋮ menu and from the library.
+ * How to do an exercise (GymMane's preview): the moving drawing, the name, what it works and the equipment in one
+ * row, your note, then the steps. Records, history and the next target live on the exercise's history page, so this
+ * stays short. Opens from a workout's picture or menu and from the library.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,32 +117,15 @@ fun ExerciseDetailSheet(
     onDismiss: () -> Unit,
     note: String? = null,
     onEditNote: (() -> Unit)? = null,
-    repsMin: Int? = null,
-    repsMax: Int? = null,
-    /** Timed sets (cardio, stretches) have no weight target, so NEXT is left out. */
-    timed: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") repsMin: Int? = null,
+    @Suppress("UNUSED_PARAMETER") repsMax: Int? = null,
+    @Suppress("UNUSED_PARAMETER") timed: Boolean = false,
 ) {
     val c = HqTheme.colors
     val context = LocalContext.current
-    var current by androidx.compose.runtime.saveable.rememberSaveable(name) { androidx.compose.runtime.mutableStateOf(name) }
-    val isOwn = current == name
-    val id = rememberImageId(current)
-    val entity by produceState<uk.woozy.fit.data.db.ExerciseEntity?>(null, current) { value = db.exercises().findByName(current) }
-    var settingsOpen by remember { androidx.compose.runtime.mutableStateOf(false) }
-    var tick by remember { androidx.compose.runtime.mutableStateOf(0) }
-    val next by produceState<uk.woozy.fit.model.Progression.Target?>(null, entity, tick) {
-        val e = entity ?: return@produceState
-        value = uk.woozy.fit.data.db.Coach.next(db, e.id, if (isOwn) repsMin else null, if (isOwn) repsMax else null, WorkoutPrefs.weightStep(context))
-    }
-    val history by produceState(emptyList<List<uk.woozy.fit.data.db.HistoryRow>>(), entity) {
-        val e = entity ?: return@produceState
-        value = db.sessions().exerciseHistory(e.id).groupBy { it.sessionId }.values.take(5).toList()
-    }
-    val similar by produceState(emptyList<uk.woozy.fit.data.db.ExerciseEntity>(), entity) {
-        val e = entity ?: return@produceState
-        value = if (e.muscle.isBlank()) emptyList() else db.exercises().similar(e.muscle, e.equipment, e.id, 5)
-    }
-    @Composable fun Label(t: String) = HqText(t, 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.06.em)
+    val id = rememberImageId(name)
+    val entity by produceState<uk.woozy.fit.data.db.ExerciseEntity?>(null, name) { value = db.exercises().findByName(name) }
+    @Composable fun Label(t: String) = HqText(t, 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.1.em, maxLines = 1)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -150,150 +133,67 @@ fun ExerciseDetailSheet(
     ) {
         Column(
             Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            if (!isOwn) HqText("\u2190 Back to $name", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(RoundedCornerShape(12.dp)).tickable { current = name }.padding(vertical = 4.dp))
-            HqText(current, 22.sp, FontWeight.Bold, maxLines = 3)
-            // The moving line drawing when there is one (GymMane's style); the photos otherwise.
-            if (ExerciseArt.has(context, current)) {
-                Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(20.dp)).background(c.track.copy(alpha = 0.55f))) {
-                    ExerciseArtView(current, Modifier.fillMaxSize().padding(16.dp), live = true)
+            // The moving line drawing when there is one; the two photos otherwise.
+            if (ExerciseArt.has(context, name)) {
+                Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(20.dp)).background(c.track.copy(alpha = 0.55f))) {
+                    ExerciseArtView(name, Modifier.fillMaxSize().padding(20.dp), live = true)
                 }
             } else if (id != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExerciseMedia.urls(id).forEach { url ->
                         Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(c.track)) {
-                            AsyncImage(model = url, contentDescription = "$current, start and end position", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+                            AsyncImage(model = url, contentDescription = "$name, start and end position", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
                         }
                     }
                 }
             }
+            HqText(name, 22.sp, FontWeight.Bold, maxLines = 3)
             val e = entity
-            if (e != null && (e.muscle.isNotBlank() || e.equipment.isNotBlank())) Row(Modifier.fillMaxWidth()) {
-                if (e.muscle.isNotBlank()) Column(Modifier.weight(1f)) { Label("MAIN MUSCLE"); HqText(e.muscle.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium) }
-                if (e.equipment.isNotBlank()) Column(Modifier.weight(1f)) { Label("EQUIPMENT"); HqText(e.equipment.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium) }
-            }
             if (e != null) {
-                val shares = rememberShares(current, e.muscle)
-                if (shares.isNotEmpty()) {
-                    BodyMap(shares, c.primary, Modifier.fillMaxWidth().aspectRatio(1.6f))
-                    val helpers = shares.filter { it.value < 1f }.keys.mapNotNull { uk.woozy.fit.data.Muscles.NAMES[it] }
-                    if (helpers.isNotEmpty()) Column { Label("ALSO WORKS"); HqText(helpers.joinToString(", "), 15.sp, FontWeight.Medium) }
+                val shares = rememberShares(name, e.muscle)
+                val helpers = shares.filter { it.value < 1f }.keys.mapNotNull { uk.woozy.fit.data.Muscles.NAMES[it] }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (e.muscle.isNotBlank()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Label("WORKS"); HqText(e.muscle.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium, maxLines = 2) }
+                    if (helpers.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Label("ALSO"); HqText(helpers.take(2).joinToString(", "), 15.sp, FontWeight.Medium, maxLines = 2) }
+                    if (e.equipment.isNotBlank()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Label("EQUIPMENT"); HqText(e.equipment.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium, maxLines = 2) }
                 }
             }
-            if (isOwn && (onEditNote != null || !note.isNullOrBlank())) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.5f))
-                        .then(if (onEditNote != null) Modifier.tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Edit note", onClick = onEditNote) else Modifier)
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Label("YOUR NOTE")
-                    HqText(note?.takeIf { it.isNotBlank() } ?: "Add a note: seat height, grip, how it felt", 15.sp, color = if (note.isNullOrBlank()) c.muted else c.ink)
-                }
-            }
-            if (e != null && !(timed && isOwn) && !e.muscle.contains("cardio", ignoreCase = true)) {
+            if (onEditNote != null || !note.isNullOrBlank()) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.5f))
-                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Settings for this exercise") { settingsOpen = true }
-                        .padding(14.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        .then(if (onEditNote != null) Modifier.tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Edit note", onClick = onEditNote) else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Label("NEXT")
-                        HqText(next?.let { uk.woozy.fit.model.Progression.label(it) } ?: "Log it once to get a target", 17.sp, FontWeight.Bold)
-                        next?.let { HqText(it.why, 13.sp, color = c.primary) }
-                    }
-                    HqText("Settings", 14.sp, FontWeight.SemiBold, c.primary)
+                    HqText(note?.takeIf { it.isNotBlank() } ?: "Add a note", 15.sp, color = if (note.isNullOrBlank()) c.muted else c.ink, modifier = Modifier.weight(1f), maxLines = 3)
                 }
             }
-            val info = ExerciseInfo.of(current, e?.instructions.orEmpty(), e?.muscle.orEmpty())
             val steps = e?.instructions.orEmpty().split(Regex("\\n+|(?<=[.!?])\\s+(?=[A-Z])")).map { it.trim() }.filter { it.length > 2 }
-            if (info != null || steps.size >= 2) {
-                Label("HOW TO")
-                if (info != null && info.what.isNotBlank() && (steps.size < 2 || info.what != e?.instructions)) HqText(info.what, 15.sp)
-                if (steps.size >= 2) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    steps.forEachIndexed { i, step ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary.copy(alpha = 0.14f)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+            val info = ExerciseInfo.of(name, e?.instructions.orEmpty(), e?.muscle.orEmpty())
+            if (steps.size >= 2) {
+                var all by remember(name) { androidx.compose.runtime.mutableStateOf(false) }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HqText("How to", 17.sp, FontWeight.SemiBold)
+                    (if (all) steps else steps.take(4)).forEachIndexed { i, step ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
                                 HqText("${i + 1}", 12.sp, FontWeight.SemiBold, c.primary)
                             }
-                            HqText(step, 15.sp, modifier = Modifier.weight(1f))
+                            HqText(step, 15.sp, color = c.ink.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
                         }
                     }
+                    if (steps.size > 4 && !all) HqText("Show all ${steps.size} steps", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(RoundedCornerShape(10.dp)).tickable { all = true }.padding(vertical = 6.dp))
                 }
-                if (info != null && info.works.isNotBlank()) Column { Label("WORKS"); HqText(info.works, 15.sp, FontWeight.Medium) }
-                if (info != null && info.why.isNotBlank()) Column { Label("WHY"); HqText(info.why, 15.sp) }
-            } else if (id == null) HqText("No picture or notes for this exercise yet.", 14.sp, color = c.muted)
-            // Strength curve: best estimated one-rep max per session (Epley), then the heaviest weight for each rep count.
-            val all by produceState(emptyList<uk.woozy.fit.data.db.HistoryRow>(), entity) {
-                val e = entity ?: return@produceState
-                value = db.sessions().exerciseHistory(e.id).filter { it.weightKg > 0 && it.reps > 0 }
-            }
-            if (all.isNotEmpty() && !timed) {
-                val zone = java.time.ZoneId.systemDefault()
-                val curve = remember(all) {
-                    all.groupBy { it.sessionId }.values.map { rows ->
-                        val d = java.time.Instant.ofEpochMilli(rows.first().startedMs).atZone(zone).toLocalDate().toEpochDay().toDouble()
-                        uk.woozy.fit.model.DayValue(d, rows.maxOf { it.weightKg * (1 + it.reps / 30.0) })
-                    }.sortedBy { it.day }
-                }
-                Label("STRENGTH")
-                Row(verticalAlignment = Alignment.Bottom) {
-                    uk.woozy.fit.designsystem.RollingNumber(formatWhole(curve.last().value), 28.sp, FontWeight.Bold)
-                    HqText(" kg estimated max", 14.sp, color = c.muted, modifier = Modifier.padding(bottom = 4.dp))
-                }
-                if (curve.size >= 2) LineChart(curve, null, "kg", Modifier.fillMaxWidth())
-                // GymMane's trend: a straight line through the last 90 days of sessions, said per month.
-                val recent = curve.filter { it.day >= curve.last().day - 90 }
-                if (recent.size >= 3) {
-                    val mx = recent.map { it.day }.average(); val my = recent.map { it.value }.average()
-                    val den = recent.sumOf { (it.day - mx) * (it.day - mx) }
-                    val perMonth = if (den > 0) recent.sumOf { (it.day - mx) * (it.value - my) } / den * 30 else 0.0
-                    HqText(
-                        when { perMonth >= 0.5 -> "Up about ${formatWhole(perMonth)} kg a month"; perMonth <= -0.5 -> "Down about ${formatWhole(-perMonth)} kg a month"; else -> "Steady over the last three months" },
-                        14.sp, FontWeight.SemiBold, if (perMonth <= -0.5) c.warn else c.primary,
-                    )
-                }
-                // A goal for this exercise: a weight to lift, by a date if you like.
-                ExerciseGoalRow(current, all.maxOf { it.weightKg })
-                val byReps = remember(all) { listOf(1, 3, 5, 8, 10, 12).mapNotNull { r -> all.filter { it.reps >= r }.maxOfOrNull { it.weightKg }?.let { r to it } } }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    byReps.forEach { (r, w) ->
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(c.track).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            HqText(formatWhole(w), 16.sp, FontWeight.Bold)
-                            HqText("$r rep${if (r == 1) "" else "s"}", 11.sp, color = c.muted)
-                        }
-                    }
-                }
-            }
-            if (history.isNotEmpty()) {
-                Label("HISTORY")
-                val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMM", java.util.Locale.UK)
-                history.forEach { rows ->
-                    val top = rows.maxByOrNull { it.weightKg }
-                    Row(Modifier.fillMaxWidth()) {
-                        HqText(java.time.Instant.ofEpochMilli(rows.first().startedMs).atZone(java.time.ZoneId.systemDefault()).format(fmt), 14.sp, modifier = Modifier.weight(1f))
-                        HqText("${rows.size} sets" + (top?.let { " \u00b7 ${uk.woozy.fit.model.NumberEntry.format(it.weightKg)} \u00d7 ${it.reps}" } ?: ""), 14.sp, FontWeight.Medium)
-                    }
-                }
-            }
-            if (similar.isNotEmpty()) {
-                Label("SIMILAR")
-                similar.forEach { s ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).tickable(role = androidx.compose.ui.semantics.Role.Button) { current = s.name }.padding(vertical = 8.dp),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                    ) {
-                        HqText(s.name, 15.sp, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
-                        HqText(s.equipment.replaceFirstChar { it.uppercase() }, 13.sp, color = c.muted)
-                    }
+            } else if (info != null && info.what.isNotBlank()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqText("How to", 17.sp, FontWeight.SemiBold)
+                    HqText(info.what, 15.sp, color = c.ink.copy(alpha = 0.85f))
                 }
             }
         }
     }
-    val e = entity
-    if (settingsOpen && e != null) ExerciseSettingsSheet(db, e.id, e.name, if (isOwn) repsMin else null, if (isOwn) repsMax else null) { settingsOpen = false; tick++ }
 }
 
 /** Region shares for an exercise (main muscle 1, helpers 0.5), with the helpers from the bundled catalogue. */
@@ -376,7 +276,7 @@ object ExerciseArt {
         val paths = withContext(Dispatchers.IO) {
             runCatching {
                 context.assets.open("art/$slug.txt").bufferedReader().readLines().filter { it.isNotBlank() }
-                    .map { androidx.core.graphics.PathParser.createPathFromPathData(it.trim()) }
+                    .map { androidx.core.graphics.PathParser.createPathFromPathData(it.trim()).apply { fillType = android.graphics.Path.FillType.EVEN_ODD } }
             }.getOrDefault(emptyList())
         }
         if (paths.isNotEmpty()) cache.put(slug, paths)
@@ -430,7 +330,7 @@ object ExerciseGoals {
 }
 
 @Composable
-private fun ExerciseGoalRow(name: String, bestKg: Double) {
+internal fun ExerciseGoalRow(name: String, bestKg: Double) {
     val c = HqTheme.colors
     val context = LocalContext.current
     var goal by remember(name) { androidx.compose.runtime.mutableStateOf(ExerciseGoals.get(context, name)) }
