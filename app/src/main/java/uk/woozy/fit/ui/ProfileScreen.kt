@@ -1,6 +1,7 @@
 package uk.woozy.fit.ui
 
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.foundation.lazy.items
@@ -129,7 +130,7 @@ fun medalsFor(s: ProfileStats): List<Medal> {
 }
 
 /** Medal pictures, decoded once. */
-private object MedalArt {
+internal object MedalArt {
     private val cache = android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(48)
     suspend fun load(context: android.content.Context, name: String): androidx.compose.ui.graphics.ImageBitmap? {
         cache.get(name)?.let { return it }
@@ -292,7 +293,7 @@ private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
                         Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).tickable(onClickLabel = m.name) { shown = m },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Coin(m, 64.dp, { 16f }, slices = 8)
+                        MedalBadge(m, 64.dp)
                         HqText(m.name, 11.sp, FontWeight.Medium, if (m.earned) c.ink else c.muted, textAlign = TextAlign.Center, maxLines = 2)
                     }
                 }
@@ -302,28 +303,14 @@ private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
 }
 
 @Composable
-private fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, shine: (() -> Float)? = null) {
+internal fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    // GymMane's small medals are its own renders of the 3D medal, shown as they are; no extra effects on top.
     val c = HqTheme.colors
     val context = LocalContext.current
     val key = if (m.earned) m.art else m.art + "_off"
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
     val pic = img
-    // Earned medals catch the light now and then on their own; the big one in the sheet follows the spin instead.
-    // Android 13 and newer: real metal, lit per pixel by a light that moves (see MedalMetal). Older phones get the
-    // painted glint instead.
-    val metal: Any? = remember { if (android.os.Build.VERSION.SDK_INT >= 33) MedalMetal.create() else null }
-    val phase = shine ?: if (metal != null) rememberDrift() else if (m.earned) rememberGlint() else null
-    val strength = if (m.earned) 1f else 0.45f
-    if (pic != null) androidx.compose.foundation.Image(
-        pic, contentDescription = m.name,
-        modifier = modifier.size(size).then(
-            when {
-                metal != null && phase != null && android.os.Build.VERSION.SDK_INT >= 33 -> Modifier.graphicsLayer { renderEffect = MedalMetal.effect(metal as android.graphics.RuntimeShader, this.size.width, this.size.height, phase(), strength) }
-                phase != null -> Modifier.medalShine({ val t = phase(); ((t + 0.4f) % 1.8f + 1.8f) % 1.8f - 0.4f }, if (m.earned) 0.55f else 0.22f)
-                else -> Modifier
-            },
-        ),
-    )
+    if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = m.name, modifier = modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
     else Box(modifier.size(size).clip(CircleShape).background(c.track))
 }
 
@@ -380,7 +367,7 @@ fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
                     row.forEachIndexed { k, m ->
                         HqCard(Modifier.weight(1f).riseIn("medal:${m.art}", r * 2 + k), onClick = { shown = m }) {
                             Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Coin(m, 92.dp, { 16f }, slices = 10)
+                                MedalBadge(m, 92.dp)
                                 HqText(m.name, 15.sp, FontWeight.SemiBold, if (m.earned) c.ink else c.muted, textAlign = TextAlign.Center, maxLines = 1)
                                 HqText(if (m.earned) m.line else m.progress, 12.sp, color = c.muted, textAlign = TextAlign.Center, maxLines = 2)
                             }
@@ -511,101 +498,10 @@ private fun MedalSheet(m: Medal, onClose: () -> Unit) {
     }
 }
 
-/**
- * A medal you can spin, drawn as a solid coin. Drag to turn it; a flick carries on and slows, then it settles near
- * face on. At rest it sits a little turned and sways slowly, so its edge always shows.
- */
+/** The big medal in the sheet: GymMane's ray-traced medal on Android 13 and newer, the flat art before that. */
 @Composable
 private fun SpinMedal(m: Medal, size: androidx.compose.ui.unit.Dp) {
-    val scope = rememberCoroutineScope()
-    val view = androidx.compose.ui.platform.LocalView.current
-    val angle = remember { Animatable(-200f) }
-    val rest = -18f
-    androidx.compose.runtime.LaunchedEffect(m) { angle.animateTo(rest, spring(dampingRatio = 0.55f, stiffness = 90f)) }
-    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
-    val sway = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "sway")
-        .animateFloat(-1f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "sway")
-    var held by remember { mutableStateOf(false) }
-    Box(
-        Modifier.size(size).pointerInput(m) {
-            val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-            detectHorizontalDragGestures(
-                onDragStart = { held = true; tracker.resetTracking(); scope.launch { angle.stop() } },
-                onDragEnd = {
-                    held = false
-                    val v = tracker.calculateVelocity().x * 0.5f
-                    scope.launch {
-                        val end = angle.animateDecay(v, androidx.compose.animation.core.exponentialDecay(frictionMultiplier = 1.6f)).endState.value
-                        angle.animateTo(kotlin.math.round((end - rest) / 360f) * 360f + rest, spring(dampingRatio = 0.6f, stiffness = 160f))
-                        uk.woozy.fit.designsystem.crispTick(view)
-                    }
-                },
-            ) { change, dx ->
-                change.consume()
-                tracker.addPosition(change.uptimeMillis, change.position)
-                scope.launch { angle.snapTo(angle.value + dx * 0.6f) }
-            }
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Coin(m, size, { angle.value + if (held || angle.isRunning) 0f else (sway?.value ?: 0f) * 9f }, slices = 22)
-    }
-}
-
-/**
- * A medal as a solid coin seen at [angle] degrees about its upright axis (0 is face on). Orthographic: the face
- * narrows by cos, and the body is the medal's own outline stacked from back to front along the axis (so round and
- * hexagonal medals both get the right edge), darker metal with a lighter middle like a rolled rim, a little brighter
- * on the side the light is on. A soft shadow sits under it. The face, with its moving metal light, goes on top;
- * past 90 degrees you see the back, mirrored.
- */
-@Composable
-private fun Coin(m: Medal, size: androidx.compose.ui.unit.Dp, angle: () -> Float, slices: Int = 12) {
-    val context = LocalContext.current
-    val key = if (m.earned) m.art else m.art + "_off"
-    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
-    val idle = rememberGlint(period = 5200)
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        // Shadow: narrower and fainter as the coin turns edge on.
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val k = kotlin.math.abs(kotlin.math.cos(Math.toRadians(angle().toDouble()))).toFloat()
-            val w = this.size.width * (0.42f + 0.38f * k); val h = this.size.height * 0.07f
-            val centre = Offset(this.size.width / 2, this.size.height * 0.985f)
-            drawOval(
-                Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent), centre, w / 2),
-                topLeft = Offset(centre.x - w / 2, centre.y - h / 2), size = androidx.compose.ui.geometry.Size(w, h),
-            )
-        }
-        val pic = img
-        if (pic != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val rad = Math.toRadians(angle().toDouble())
-            val cos = kotlin.math.cos(rad).toFloat(); val sin = kotlin.math.sin(rad).toFloat()
-            val t = this.size.width * 0.11f
-            val sx = kotlin.math.abs(cos).coerceAtLeast(0.015f)
-            val front = cos >= 0f
-            val dst = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt())
-            for (i in 0 until slices) {
-                val k = i / slices.toFloat()
-                // Far to near: from the face away from you to the one facing you.
-                val z = if (front) -t / 2 + t * k else t / 2 - t * k
-                val bump = kotlin.math.sin(Math.PI * k).toFloat()
-                val l = (0.40f + 0.24f * bump + 0.10f * kotlin.math.abs(sin)).coerceIn(0f, 1f)
-                val cm = androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(l, l * 0.97f, l * 0.92f, 1f) }
-                withTransform({
-                    translate(left = z * sin)
-                    scale(sx, 1f, pivot = center)
-                }) { drawImage(pic, dstSize = dst, colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(cm)) }
-            }
-        }
-        // The face (or the back, mirrored), at the near end of the body, with its metal light following the turn.
-        MedalBadge(m, size, Modifier.graphicsLayer {
-            val rad = Math.toRadians(angle().toDouble())
-            val cos = kotlin.math.cos(rad).toFloat(); val sin = kotlin.math.sin(rad).toFloat()
-            val t = this.size.width * 0.11f
-            translationX = (if (cos >= 0f) t / 2 else -t / 2) * sin
-            scaleX = (if (cos >= 0f) 1f else -1f) * kotlin.math.abs(cos).coerceAtLeast(0.015f)
-        }, shine = { idle() + angle() / 220f })
-    }
+    if (android.os.Build.VERSION.SDK_INT >= 33) Medal3D(m, size) else MedalBadge(m, size * 0.86f)
 }
 
 @Composable
@@ -669,119 +565,6 @@ fun ReadinessCard(db: HqFitDatabase) {
                 HqText("${x.rated} rated so far", 13.sp, color = c.muted)
             } else lines.forEach { HqText(it, 16.sp, FontWeight.SemiBold) }
         }
-    }
-}
-
-
-/**
- * Where a glint sits across a medal (-0.4 to 1.4, off one corner to off the other). It sweeps across in the first
- * part of each [period] and rests off the edge the rest of the time; it stays off with reduce motion.
- */
-@Composable
-private fun rememberGlint(period: Int = 4200): () -> Float {
-    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
-    if (still) return { -0.4f }
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "glint").animateFloat(
-        -0.4f, 1.4f,
-        androidx.compose.animation.core.infiniteRepeatable(
-            androidx.compose.animation.core.keyframes {
-                durationMillis = period
-                -0.4f at 0
-                1.4f at (period * 0.32f).toInt() using androidx.compose.animation.core.FastOutSlowInEasing
-                1.4f at period
-            },
-        ),
-        label = "pos",
-    )
-    return { t.value }
-}
-
-/**
- * GymMane's metal shine, drawn without a shader: a soft diagonal band of light, plus a thin bright core, painted
- * only where the medal is (SrcAtop), at the position [pos] gives (0 is the top-left corner, 1 the bottom-right).
- */
-private fun Modifier.medalShine(pos: () -> Float, strength: Float): Modifier = this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val t = pos()
-        if (t < -0.35f || t > 1.35f) return@drawWithContent
-        val w = size.width; val h = size.height
-        val centre = Offset(t * w, t * h)
-        val len = kotlin.math.sqrt(w * w + h * h)
-        val dir = Offset(w / len, h / len)
-        val white = androidx.compose.ui.graphics.Color.White
-        fun band(half: Float, a: Float) = Brush.linearGradient(
-            0f to white.copy(alpha = 0f), 0.5f to white.copy(alpha = a), 1f to white.copy(alpha = 0f),
-            start = centre - dir * half, end = centre + dir * half,
-        )
-        drawRect(band(len * 0.16f, strength * 0.7f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
-        drawRect(band(len * 0.035f, strength), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
-    }
-
-
-/** A slow, endless drift of the light (phase 0 to 2 over 9 seconds, linear); still with reduce motion. */
-@Composable
-private fun rememberDrift(): () -> Float {
-    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
-    if (still) return { 0.3f }
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "drift").animateFloat(
-        0f, 2f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "phase",
-    )
-    return { t.value }
-}
-
-/**
- * GymMane's metal medal, on the GPU (AGSL, Android 13+). The medal picture's own shading becomes a bump map; a
- * gentle dome is added so the coin bulges; then each pixel is lit by a key light that circles with [turn], a
- * studio of soft light strips seen in reflection, and a cool rim (Fresnel). Highlights take the metal's own colour,
- * as real bronze, silver and gold do. [turn] is a phase: the lighting repeats every 2.
- */
-@androidx.annotation.RequiresApi(33)
-private object MedalMetal {
-    private const val SRC = """
-uniform shader image;
-uniform float2 size;
-uniform float turn;
-uniform float strength;
-
-float lum(float3 c) { return dot(c, float3(0.299, 0.587, 0.114)); }
-
-half4 main(float2 p) {
-    float4 s = image.eval(p);
-    if (s.a < 0.004) { return half4(s); }
-    float3 base = s.rgb / s.a;
-    float e = max(size.x / 140.0, 1.0);
-    float hl = lum(image.eval(p - float2(e, 0.0)).rgb);
-    float hr = lum(image.eval(p + float2(e, 0.0)).rgb);
-    float hu = lum(image.eval(p - float2(0.0, e)).rgb);
-    float hd = lum(image.eval(p + float2(0.0, e)).rgb);
-    float2 uv = (p / size) * 2.0 - 1.0;
-    float3 n = normalize(float3((hl - hr) * 2.4 - uv.x * 0.4, (hu - hd) * 2.4 - uv.y * 0.4, 1.0));
-    float a = turn * 3.14159265;
-    float3 l = normalize(float3(sin(a) * 0.9, -0.55, 0.75));
-    float3 v = float3(0.0, 0.0, 1.0);
-    float3 h = normalize(l + v);
-    float spec = pow(max(dot(n, h), 0.0), 46.0);
-    float diff = max(dot(n, l), 0.0);
-    float3 r = reflect(-v, n);
-    float env = smoothstep(0.55, 1.0, cos((r.x * 2.2 + r.y * 0.6) * 3.14159265 + a * 1.4));
-    float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
-    float3 tint = mix(base, float3(lum(base)), 0.15) * 0.65 + float3(0.35);
-    float3 col = base * (0.80 + 0.30 * diff) + tint * (spec * 1.25 + env * 0.42) * strength + float3(fres * 0.22 * strength);
-    col = clamp(col, 0.0, 1.0);
-    return half4(half3(col * s.a), half(s.a));
-}
-"""
-    fun create(): android.graphics.RuntimeShader = android.graphics.RuntimeShader(SRC)
-
-    fun effect(sh: android.graphics.RuntimeShader, w: Float, h: Float, turn: Float, strength: Float): androidx.compose.ui.graphics.RenderEffect {
-        sh.setFloatUniform("size", w, h)
-        sh.setFloatUniform("turn", turn)
-        sh.setFloatUniform("strength", strength)
-        return android.graphics.RenderEffect.createRuntimeShaderEffect(sh, "image").asComposeRenderEffect()
     }
 }
 

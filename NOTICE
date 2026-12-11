@@ -26,3 +26,6 @@ USDA FoodData Central
   CC0 1.0.
 Open Food Facts
   Open Database Licence (ODbL); attribution shown wherever its data appears.
+
+GymMane (https://github.com/InlitX/GymMane), AGPL-3.0, by InlitX: the medal art in assets/medals, the exercise line
+drawings packaging, and the medal shader (assets/shaders/medal.frag), ported to AGSL in app/.../ui/Medal3D.kt.
