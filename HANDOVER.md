@@ -500,3 +500,9 @@ Not checked: anything on a real phone or tablet.
 - Medals: drawn as solid coins (Coin in ProfileScreen). The body is the medal's own outline stacked along its axis in darker metal, with a lighter middle like a rolled rim, so hexagonal medals get a hexagonal edge. The face sits on the near end; past 90 degrees you see the back. The big medal rests turned 18 degrees and sways slowly; the small ones in Profile and Medals sit at 16 degrees so the edge shows. The old detached rim bar is gone.
 - Audit of the three dashboards in the DASHBOARD project: claude/reels-audit-11-dec.md.
 - Checked: CI, diff read. Not checked on a device.
+
+## 11 Dec 2026 (evening): GymMane's medal, smoother page changes
+- The big medal is now GymMane's own shader (assets/shaders/medal.frag, AGPL, credited in NOTICE) ported to AGSL in ui/Medal3D.kt: ray-marched body, step and plate, round or hexagonal, bronze, silver, gold or diamond with gems, icon embossed on the plate, name and WOOZY FIT on the back, studio reflections, matte when locked. Icons are the nearest Material icons to GymMane's Phosphor ones. Spin physics copied from MedalSpin: drag both ways (turn and tip), flick, settle on a face with a tick, tap to flip, stops drawing when still. If the shader fails to compile it falls back to the flat medal.
+- Small medals are GymMane's renders shown as they are (the metal shader and glint on them are gone).
+- Lag: the topo was rebuilt on the main thread 20 times a second and HWUI had to tessellate a new path each time. It is now drawn into an alpha bitmap on a background thread (15 a second, three buffers) and the main thread draws one image. HQ has the same (GlassNav).
+- Checked: CI green. Not checked on a device; the shader has never been seen running.
