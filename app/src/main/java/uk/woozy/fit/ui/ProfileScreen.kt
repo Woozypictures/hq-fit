@@ -59,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -291,7 +292,7 @@ private fun MedalsRow(medals: List<Medal>, onAll: () -> Unit) {
                         Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).tickable(onClickLabel = m.name) { shown = m },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        MedalBadge(m, 64.dp)
+                        Coin(m, 64.dp, { 16f }, slices = 8)
                         HqText(m.name, 11.sp, FontWeight.Medium, if (m.earned) c.ink else c.muted, textAlign = TextAlign.Center, maxLines = 2)
                     }
                 }
@@ -379,7 +380,7 @@ fun MedalsScreen(db: HqFitDatabase, onBack: () -> Unit) {
                     row.forEachIndexed { k, m ->
                         HqCard(Modifier.weight(1f).riseIn("medal:${m.art}", r * 2 + k), onClick = { shown = m }) {
                             Column(Modifier.fillMaxWidth().padding(vertical = 22.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MedalBadge(m, 92.dp)
+                                Coin(m, 92.dp, { 16f }, slices = 10)
                                 HqText(m.name, 15.sp, FontWeight.SemiBold, if (m.earned) c.ink else c.muted, textAlign = TextAlign.Center, maxLines = 1)
                                 HqText(if (m.earned) m.line else m.progress, 12.sp, color = c.muted, textAlign = TextAlign.Center, maxLines = 2)
                             }
@@ -511,27 +512,31 @@ private fun MedalSheet(m: Medal, onClose: () -> Unit) {
 }
 
 /**
- * A coin you can spin: the face narrows as it turns and a rim shows on the side, so it reads as a solid medal.
- * Drag to turn it; a flick carries on and slows, then it settles to the nearest face. The back is the face, dimmed.
+ * A medal you can spin, drawn as a solid coin. Drag to turn it; a flick carries on and slows, then it settles near
+ * face on. At rest it sits a little turned and sways slowly, so its edge always shows.
  */
 @Composable
 private fun SpinMedal(m: Medal, size: androidx.compose.ui.unit.Dp) {
     val scope = rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current
-    val angle = remember { Animatable(-160f) }
-    androidx.compose.runtime.LaunchedEffect(m) { angle.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 90f)) }
-    val rim = if (m.earned) androidx.compose.ui.graphics.Color(0xFFC98E4A) else androidx.compose.ui.graphics.Color(0xFF8A6448)
-    val rimDark = rim.copy(red = rim.red * 0.6f, green = rim.green * 0.6f, blue = rim.blue * 0.6f)
+    val angle = remember { Animatable(-200f) }
+    val rest = -18f
+    androidx.compose.runtime.LaunchedEffect(m) { angle.animateTo(rest, spring(dampingRatio = 0.55f, stiffness = 90f)) }
+    val still = uk.woozy.fit.designsystem.rememberReduceMotion()
+    val sway = if (still) null else androidx.compose.animation.core.rememberInfiniteTransition(label = "sway")
+        .animateFloat(-1f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(3600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "sway")
+    var held by remember { mutableStateOf(false) }
     Box(
         Modifier.size(size).pointerInput(m) {
             val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
             detectHorizontalDragGestures(
-                onDragStart = { tracker.resetTracking(); scope.launch { angle.stop() } },
+                onDragStart = { held = true; tracker.resetTracking(); scope.launch { angle.stop() } },
                 onDragEnd = {
+                    held = false
                     val v = tracker.calculateVelocity().x * 0.5f
                     scope.launch {
                         val end = angle.animateDecay(v, androidx.compose.animation.core.exponentialDecay(frictionMultiplier = 1.6f)).endState.value
-                        angle.animateTo(kotlin.math.round(end / 180f) * 180f, spring(dampingRatio = 0.6f, stiffness = 160f))
+                        angle.animateTo(kotlin.math.round((end - rest) / 360f) * 360f + rest, spring(dampingRatio = 0.6f, stiffness = 160f))
                         uk.woozy.fit.designsystem.crispTick(view)
                     }
                 },
@@ -543,30 +548,63 @@ private fun SpinMedal(m: Medal, size: androidx.compose.ui.unit.Dp) {
         },
         contentAlignment = Alignment.Center,
     ) {
-        val rad = Math.toRadians(angle.value.toDouble())
-        val cos = kotlin.math.cos(rad).toFloat()
-        val sin = kotlin.math.sin(rad).toFloat()
-        val thick = size * 0.09f
-        val edge = thick * kotlin.math.abs(sin)
-        val side = if (sin * cos >= 0f) 1f else -1f
-        // The rim: a band beside the narrowed face, on the side turning away.
-        Box(
-            Modifier.offset(x = (size / 2 * kotlin.math.abs(cos) + edge / 2 - 1.dp) * side)
-                .width(edge + 2.dp).height(size * 0.92f)
-                .clip(RoundedCornerShape(50))
-                // The rim's highlight slides along it as the coin turns.
-                .background(Brush.verticalGradient(
-                    0f to rimDark,
-                    (0.5f + 0.35f * sin).coerceIn(0.1f, 0.9f) to rim.copy(red = (rim.red * 1.35f).coerceAtMost(1f), green = (rim.green * 1.35f).coerceAtMost(1f), blue = (rim.blue * 1.35f).coerceAtMost(1f)),
-                    1f to rimDark,
-                )),
-        )
-        // The light travels across the face as it turns, and drifts slowly while it rests.
-        val idle = rememberGlint(period = 5200)
+        Coin(m, size, { angle.value + if (held || angle.isRunning) 0f else (sway?.value ?: 0f) * 9f }, slices = 22)
+    }
+}
+
+/**
+ * A medal as a solid coin seen at [angle] degrees about its upright axis (0 is face on). Orthographic: the face
+ * narrows by cos, and the body is the medal's own outline stacked from back to front along the axis (so round and
+ * hexagonal medals both get the right edge), darker metal with a lighter middle like a rolled rim, a little brighter
+ * on the side the light is on. A soft shadow sits under it. The face, with its moving metal light, goes on top;
+ * past 90 degrees you see the back, mirrored.
+ */
+@Composable
+private fun Coin(m: Medal, size: androidx.compose.ui.unit.Dp, angle: () -> Float, slices: Int = 12) {
+    val context = LocalContext.current
+    val key = if (m.earned) m.art else m.art + "_off"
+    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
+    val idle = rememberGlint(period = 5200)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        // Shadow: narrower and fainter as the coin turns edge on.
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val k = kotlin.math.abs(kotlin.math.cos(Math.toRadians(angle().toDouble()))).toFloat()
+            val w = this.size.width * (0.42f + 0.38f * k); val h = this.size.height * 0.07f
+            val centre = Offset(this.size.width / 2, this.size.height * 0.985f)
+            drawOval(
+                Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.16f), androidx.compose.ui.graphics.Color.Transparent), centre, w / 2),
+                topLeft = Offset(centre.x - w / 2, centre.y - h / 2), size = androidx.compose.ui.geometry.Size(w, h),
+            )
+        }
+        val pic = img
+        if (pic != null) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val rad = Math.toRadians(angle().toDouble())
+            val cos = kotlin.math.cos(rad).toFloat(); val sin = kotlin.math.sin(rad).toFloat()
+            val t = this.size.width * 0.11f
+            val sx = kotlin.math.abs(cos).coerceAtLeast(0.015f)
+            val front = cos >= 0f
+            val dst = androidx.compose.ui.unit.IntSize(this.size.width.toInt(), this.size.height.toInt())
+            for (i in 0 until slices) {
+                val k = i / slices.toFloat()
+                // Far to near: from the face away from you to the one facing you.
+                val z = if (front) -t / 2 + t * k else t / 2 - t * k
+                val bump = kotlin.math.sin(Math.PI * k).toFloat()
+                val l = (0.40f + 0.24f * bump + 0.10f * kotlin.math.abs(sin)).coerceIn(0f, 1f)
+                val cm = androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(l, l * 0.97f, l * 0.92f, 1f) }
+                withTransform({
+                    translate(left = z * sin)
+                    scale(sx, 1f, pivot = center)
+                }) { drawImage(pic, dstSize = dst, colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(cm)) }
+            }
+        }
+        // The face (or the back, mirrored), at the near end of the body, with its metal light following the turn.
         MedalBadge(m, size, Modifier.graphicsLayer {
-            scaleX = kotlin.math.abs(cos).coerceAtLeast(0.02f)
-            alpha = if (cos < 0f) 0.75f else 1f
-        }, shine = { idle() + angle.value / 220f })
+            val rad = Math.toRadians(angle().toDouble())
+            val cos = kotlin.math.cos(rad).toFloat(); val sin = kotlin.math.sin(rad).toFloat()
+            val t = this.size.width * 0.11f
+            translationX = (if (cos >= 0f) t / 2 else -t / 2) * sin
+            scaleX = (if (cos >= 0f) 1f else -1f) * kotlin.math.abs(cos).coerceAtLeast(0.015f)
+        }, shine = { idle() + angle() / 220f })
     }
 }
 
