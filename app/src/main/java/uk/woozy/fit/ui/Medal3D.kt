@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -108,9 +109,10 @@ internal fun Medal3D(m: Medal, size: Dp) {
     val icon = remember(look) {
         val bmp = androidx.compose.ui.graphics.ImageBitmap(ICON_PX, ICON_PX)
         CanvasDrawScope().draw(density, dir, androidx.compose.ui.graphics.Canvas(bmp), Size(ICON_PX.toFloat(), ICON_PX.toFloat())) {
-            val inset = ICON_PX * 0.08f
-            androidx.compose.ui.graphics.drawscope.inset(inset) {
-                with(painter) { draw(size, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(androidx.compose.ui.graphics.Color.White)) }
+            val k = ICON_PX * 0.08f
+            val side = ICON_PX - 2 * k
+            translate(k, k) {
+                with(painter) { draw(Size(side, side), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(androidx.compose.ui.graphics.Color.White)) }
             }
         }
         bmp.asAndroidBitmap()
