@@ -1,6 +1,8 @@
 package uk.woozy.fit.ui
 
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.rounded.Info
@@ -213,6 +215,17 @@ fun ActiveWorkoutScreen(
         value = sets.map { it.exerciseId }.distinct().associateWith { db.sessions().exercise(it)?.equipment.orEmpty() }
     }
     var locked by remember { mutableStateOf(false) }
+    // Pause (GymMane): the clock stops; on resume the start moves later by the pause, so the time leaves it out.
+    val pausePrefs = remember { context.getSharedPreferences("pause", android.content.Context.MODE_PRIVATE) }
+    var pausedAt by remember { mutableLongStateOf(pausePrefs.getLong("s$sessionId", 0L)) }
+    suspend fun resumeNow() {
+        val at = pausedAt
+        if (at > 0) {
+            db.sessions().shiftStart(sessionId, System.currentTimeMillis() - at)
+            pausedAt = 0L; pausePrefs.edit().remove("s$sessionId").apply(); sessionTick++
+        }
+    }
+    suspend fun finishNow() { resumeNow(); RestTimer.cancel(context); Sessions.finish(db, sessionId, System.currentTimeMillis()); onFinished() }
     // 3-2-1 before the first set: the section waiting to open and the number showing.
     var countdown by remember { mutableStateOf(0) }
     var countdownSec by remember { mutableStateOf<String?>(null) }
@@ -288,6 +301,13 @@ fun ActiveWorkoutScreen(
                     db.sessions().updateValues(set.id, set.weightKg ?: prev?.first, prev?.second ?: set.targetRepsMax ?: set.targetRepsMin)
                 }
                 db.sessions().updateDone(set.id, true, System.currentTimeMillis())
+                // A heavier working set than ever before on this exercise: say so straight away (GymMane's record badge).
+                if (set.setType != "warmup" && set.durationSec == null) {
+                    val w = set.weightKg ?: prevVals[set.exerciseId to set.setIndex]?.first
+                    val best = db.sessions().exerciseHistory(set.exerciseId).maxOfOrNull { it.weightKg }
+                    val beatenHere = sets.any { it.id != set.id && it.exerciseId == set.exerciseId && it.done && (it.weightKg ?: 0.0) >= (w ?: 0.0) }
+                    if (w != null && w > 0 && best != null && w > best && !beatenHere) { tick(view); say("New record: ${NumberEntry.format(w)} kg on ${RestTimer.short(set.exerciseName)}") }
+                }
                 if (WorkoutPrefs.askEffort(context) && set.setType != "warmup" && set.durationSec == null) effortFor = set.id
                 // How long to rest: none in the middle of a superset round (the partner comes next); at least the
                 // "before the next exercise" rest after an exercise's last set when another exercise follows.
@@ -559,6 +579,7 @@ fun ActiveWorkoutScreen(
                         androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = if (isDone) "Save and close" else "Leave the workout", tint = c.onGradient,
                         modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { if (isDone) onLeave() else confirmLeave = true }.padding(8.dp),
                     )
+                    if (!isDone) Spacer(Modifier.size(44.dp))
                     // The section you are in, big, with the workout clock under it. Tap it for the section's list.
                     val secNow = sectionKeys.getOrNull(pager.currentPage)
                     Column(
@@ -573,6 +594,7 @@ fun ActiveWorkoutScreen(
                             ss?.let {
                                 if (it.endedMs == null && now - it.startedMs > 12 * 3_600_000L)
                                     "Logging " + java.time.Instant.ofEpochMilli(it.startedMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK))
+                                else if (pausedAt > 0) "Paused \u00b7 " + clock(pausedAt - it.startedMs)
                                 else clock((it.endedMs ?: now) - it.startedMs)
                             } ?: "",
                             14.sp, FontWeight.Medium, c.onGradient.copy(alpha = 0.8f),
@@ -580,10 +602,35 @@ fun ActiveWorkoutScreen(
                         )
                     }
                     if (!isDone) Icon(
+                        if (pausedAt > 0) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, contentDescription = if (pausedAt > 0) "Resume the workout" else "Pause the workout", tint = c.onGradient,
+                        modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) {
+                            if (pausedAt > 0) scope.launch { resumeNow() }
+                            else { pausedAt = System.currentTimeMillis(); pausePrefs.edit().putLong("s$sessionId", pausedAt).apply(); restEnd = 0; RestTimer.cancel(context) }
+                        }.padding(10.dp),
+                    )
+                    if (!isDone) Icon(
                         Icons.Rounded.Lock, contentDescription = "Lock the screen", tint = c.onGradient,
                         modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { locked = true }.padding(10.dp),
                     ) else Spacer(Modifier.size(44.dp))
                 }
+            }
+        }
+
+        // Forgot to finish (GymMane): after three hours, offer to end it when the last set was ticked.
+        var forgotHidden by remember { mutableStateOf(false) }
+        val lastDone = sets.mapNotNull { it.doneAtMs }.maxOrNull()
+        val ss0 = session
+        if (!isDone && !forgotHidden && ss0 != null && pausedAt == 0L && lastDone != null && now - ss0.startedMs > 3 * 3_600_000L && now - lastDone > 45 * 60_000L) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.warn.copy(alpha = 0.12f)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    HqText("Still going?", 15.sp, FontWeight.SemiBold)
+                    HqText("Your last set was at " + java.time.Instant.ofEpochMilli(lastDone).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), 13.sp, color = c.muted)
+                }
+                HqPillButton("End then", onClick = { scope.launch { RestTimer.cancel(context); Sessions.finish(db, sessionId, lastDone); onFinished() } })
+                Icon(Icons.Rounded.Close, contentDescription = "Keep going", tint = c.muted, modifier = Modifier.size(36.dp).clip(CircleShape).tickable(role = Role.Button) { forgotHidden = true }.padding(8.dp))
             }
         }
 
@@ -619,7 +666,7 @@ fun ActiveWorkoutScreen(
                         finishLabel = if (isDone) "Swipe to save" else "Swipe to complete workout",
                         onFinish = {
                             if (isDone) onLeave() else if (notTicked > 0) confirmFinish = true
-                            else scope.launch { RestTimer.cancel(context); Sessions.finish(db, sessionId, System.currentTimeMillis()); onFinished() }
+                            else scope.launch { finishNow() }
                         },
                         onEdit = { phases[sec] = SectionPhase.ACTIVE },
                         // Once per section: after the burst, glide on to the next section's intro.
@@ -877,7 +924,7 @@ fun ActiveWorkoutScreen(
                 HqPillButton("Finish workout", onClick = {
                     confirmLeave = false
                     if (notTicked > 0) confirmFinish = true
-                    else scope.launch { RestTimer.cancel(context); Sessions.finish(db, sessionId, System.currentTimeMillis()); onFinished() }
+                    else scope.launch { finishNow() }
                 }, style = PillStyle.Tonal, modifier = Modifier.fillMaxWidth())
                 HqPillButton("Discard", onClick = { confirmLeave = false; confirmDiscard = true }, style = PillStyle.Danger, modifier = Modifier.fillMaxWidth())
             }
@@ -891,7 +938,7 @@ fun ActiveWorkoutScreen(
             confirm = "Finish",
             onConfirm = {
                 confirmFinish = false
-                scope.launch { RestTimer.cancel(context); Sessions.finish(db, sessionId, System.currentTimeMillis()); onFinished() }
+                scope.launch { finishNow() }
             },
             dismiss = "Keep going",
         )
@@ -1279,6 +1326,40 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                             HqText("Next targets stay as they are", 12.sp, color = c.muted)
                         }
                         uk.woozy.fit.designsystem.HapticSwitch(checked = light == true, onCheckedChange = { v -> light = v; scope.launch { db.sessions().setLight(sessionId, v) } })
+                    }
+                }
+                // A medal earned with this workout: show it now, once (GymMane's celebration), not just a dot on Profile.
+                val ctxM = LocalContext.current
+                var medalNow by remember { mutableStateOf<Medal?>(null) }
+                LaunchedEffect(sessionId) {
+                    val earned = medalsFor(loadProfileStats(db)).filter { it.earned }
+                    val seen = MedalSeen.seen(ctxM)
+                    if (seen >= 0 && earned.size > seen) medalNow = earned.last()
+                    if (earned.isNotEmpty()) MedalSeen.markSeen(ctxM, earned.size)
+                }
+                medalNow?.let { MedalSheet(it) { medalNow = null } }
+                // What you did, one line per exercise (GymMane's workout view), with Copy as text for sharing.
+                val did by produceState(emptyList<Pair<String, String>>(), sessionId) {
+                    value = db.sessions().sets(sessionId).filter { it.done && it.setType != "warmup" }.groupBy { it.position }.toSortedMap().values.map { g ->
+                        g.first().exerciseName to g.joinToString(", ") { st -> st.durationSec?.let { formatDuration(it) } ?: "${NumberEntry.format(st.weightKg ?: 0.0)} \u00d7 ${st.reps ?: 0}" }
+                    }
+                }
+                if (did.isNotEmpty()) HqCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HqText("What you did", 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+                            HqText("Copy", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(CircleShape).tickable(role = Role.Button, onClickLabel = "Copy as text") {
+                                val head = (session?.name ?: "Workout") + ", " + java.time.Instant.ofEpochMilli(session?.startedMs ?: 0L).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK))
+                                clip.setText(androidx.compose.ui.text.AnnotatedString(head + "\n" + did.joinToString("\n") { (n, l) -> "$n: $l" }))
+                            }.padding(horizontal = 12.dp, vertical = 8.dp))
+                        }
+                        did.forEach { (n, l) ->
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
+                                HqText(n, 14.sp, FontWeight.Medium, maxLines = 2)
+                                HqText(l, 13.sp, color = c.muted)
+                            }
+                        }
                     }
                 }
             }

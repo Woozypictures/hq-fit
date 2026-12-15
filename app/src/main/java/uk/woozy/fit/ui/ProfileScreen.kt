@@ -477,7 +477,7 @@ private fun RecapDialog(name: String, s: ProfileStats?, origin: Offset, onClose:
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-private fun MedalSheet(m: Medal, onClose: () -> Unit) {
+internal fun MedalSheet(m: Medal, onClose: () -> Unit) {
     val c = HqTheme.colors
     val haptic = LocalHapticFeedback.current
     androidx.compose.runtime.LaunchedEffect(m) { if (m.earned) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }

@@ -122,6 +122,8 @@ fun TodayScreen(
     today: LocalDate = LocalDate.now(),
     /** Changes when water was just added from the + menu: scroll to the Water card and flash it. */
     waterFocus: Long = 0L,
+    /** The water task: scroll to the Water card and flash it. */
+    onWaterTask: (() -> Unit)? = null,
     onWaterShown: () -> Unit = {},
     /** Today's nutrient totals by key, and your set targets (value, kind), for the Nutrients card. */
     dayTotals: Map<String, Double> = emptyMap(),
@@ -262,7 +264,9 @@ fun TodayScreen(
                                     else EnergyRing(if (left < 0) "Over" else "Remaining", formatWhole(uk.woozy.fit.designsystem.countUp(kotlin.math.abs(left))), if (left < 0) 1f else (left / target).toFloat().coerceIn(0f, 1f), if (left < 0) c.warn else c.primary)
                                     // Like HQ: the burned ring is full once there is a reading, and empty without one.
                                     EnergyRing("Active", burnedKcal?.let { formatWhole(uk.woozy.fit.designsystem.countUp(it)) } ?: "-", if ((burnedKcal ?: 0.0) > 0) 1f else 0f, c.protein)
-                                    EnergyRing("Goal", formatWhole(target), 1f, c.fat)
+                                    // In Remaining mode the last ring is what you have eaten, so it never repeats the first.
+                                    if (uk.woozy.fit.designsystem.MacroMode.remaining) EnergyRing("Eaten", formatWhole(uk.woozy.fit.designsystem.countUp(eaten)), (eaten / target).toFloat().coerceIn(0f, 1f), c.fat)
+                                    else EnergyRing("Goal", formatWhole(target), 1f, c.fat)
                                 }
                                 uk.woozy.fit.designsystem.MacroBar("Protein", proteinG, targets.proteinG.toDouble(), "g", c.protein)
                                 uk.woozy.fit.designsystem.MacroBar("Net carbs", netCarbsG, targets.netCarbsG.toDouble(), "g", c.carbs)
@@ -305,7 +309,7 @@ fun TodayScreen(
                             val waterF = (waterMl.toFloat() / targets.waterMl.coerceAtLeast(1)).coerceIn(0f, 1f)
                             val rows = listOf(
                                 Triple("Log your meals", foodF, onDiary),
-                                Triple("Drink your water", waterF, onDiary),
+                                Triple("Drink your water", waterF, onWaterTask ?: onDiary),
                                 Triple("Weigh in", if (weighedToday) 1f else 0f, onScale),
                             )
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

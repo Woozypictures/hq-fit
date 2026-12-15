@@ -319,6 +319,10 @@ interface SessionDao {
     @Query("SELECT * FROM set_log WHERE sessionId = :sessionId ORDER BY position, setIndex")
     suspend fun sets(sessionId: Long): List<SetLogEntity>
 
+    /** Pause: moves the start later by the paused time, so the workout's length leaves the pause out. */
+    @Query("UPDATE workout_session SET startedMs = startedMs + :ms WHERE id = :id")
+    suspend fun shiftStart(id: Long, ms: Long)
+
     /** Every exercise you have ever ticked a set of, so lists can put yours first. */
     @Query("SELECT DISTINCT exerciseId FROM set_log WHERE done = 1")
     suspend fun usedExerciseIds(): List<Long>

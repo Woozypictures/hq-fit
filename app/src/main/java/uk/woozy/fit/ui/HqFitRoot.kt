@@ -492,7 +492,11 @@ fun HqFitRoot(
                     problem = problem,
                     onProblem = { nav.navigate(Routes.HEALTH) },
                     missedCount = missed,
-                    onMissed = { nav.navigateTab(Routes.TRAIN) },
+                    // One missed: open it (Start or Move are right there). Several: the training calendar.
+                    onMissed = {
+                        val m = calendar.filter { it.status == "planned" && it.date < today.toString() && it.date >= today.minusDays(7).toString() }
+                        if (m.size == 1) nav.navigate("${Routes.PREVIEW}/${m.first().id}") else nav.navigate(Routes.TRAINING)
+                    },
                     onRestDay = { nav.navigate(Routes.TRAINING) },
                     weighedToday = weighedToday,
                     onScale = { nav.navigate(Routes.SCALE) },
@@ -500,6 +504,7 @@ fun HqFitRoot(
                     onDiary = { nav.navigateTab(Routes.DIARY) },
                     today = today,
                     waterFocus = waterFocus,
+                    onWaterTask = { waterFocus = System.currentTimeMillis() },
                     onWaterShown = { waterFocus = 0L },
                     dayTotals = dayTotals,
                     nutrientTargets = nutrientTargets,

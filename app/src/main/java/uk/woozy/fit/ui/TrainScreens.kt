@@ -211,6 +211,8 @@ fun WorkoutPreviewScreen(
     }
     val items by itemsFlow.collectAsState(initial = emptyList())
     var moving by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    info?.let { ExerciseDetailSheet(db, it, onDismiss = { info = null }) }
 
     val equipment by produceState(emptyList<String>(), items) {
         value = items.map { it.exerciseId }.distinct().mapNotNull { db.exercises().findById(it)?.equipment?.takeIf { e -> e.isNotBlank() } }.distinct().sorted()
@@ -287,7 +289,7 @@ fun WorkoutPreviewScreen(
                 rows.forEachIndexed { i, r ->
                     val firstOfSuperset = r.supersetGroup != null && (i == 0 || rows[i - 1].supersetGroup != r.supersetGroup)
                     if (firstOfSuperset) HqText("SUPERSET", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.04.em, modifier = Modifier.padding(start = 44.dp, top = 6.dp))
-                    TimelineItem(r)
+                    TimelineItem(r) { info = r.exerciseName }
                 }
             }
         }
@@ -324,9 +326,9 @@ fun WorkoutPreviewScreen(
 
 /** One exercise on the preview timeline: a rail on the left, a thumbnail tile, name and detail, sets on the right. */
 @Composable
-private fun TimelineItem(row: TemplateItemRow) {
+private fun TimelineItem(row: TemplateItemRow, onClick: () -> Unit = {}) {
     val c = HqTheme.colors
-    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).tickable(role = Role.Button, onClickLabel = "How to do ${row.exerciseName}", onClick = onClick).padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(10.dp).height(72.dp), contentAlignment = Alignment.Center) { Box(Modifier.width(1.5.dp).fillMaxHeight().background(c.hairline)) }
         Spacer(Modifier.width(12.dp))
         // The exercise picture, with the first letter on a tint behind it when there is none.
