@@ -2,6 +2,7 @@ package uk.woozy.fit.ui
 
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.contentDescription
@@ -400,7 +401,7 @@ object Favourites {
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
+fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit, onNew: () -> Unit = {}) {
     val c = HqTheme.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
@@ -419,11 +420,13 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     // Areas are the muscle map's regions (Chest, Lats, Quads...), so the groups match the body pictures.
     fun areaOf(e: ExerciseEntity) = uk.woozy.fit.data.Muscles.region(e.muscle)?.let { uk.woozy.fit.data.Muscles.NAMES[it] } ?: "Cardio and other"
     val areas = remember(all) { all.map(::areaOf).distinct().sortedWith(compareBy({ it == "Cardio and other" }, { it })) }
-    val shown = remember(all, q, equipment, favOnly, favs, area) {
+    // Exercises you have done come first in each group, then the rest A to Z.
+    val used by produceState(emptySet<Long>(), db) { value = db.sessions().usedExerciseIds().toSet() }
+    val shown = remember(all, q, equipment, favOnly, favs, area, used) {
         all.filter { e ->
             (q.isEmpty() || e.name.contains(q, ignoreCase = true) || e.muscle.contains(q, ignoreCase = true)) &&
                 (equipment.isEmpty() || e.equipment == equipment) && (!favOnly || e.name in favs) && (area.isEmpty() || areaOf(e) == area)
-        }.sortedBy { it.name.lowercase() }
+        }.sortedWith(compareBy({ it.id !in used }, { it.name.lowercase() }))
     }
     val groups = remember(shown) { shown.groupBy(::areaOf).toSortedMap(compareBy({ it == "Cardio and other" }, { it })) }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -434,7 +437,10 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
     open?.let { ExerciseDetailSheet(db, it, onDismiss = { open = null }) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { BackBar("Exercises", onBack) }
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { BackBar("Exercises", onBack) }
+            Icon(Icons.Rounded.Add, contentDescription = "New exercise", tint = c.ink, modifier = Modifier.size(44.dp).clip(CircleShape).background(c.track).tickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onNew).padding(10.dp))
+        }
         // Search pill.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(c.track).padding(horizontal = 16.dp),
@@ -456,19 +462,19 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box {
                 LibChip(area.ifEmpty { "By area" }, area.isNotEmpty()) { areaOpen = true }
-                androidx.compose.material3.DropdownMenu(expanded = areaOpen, onDismissRequest = { areaOpen = false }, containerColor = c.card) {
-                    androidx.compose.material3.DropdownMenuItem(text = { HqText("All areas", 15.sp) }, onClick = { area = ""; areaOpen = false })
+                uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = areaOpen, onDismissRequest = { areaOpen = false }) {
+                    uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("All areas", 15.sp) }, onClick = { area = ""; areaOpen = false })
                     areas.forEach { o ->
-                        androidx.compose.material3.DropdownMenuItem(text = { HqText(o, 15.sp, if (o == area) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { area = o; areaOpen = false })
+                        uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText(o, 15.sp, if (o == area) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { area = o; areaOpen = false })
                     }
                 }
             }
             Box {
                 LibChip(equipment.ifEmpty { "Equipment" }.replaceFirstChar { it.uppercase() }, equipment.isNotEmpty()) { equipOpen = true }
-                androidx.compose.material3.DropdownMenu(expanded = equipOpen, onDismissRequest = { equipOpen = false }, containerColor = c.card) {
-                    androidx.compose.material3.DropdownMenuItem(text = { HqText("Any equipment", 15.sp) }, onClick = { equipment = ""; equipOpen = false })
+                uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = equipOpen, onDismissRequest = { equipOpen = false }) {
+                    uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText("Any equipment", 15.sp) }, onClick = { equipment = ""; equipOpen = false })
                     equipments.forEach { o ->
-                        androidx.compose.material3.DropdownMenuItem(text = { HqText(o.replaceFirstChar { it.uppercase() }, 15.sp, if (o == equipment) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { equipment = o; equipOpen = false })
+                        uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText(o.replaceFirstChar { it.uppercase() }, 15.sp, if (o == equipment) FontWeight.SemiBold else FontWeight.Normal) }, onClick = { equipment = o; equipOpen = false })
                     }
                 }
             }
@@ -476,7 +482,11 @@ fun LibraryScreen(db: HqFitDatabase, onBack: () -> Unit) {
         }
         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (shown.isEmpty() && all.isNotEmpty()) item {
-                HqText(if (favOnly) "Star an exercise to keep it here." else "Nothing matches.", 15.sp, color = c.muted, modifier = Modifier.padding(16.dp))
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HqText(if (favOnly && q.isEmpty() && area.isEmpty() && equipment.isEmpty()) "Star an exercise to keep it here." else "Nothing matches.", 15.sp, color = c.muted)
+                    if (q.isNotEmpty() || area.isNotEmpty() || equipment.isNotEmpty() || favOnly) HqPillButton("Clear filters", onClick = { text = ""; area = ""; equipment = ""; favOnly = false }, style = PillStyle.Tonal)
+                    if (q.isNotEmpty()) HqPillButton("New exercise", onClick = onNew)
+                }
             }
             groups.forEach { (g, list) ->
                 stickyHeader(key = "h_$g") {

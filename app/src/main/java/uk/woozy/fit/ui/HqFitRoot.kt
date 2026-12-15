@@ -730,7 +730,7 @@ fun HqFitRoot(
             ) { backStack ->
                 ExerciseHistoryScreen(db = db, exerciseId = backStack.arguments?.getLong("id") ?: 0L, onBack = { nav.popBackStack() })
             }
-            capped(Routes.LIBRARY) { LibraryScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped(Routes.LIBRARY) { LibraryScreen(db = db, onBack = { nav.popBackStack() }, onNew = { nav.navigate(Routes.NEW_EXERCISE) }) }
             capped(
                 "${Routes.WORKOUT}/{id}",
                 arguments = listOf(navArgument("id") { type = NavType.LongType }),
@@ -754,7 +754,8 @@ fun HqFitRoot(
                 WorkoutSummaryScreen(
                     db = db,
                     sessionId = backStack.arguments?.getLong("id") ?: 0L,
-                    onDone = { nav.popBackStack(Routes.TODAY, inclusive = false) },
+                    // Back to where it was opened from: History, the calendar, or Home after finishing.
+                    onDone = { if (!nav.popBackStack()) nav.navigateTab(Routes.TODAY) },
                     onEdit = { nav.navigate("${Routes.WORKOUT}/${backStack.arguments?.getLong("id") ?: 0L}") },
                 )
             }

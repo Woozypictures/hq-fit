@@ -514,3 +514,12 @@ Not checked: anything on a real phone or tablet.
 - Home water card shows ml under 1 L (250 ml no longer reads 0.3 L).
 - Checked: CI build, diff read. Not checked on a device.
 - Still open from the audit (AUDIT_PARITY.md, not committed): Flow 1 top fixes, Flow 2 rows 5, 7, 8, 12, 14, 18, 32.
+
+## 15 Dec 2026: fix list round 1 (FIXES.md)
+- Workout screen: header shows the section name and clock (tap it for the section's list); rest is a card in the middle with the workout dimmed (tap outside to tuck it into the pill); sets use GymMane steppers (- value +, circle tick); the keypad edits only the field tapped, Done closes it, no exercise name, the row scrolls into view, an outside tap only closes it, Back closes it first; Everfit row of icons under the name (swap, history, how to, add after, superset, settings, mark all, remove) and a pinned note; no Finish / Discard under the card, leaving asks Keep it running / Finish / Discard; "Keep going" no longer jumps pages; "1 exercise", "Start section"; Add warm-up hidden once a working set is done.
+- Rest notification: own layout, "Rest" with the countdown and "Next: ..." under it, no time stamp in the header.
+- Preview: rounded hero, "FRIDAY 11 DEC", "Start workout".
+- Back from a past workout returns to where it was opened; Timeline in 24-hour time; empty workouts hidden from pickers; Exercises has a New exercise button, glass menus, Clear filters, your exercises first; New exercise uses area and kit chips and goes back after Save.
+- Done pill for card editing is placed against the window (was off screen until you scrolled to the bottom). Same in HQ.
+- Phones stay portrait.
+- Checked: CI build of the workout rework (v0.277), diffs read. Not checked on a device.

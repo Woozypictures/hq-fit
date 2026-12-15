@@ -319,6 +319,10 @@ interface SessionDao {
     @Query("SELECT * FROM set_log WHERE sessionId = :sessionId ORDER BY position, setIndex")
     suspend fun sets(sessionId: Long): List<SetLogEntity>
 
+    /** Every exercise you have ever ticked a set of, so lists can put yours first. */
+    @Query("SELECT DISTINCT exerciseId FROM set_log WHERE done = 1")
+    suspend fun usedExerciseIds(): List<Long>
+
     @Query("UPDATE set_log SET weightKg = :weightKg, reps = :reps WHERE id = :id")
     suspend fun updateValues(id: Long, weightKg: Double?, reps: Int?)
 

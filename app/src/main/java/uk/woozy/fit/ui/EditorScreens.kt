@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -244,7 +248,8 @@ private fun editorDetail(r: TemplateItemRow): String {
     return bits.joinToString(" · ")
 }
 
-/** A new exercise of your own, for the library and for workouts. */
+/** A new exercise of your own, for the library and for workouts: a name, then the area and kit as chips, so it lands in the right group. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun NewExerciseScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val c = HqTheme.colors
@@ -253,21 +258,42 @@ fun NewExerciseScreen(db: HqFitDatabase, onBack: () -> Unit) {
     var muscle by remember { mutableStateOf("") }
     var equipment by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
-    var saved by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val kit = listOf("Body weight", "Dumbbell", "Barbell", "Cable", "Machine", "Kettlebell", "Band")
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         BackBar("New exercise", onBack, collapse = false)
         OutlinedTextField(value = name, onValueChange = { name = it }, label = { HqText("Name", 13.sp, color = c.muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = muscle, onValueChange = { muscle = it }, label = { HqText("Main muscle, e.g. Chest", 13.sp, color = c.muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = equipment, onValueChange = { equipment = it }, label = { HqText("Equipment, e.g. Dumbbell", 13.sp, color = c.muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        uk.woozy.fit.designsystem.SectionLabel("Area")
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            uk.woozy.fit.data.Muscles.MAIN.forEach { k ->
+                val label = uk.woozy.fit.data.Muscles.NAMES[k] ?: k
+                ChoiceChip(label, muscle == k) { muscle = if (muscle == k) "" else k }
+            }
+        }
+        uk.woozy.fit.designsystem.SectionLabel("Equipment")
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            kit.forEach { k -> ChoiceChip(k, equipment == k.lowercase()) { equipment = if (equipment == k.lowercase()) "" else k.lowercase() } }
+        }
         OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { HqText("How to do it (optional)", 13.sp, color = c.muted) }, modifier = Modifier.fillMaxWidth())
-        HqPillButton("Save exercise", enabled = name.isNotBlank() && !saved, modifier = Modifier.fillMaxWidth(), onClick = {
+        HqPillButton("Save exercise", enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
             scope.launch {
-                db.exercises().insert(ExerciseEntity(name = name.trim(), muscle = muscle.trim(), equipment = equipment.trim(), instructions = notes.trim(), custom = true))
-                saved = true
+                db.exercises().insert(ExerciseEntity(name = name.trim(), muscle = muscle, equipment = equipment, instructions = notes.trim(), custom = true))
+                onBack()
             }
         })
-        if (saved) HqText("Saved", 13.sp, color = c.muted)
     }
+}
+
+@Composable
+private fun ChoiceChip(label: String, on: Boolean, onClick: () -> Unit) {
+    val c = HqTheme.colors
+    Box(
+        Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (on) c.primary else c.track)
+            .tickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) { HqText(label, 14.sp, FontWeight.Medium, if (on) c.onPrimary else c.ink) }
 }
 
 /** Create an empty workout and open it for editing. */

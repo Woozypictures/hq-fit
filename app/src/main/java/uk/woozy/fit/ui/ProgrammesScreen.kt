@@ -62,7 +62,7 @@ fun ProgrammesScreen(db: HqFitDatabase, onBack: () -> Unit, onEdit: (Long) -> Un
     val today = remember { LocalDate.now() }
     var planTick by remember { mutableStateOf(0) }
     var plansOpen by remember { mutableStateOf(false) }
-    val templates by produceState<List<WorkoutTemplateEntity>>(emptyList(), planTick) { value = db.templates().all() }
+    val templates by produceState<List<WorkoutTemplateEntity>>(emptyList(), planTick) { value = db.templates().all().filter { t -> db.templates().items(t.id).isNotEmpty() } }
     val days = remember { mutableStateMapOf<Long, Set<DayOfWeek>>() }
     val changed = remember { mutableStateMapOf<Long, Boolean>() }
     var weeks by remember { mutableStateOf(10) }

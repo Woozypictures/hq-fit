@@ -458,7 +458,7 @@ fun HistoryScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf(today) }
-    val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.UK)
+    val timeFmt = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
     val labelFmt = DateTimeFormatter.ofPattern("MMM d", Locale.UK)
     val dashed = PathEffect.dashPathEffect(floatArrayOf(6f, 8f))
 
@@ -512,8 +512,8 @@ fun HistoryScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
                                     val len = if (mins >= 60) "${mins / 60}:${"%02d".format(mins % 60)} hr" else "$mins min"
                                     HistoryLine(Icons.Rounded.Schedule, "$len · ${start.format(timeFmt).uppercase(Locale.UK)} - ${end.format(timeFmt).uppercase(Locale.UK)}")
                                 }
-                                HistoryLine(Icons.Rounded.FitnessCenter, "${counts[s.id] ?: 0} exercises tracked")
-                                HistoryLine(Icons.Rounded.StarBorder, "Rating: " + (s.feeling?.let { "$it/5" } ?: "N/A"))
+                                HistoryLine(Icons.Rounded.FitnessCenter, (counts[s.id] ?: 0).let { n -> if (n == 1) "1 exercise tracked" else "$n exercises tracked" })
+                                s.feeling?.let { HistoryLine(Icons.Rounded.StarBorder, "Felt $it of 5") }
                             }
                         }
                     }

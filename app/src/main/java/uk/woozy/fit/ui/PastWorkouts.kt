@@ -66,7 +66,7 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
     var month by remember { mutableStateOf(YearMonth.now()) }
     var day by remember { mutableStateOf<LocalDate?>(null) }
     var logDay by remember { mutableStateOf<LocalDate?>(null) }
-    val templates by produceState(emptyList<uk.woozy.fit.data.db.WorkoutTemplateEntity>(), db) { value = db.templates().all() }
+    val templates by produceState(emptyList<uk.woozy.fit.data.db.WorkoutTemplateEntity>(), db) { value = db.templates().all().filter { t -> db.templates().items(t.id).isNotEmpty() } }
     fun dateOf(s: WorkoutSessionEntity): LocalDate = Instant.ofEpochMilli(s.startedMs).atZone(zone).toLocalDate()
     val inMonth = sessions.filter { YearMonth.from(dateOf(it)) == month }
     val setsBy by produceState(emptyMap<Long, List<SetLogEntity>>(), inMonth.map { it.id }) {
