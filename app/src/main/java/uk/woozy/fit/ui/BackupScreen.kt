@@ -78,7 +78,7 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
             message = try {
                 val text = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) } }
                 val n = uk.woozy.fit.data.imports.CronometerImport.import(db, text, System.currentTimeMillis())
-                if (n == 0) "Nothing new: those days are already imported" else "Imported $n days from Cronometer"
+                if (n == 0) "Nothing new: those days are already imported" else "Imported $n " + (if (n == 1) "day" else "days") + " from Cronometer"
             } catch (e: IllegalArgumentException) {
                 e.message
             } catch (e: Exception) {
@@ -220,7 +220,7 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
                             message = try {
                                 val text = withContext(Dispatchers.IO) { context.assets.open("everfit_history.tsv").use { it.readBytes().toString(Charsets.UTF_8) } }
                                 val n = uk.woozy.fit.data.imports.EverfitImport.import(db, text)
-                                if (n == 0) "Nothing new: Everfit history is already imported" else "Imported $n workouts from Everfit"
+                                if (n == 0) "Nothing new: Everfit history is already imported" else "Imported $n " + (if (n == 1) "workout" else "workouts") + " from Everfit"
                             } catch (e: Exception) {
                                 "Import failed: ${e.javaClass.simpleName}"
                             }

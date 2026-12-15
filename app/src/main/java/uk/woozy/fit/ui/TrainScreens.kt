@@ -384,7 +384,7 @@ private fun detail(r: TemplateItemRow): String {
             r.repsMax != null -> "${r.repsMax}"
             else -> ""
         }
-        parts += if (reps.isEmpty()) "${r.sets} sets" else "${r.sets} x $reps"
+        parts += if (reps.isEmpty()) (if (r.sets == 1) "1 set" else "${r.sets} sets") else "${r.sets} x $reps"
     }
     r.weightKg?.let { parts += "${if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()} kg" }
     if (r.restSec > 0) parts += "rest ${formatDuration(r.restSec)}"

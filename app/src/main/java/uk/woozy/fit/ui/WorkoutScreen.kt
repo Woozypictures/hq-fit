@@ -1582,7 +1582,7 @@ private fun SectionIntro(title: String, count: Int, groups: List<List<SetLogEnti
                     val target = when {
                         first.durationSec != null -> formatDuration(first.durationSec!!)
                         first.targetRepsMin != null && first.targetRepsMax != null && first.targetRepsMin != first.targetRepsMax -> "${first.targetRepsMin}-${first.targetRepsMax} reps"
-                        first.targetRepsMax != null -> "${first.targetRepsMax} reps"
+                        first.targetRepsMax != null -> "${first.targetRepsMax} " + if (first.targetRepsMax == 1) "rep" else "reps"
                         else -> ""
                     }
                     if (target.isNotEmpty()) HqText(target, 13.sp, color = c.muted)

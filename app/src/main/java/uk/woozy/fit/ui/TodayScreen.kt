@@ -192,8 +192,10 @@ fun TodayScreen(
                 HqText("TODAY", 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.14.em)
                 HqText(today.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)), 28.sp, FontWeight.Bold, maxLines = 1, letterSpacing = (-0.6).sp)
             }
+            // While rearranging, Done takes the streak's place: in view straight away, one tap (as in HQ).
+            if (editing) uk.woozy.fit.designsystem.HqPillButton("Done", onClick = { editing = false })
             // The streak (weeks in a row with a workout) opens the training calendar, where those weeks are.
-            Row(
+            else Row(
                 Modifier.pressable { onWeek() }.clip(androidx.compose.foundation.shape.CircleShape).background(c.card)
                     .semantics(mergeDescendants = true) { contentDescription = "$streak week streak, open training calendar" }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -255,7 +257,7 @@ fun TodayScreen(
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     TaskRing((doneN.toFloat() / goal).coerceIn(0f, 1f))
-                                    HqText("$doneN of $goal days this week", 13.sp, FontWeight.Medium, c.muted)
+                                    HqText("$doneN of $goal " + (if (goal == 1) "day" else "days") + " this week", 13.sp, FontWeight.Medium, c.muted)
                                 }
                             }
                             pastDay?.let { d -> PastDaySheet(d) { pastDay = null } }

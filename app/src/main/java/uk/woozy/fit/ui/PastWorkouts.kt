@@ -131,7 +131,7 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                         if (ex.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             ex.take(5).forEach { g ->
                                 val best = g.filter { it.durationSec == null }.maxByOrNull { (it.weightKg ?: 0.0) * 100 + (it.reps ?: 0) }
-                                val tail = if (best != null && (best.reps ?: 0) > 0) (if ((best.weightKg ?: 0.0) > 0) "${NumberEntry.format(best.weightKg!!)} kg \u00d7 ${best.reps}" else "${best.reps} reps") else null
+                                val tail = if (best != null && (best.reps ?: 0) > 0) (if ((best.weightKg ?: 0.0) > 0) "${NumberEntry.format(best.weightKg!!)} kg \u00d7 ${best.reps}" else "${best.reps} " + if (best.reps == 1) "rep" else "reps") else null
                                 Row {
                                     HqText("${g.size} \u00d7 " + g.first().exerciseName, 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
                                     if (tail != null) HqText(tail, 13.sp, color = c.muted)

@@ -187,7 +187,7 @@ fun EverfitWeek(
 /** Everfit's one-line pep talk under the week strip. */
 fun weekMessage(done: Int, planned: Int): String = when {
     done == 0 -> "No workouts yet this week."
-    planned in 1..done -> "All $done workouts done this week."
+    planned in 1..done -> if (done == 1) "Workout done this week." else "All $done workouts done this week."
     else -> "$done workout${if (done == 1) "" else "s"} done this week."
 }
 
@@ -263,7 +263,7 @@ private fun PlanCard(w: ScheduledWorkoutEntity, today: LocalDate, exercises: Int
                 if (missed) HqText("Missed", 13.sp, color = HqTheme.colors.warn)
                 val rest = listOfNotNull(
                     if (!missed && w.date != w.originalDate) "Moved from " + LocalDate.parse(w.originalDate).format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) else null,
-                    exercises?.takeIf { it > 0 }?.let { "$it exercises" },
+                    exercises?.takeIf { it > 0 }?.let { if (it == 1) "1 exercise" else "$it exercises" },
                 )
                 if (rest.isNotEmpty()) HqText((if (missed) " · " else "") + rest.joinToString(" · "), 13.sp, color = c.muted)
             }

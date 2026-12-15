@@ -94,13 +94,13 @@ fun ProgrammesScreen(db: HqFitDatabase, onBack: () -> Unit, onEdit: (Long) -> Un
                         Column(Modifier.weight(1f)) {
                             HqText(plan.name, 17.sp, FontWeight.SemiBold)
                             HqText(plan.about, 13.sp, color = c.muted)
-                            HqText(plan.days.joinToString(" \u00b7 ") { it.name } + " \u00b7 ${plan.days.size} workouts", 12.sp, color = c.muted)
+                            HqText(plan.days.joinToString(" \u00b7 ") { it.name } + " \u00b7 ${plan.days.size} " + if (plan.days.size == 1) "workout" else "workouts", 12.sp, color = c.muted)
                         }
                         HqPillButton("Add", onClick = {
                             scope.launch {
                                 val n = uk.woozy.fit.data.db.ReadyPlans.add(db, plan)
                                 plansOpen = false; planTick++
-                                message = "Added $n workouts from ${plan.name}. Pick their days below."
+                                message = "Added $n " + (if (n == 1) "workout" else "workouts") + " from ${plan.name}. Pick " + (if (n == 1) "its day" else "their days") + " below."
                             }
                         }, style = PillStyle.Outline)
                     }
@@ -175,7 +175,7 @@ fun ProgrammesScreen(db: HqFitDatabase, onBack: () -> Unit, onEdit: (Long) -> Un
                             added += rows.size
                         }
                         changed.clear()
-                        message = "Planned $added workouts over $weeks weeks."
+                        message = "Planned $added " + (if (added == 1) "workout" else "workouts") + " over $weeks " + (if (weeks == 1) "week." else "weeks.")
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
