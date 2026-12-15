@@ -1444,6 +1444,11 @@ private fun crisp(v: android.view.View) = uk.woozy.fit.designsystem.crispTick(v)
 
 private enum class PickMode { REPLACE, BEFORE, AFTER, SUPERSET }
 
+/** "Chest · Barbell": muscle and kit in sentence case, whatever case the library stored them in. */
+private fun pickerLine(e: ExerciseEntity): String =
+    listOf(e.muscle, e.equipment).map { it.trim().replace('_', ' ') }.filter { it.isNotBlank() }
+        .joinToString(" \u00b7 ") { it.lowercase().replaceFirstChar { ch -> ch.uppercase() } }
+
 /** Search the library and pick one exercise. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1493,7 +1498,7 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
                             ExerciseThumb(e.name, 40.dp, Modifier.padding(end = 12.dp))
                             Column {
                                 HqText(e.name, 16.sp, FontWeight.Medium, maxLines = 2)
-                                HqText(listOf(e.muscle, e.equipment).filter { it.isNotBlank() }.joinToString(" · "), 13.sp, color = c.muted)
+                                HqText(pickerLine(e), 13.sp, color = c.muted, maxLines = 1)
                             }
                         }
                     }
@@ -1508,7 +1513,7 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
                         ExerciseThumb(e.name, 40.dp, Modifier.padding(end = 12.dp))
                         Column {
                             HqText(e.name, 16.sp, FontWeight.Medium, maxLines = 2)
-                            HqText(listOf(e.muscle, e.equipment).filter { it.isNotBlank() }.joinToString(" · "), 13.sp, color = c.muted)
+                            HqText(pickerLine(e), 13.sp, color = c.muted, maxLines = 1)
                         }
                     }
                 }

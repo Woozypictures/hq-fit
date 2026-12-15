@@ -321,6 +321,10 @@ fun HqFitRoot(
     }
     val calendar by calendarFlow.collectAsState(initial = emptyList())
     LaunchedEffect(Unit) { uk.woozy.fit.TrainingReminders.schedule(syncContext) }
+    LaunchedEffect(Unit) {
+        val ob = syncContext.getSharedPreferences("onboard", android.content.Context.MODE_PRIVATE)
+        if (ob.getBoolean("profile", false)) { ob.edit().remove("profile").apply(); kotlinx.coroutines.delay(400); runCatching { nav.navigate("settings_profile") } }
+    }
     // Planned days for the training reminder (the receiver cannot open the encrypted database).
     LaunchedEffect(calendar) { if (calendar.isNotEmpty()) uk.woozy.fit.TrainingReminders.setPlanned(syncContext, calendar.filter { it.status == "planned" }.map { it.date }.toSet()) }
     val scope = rememberCoroutineScope()

@@ -119,12 +119,25 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                                     listOfNotNull(
                                         if (!imported(s)) Instant.ofEpochMilli(s.startedMs).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")) else null,
                                         if (!imported(s) && minutes > 0) "$minutes min" else null,
-                                        "${sets.size} sets",
+                                        if (sets.size == 1) "1 set" else "${sets.size} sets",
                                         if (vol > 0) "${formatWhole(vol)} kg" else null,
                                     ).joinToString(" · "),
                                     13.sp, color = c.muted,
                                 )
                             }
+                        }
+                        // What was done, one line per exercise (GymMane's history card): sets and the best set.
+                        val ex = sets.groupBy { it.position }.toSortedMap().values.toList()
+                        if (ex.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            ex.take(5).forEach { g ->
+                                val best = g.filter { it.durationSec == null }.maxByOrNull { (it.weightKg ?: 0.0) * 100 + (it.reps ?: 0) }
+                                val tail = if (best != null && (best.reps ?: 0) > 0) (if ((best.weightKg ?: 0.0) > 0) "${NumberEntry.format(best.weightKg!!)} kg \u00d7 ${best.reps}" else "${best.reps} reps") else null
+                                Row {
+                                    HqText("${g.size} \u00d7 " + g.first().exerciseName, 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                                    if (tail != null) HqText(tail, 13.sp, color = c.muted)
+                                }
+                            }
+                            if (ex.size > 5) HqText("+${ex.size - 5} more", 12.sp, color = c.muted)
                         }
                     }
                 }

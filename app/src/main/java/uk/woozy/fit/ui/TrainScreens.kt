@@ -306,15 +306,21 @@ fun WorkoutPreviewScreen(
         ) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { SectionLabel("Move to") }
+                val undoMove = LocalUndo.current
                 (0..13).map { today.plusDays(it.toLong()) }.filter { it != from }.forEach { d ->
                     ListRow(
                         icon = Icons.Rounded.EventRepeat,
                         title = d.format(dayLine),
                         onClick = {
                             scope.launch {
+                                val back = s.date
                                 db.schedule().move(s.id, d.toString())
                                 reload++
                                 moving = false
+                                // Say where it went, with Undo (GymMane shows nothing, so a mis-tap was easy to miss).
+                                undoMove.offer("Moved to " + d.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK))) {
+                                    db.schedule().move(s.id, back); reload++
+                                }
                             }
                         },
                     )

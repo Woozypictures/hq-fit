@@ -71,7 +71,11 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(HqTheme.colors.page)) {
                     when (gate) {
                         DbGate.Loading -> LoadingScreen()
-                        DbGate.FirstRun -> FirstRunScreen(container.database) { gate = DbGate.Ready }
+                        DbGate.FirstRun -> FirstRunScreen(container.database) {
+                            // Once the key is safe, Edit profile opens once (name, picture, body), as GymMane asks for them.
+                            getSharedPreferences("onboard", MODE_PRIVATE).edit().putBoolean("profile", true).apply()
+                            gate = DbGate.Ready
+                        }
                         DbGate.NeedsRecovery -> RecoveryScreen(container.database) { gate = DbGate.Ready }
                         DbGate.Ready -> HqFitRoot(
                             db = container.database.db!!,

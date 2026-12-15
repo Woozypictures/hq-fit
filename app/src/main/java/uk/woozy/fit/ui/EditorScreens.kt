@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,12 +129,12 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
 
     val r = editing
     if (r != null) {
-        var sets by remember(r.id) { mutableStateOf(r.sets.toString()) }
+        var sets by remember(r.id) { mutableStateOf(r.sets) }
         var repsMin by remember(r.id) { mutableStateOf(r.repsMin?.toString().orEmpty()) }
         var repsMax by remember(r.id) { mutableStateOf(r.repsMax?.toString().orEmpty()) }
         var weight by remember(r.id) { mutableStateOf(fmt(r.weightKg)) }
-        var rest by remember(r.id) { mutableStateOf(r.restSec.toString()) }
-        var seconds by remember(r.id) { mutableStateOf(r.durationSec?.toString().orEmpty()) }
+        var rest by remember(r.id) { mutableStateOf(r.restSec) }
+        var seconds by remember(r.id) { mutableStateOf(r.durationSec ?: 0) }
         var note by remember(r.id) { mutableStateOf(r.note) }
         var section by remember(r.id) { mutableStateOf(Section.fromKey(r.section)) }
         ModalBottomSheet(onDismissRequest = { editing = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.card) {
@@ -143,20 +145,21 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
                         HqPillButton(s.title, onClick = { section = s }, style = if (section == s) PillStyle.Filled else PillStyle.Outline, modifier = Modifier.weight(1f))
                     }
                 }
-                NumberField("Sets", sets) { sets = it.filter(Char::isDigit) }
+                // GymMane's steppers: − value +, times in m:ss.
+                EditStepper("Sets", if (sets == 1) "1 set" else "$sets sets", { sets = (sets - 1).coerceAtLeast(1) }) { sets = (sets + 1).coerceAtMost(20) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     NumberField("Reps from", repsMin, Modifier.weight(1f)) { repsMin = it.filter(Char::isDigit) }
                     NumberField("Reps to", repsMax, Modifier.weight(1f)) { repsMax = it.filter(Char::isDigit) }
                 }
                 NumberField("Weight (kg)", weight) { weight = it }
-                NumberField("Rest (seconds)", rest) { rest = it.filter(Char::isDigit) }
-                NumberField("Timed item: seconds (leave empty for reps)", seconds) { seconds = it.filter(Char::isDigit) }
+                EditStepper("Rest", mss(rest), { rest = (rest - 15).coerceAtLeast(0) }) { rest = (rest + 15).coerceAtMost(600) }
+                EditStepper("Timed", if (seconds == 0) "Off, uses reps" else mss(seconds), { seconds = (seconds - 5).coerceAtLeast(0) }) { seconds = (seconds + 5).coerceAtMost(3600) }
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { HqText("Note", 13.sp, color = c.muted) }, modifier = Modifier.fillMaxWidth())
                 HqPillButton("Save", modifier = Modifier.fillMaxWidth(), onClick = {
                     scope.launch {
                         db.templates().updateItem(
-                            r.id, section.key, sets.toIntOrNull()?.coerceAtLeast(1) ?: r.sets, repsMin.toIntOrNull(), repsMax.toIntOrNull(),
-                            seconds.toIntOrNull(), weight.toDoubleOrNull(), rest.toIntOrNull() ?: r.restSec, note.trim(), r.supersetGroup,
+                            r.id, section.key, sets, repsMin.toIntOrNull(), repsMax.toIntOrNull(),
+                            seconds.takeIf { it > 0 }, weight.toDoubleOrNull(), rest, note.trim(), r.supersetGroup,
                         )
                         editing = null
                     }
@@ -233,18 +236,39 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
     }
 }
 
+/** Seconds as m:ss ("1:30", "0:45"). */
+private fun mss(sec: Int): String = "%d:%02d".format(sec / 60, sec % 60)
+
+/** Label on the left, then − value + (GymMane's set and rest steppers). */
+@Composable
+private fun EditStepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
+    val c = HqTheme.colors
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        HqText(label, 16.sp, modifier = Modifier.weight(1f))
+        listOf(-1, 1).forEach { d ->
+            if (d == 1) HqText(value, 16.sp, FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 96.dp))
+            Box(
+                Modifier.size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(c.track)
+                    .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (d < 0) "Less $label" else "More $label") { if (d < 0) onMinus() else onPlus() },
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.Icon(if (d < 0) androidx.compose.material.icons.Icons.Rounded.Remove else androidx.compose.material.icons.Icons.Rounded.Add, contentDescription = null, tint = c.ink, modifier = Modifier.size(20.dp)) }
+        }
+    }
+}
+
 private fun editorDetail(r: TemplateItemRow): String {
     val bits = ArrayList<String>()
-    if (r.durationSec != null) bits += "${r.durationSec} s" else {
+    val dur = r.durationSec
+    if (dur != null) bits += mss(dur) else {
         val reps = when {
             r.repsMin != null && r.repsMax != null && r.repsMin != r.repsMax -> "${r.repsMin}-${r.repsMax}"
             r.repsMax != null -> "${r.repsMax}"
             else -> ""
         }
-        bits += if (reps.isEmpty()) "${r.sets} sets" else "${r.sets} x $reps"
+        bits += if (reps.isEmpty()) (if (r.sets == 1) "1 set" else "${r.sets} sets") else "${r.sets} \u00d7 $reps"
     }
     r.weightKg?.let { bits += "${fmt(it)} kg" }
-    bits += "rest ${r.restSec} s"
+    bits += "rest " + mss(r.restSec)
     return bits.joinToString(" · ")
 }
 
