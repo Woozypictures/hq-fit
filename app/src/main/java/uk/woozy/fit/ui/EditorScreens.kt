@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -251,7 +254,7 @@ private fun EditStepper(label: String, value: String, onMinus: () -> Unit, onPlu
                 Modifier.size(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(c.track)
                     .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (d < 0) "Less $label" else "More $label") { if (d < 0) onMinus() else onPlus() },
                 contentAlignment = Alignment.Center,
-            ) { androidx.compose.material3.Icon(if (d < 0) androidx.compose.material.icons.Icons.Rounded.Remove else androidx.compose.material.icons.Icons.Rounded.Add, contentDescription = null, tint = c.ink, modifier = Modifier.size(20.dp)) }
+            ) { androidx.compose.material3.Icon(if (d < 0) Icons.Rounded.Remove else Icons.Rounded.Add, contentDescription = null, tint = c.ink, modifier = Modifier.size(20.dp)) }
         }
     }
 }
