@@ -29,6 +29,9 @@ Ranked by value for effort. F = flow, R = row. Bugs first.
 7a. F7 R8: Back from a past workout goes Home, not History.
 7b. F7 R9: Timeline shows 12-hour times.
 7c. F3 R17: empty "New workout" templates in pickers.
+7d. F4 R18, R19: keypad: outside tap goes through, Back asks to leave.
+7e. F5 R14: Keep going jumps to the Cool down page.
+7f. F5 R16: check rest after keypad Done.
 
 **Quick wins (small code, clear gain)**
 7. F4 R3: Remove exercise in the ⋮ menu, with Undo.
@@ -50,6 +53,9 @@ Ranked by value for effort. F = flow, R = row. Bugs first.
 20b. F3 R15: missed workout banner opens the missed workout.
 20c. F8 R9: one search field style.
 20d. F4 R16: one-line explanations in the set type menu.
+20e. F4 R17, R20, R22: keypad scrolls the next set into view, ghost reps, toast clear of the card.
+20f. F4 R21: Add warm-up after a done working set.
+20g. F5 R15: red Discard button.
 
 **Medium**
 21. F4 R1: Pause workout.
@@ -769,6 +775,12 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 | 14 | Units per exercise | kg / lb per exercise | kg only | Parity (UK, kg by choice) | None | Code |
 | 15 | Jump between exercises | "This workout" sheet: every exercise with n/3 sets, tap to jump, drag to reorder, Light session | Page dots only; section dots are not tappable; mouse and wheel moves leave the pager between pages | Friction Gap | Tap the sets line in the header: list sheet to jump (and later reorder) | Live |
 | 16 | Set type choices | Each type has a one-line explanation, plus rest for this set and a note for this set | Four words, no explanation | Friction Gap | One muted line under each type in the set menu | Live (GM); Code (Fit) |
+| 17 | Keypad and the next set | Steppers in place, nothing covered | After a set, the keypad opens on the next set but the page does not scroll, so that set sits under the keypad | Friction Gap | Scroll the active row into view above the keypad | Live (Fit workout) |
+| 18 | Tap outside the keypad | n/a | Does not close the keypad, and the tap goes through (it opened the how-to sheet) | Friction Gap (bug) | Close the keypad on an outside tap and swallow that tap | Live |
+| 19 | Back with the keypad open | n/a | Asks "Leave the workout?" instead of closing the keypad | Friction Gap (bug) | Back closes the keypad first | Live |
+| 20 | Empty reps on the keypad | n/a | Shows "- reps" (looks like a minus) | Friction Gap | Show the ghost value muted ("15 reps") | Live |
+| 21 | Add warm-up after a working set is done | n/a | Puts three warm-ups above set 1, which is already ticked | Friction Gap | Hide Add warm-up once a working set is done, or ask | Live |
+| 22 | Toast position | Above the content | "3 warm-up sets added / Undo" sits on top of the Add set and Add warm-up buttons | Friction Gap | Lift the toast above the page dots, clear of the card | Live |
 
 ## Flow 5: Rest timer, supersets and mid-workout edits [LIVE + CODE]
 
@@ -880,6 +892,9 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 | 11 | Discard / finish dialogs | Keep training / Discard | Finish (n not ticked), Discard (danger), Leave (keeps running) | Better in Mine | None | Live (GM: Back with a ticked set still offers Discard) |
 | 12 | Undo toasts | One toast with Undo | One bottom toast with Undo for every edit | Parity | None | Code |
 | 13 | Swap sheet rows | Thumbnails, tidy labels | Text only; meta reads "cardiovascular system · leverage machine" (raw data, wrong kit for a stepper) | Friction Gap | Thumbnail and "Cardio · Machine" style labels | Live |
+| 14 | Finish workout? then Keep going | Stays put | Keep going moved the pager to the Cool down intro | Friction Gap (bug) | Keep going closes the sheet and leaves the page alone | Live |
+| 15 | Discard confirm | Red Discard | Discard button is the normal blue, with a red "This can't be undone." under it | Friction Gap | Use the danger style on the button | Live |
+| 16 | Rest after a set ticked from the keypad | n/a | No rest after External Rotation sets (keypad Done); rest did start when Lat Pulldown was ticked with the tick button. External Rotation may have 0 s rest, so check | Unverified | Check restSec for that item; if it is set, make keypad Done start rest too | Live |
 
 ## Flow 6: Exercise library, search, filters and muscle map [LIVE + CODE]
 
