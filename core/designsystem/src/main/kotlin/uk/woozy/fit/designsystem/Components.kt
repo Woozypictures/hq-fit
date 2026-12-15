@@ -564,6 +564,128 @@ fun SetRow(
     }
 }
 
+// ---------------------------------------------------------------- GymMane-style set rows
+
+/** Headings for the stepper rows: #, reps, weight and room for the tick. */
+@Composable
+fun StepperHeader(weightUnit: String = "kg", modifier: Modifier = Modifier) {
+    val muted = HqTheme.colors.muted
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        HqText("#", 12.sp, FontWeight.Medium, muted, Modifier.width(28.dp), letterSpacing = 0.1.em)
+        HqText("REPS", 12.sp, FontWeight.Medium, muted, Modifier.weight(1f), TextAlign.Center, letterSpacing = 0.1.em)
+        HqText("WEIGHT (${weightUnit.uppercase()})", 12.sp, FontWeight.Medium, muted, Modifier.weight(1f), TextAlign.Center, letterSpacing = 0.1.em)
+        Spacer(Modifier.width(48.dp))
+    }
+}
+
+/** One value with - and + either side. The number itself opens the keypad for just this field. */
+@Composable
+private fun Stepper(
+    value: String,
+    ghost: String,
+    done: Boolean,
+    active: Boolean,
+    label: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    onType: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val c = HqTheme.colors
+    val view = androidx.compose.ui.platform.LocalView.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        @Composable
+        fun step(icon: ImageVector, what: String, go: () -> Unit) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(c.track.copy(alpha = if (done) 0.5f else 1f))
+                    .tickable(role = Role.Button, onClickLabel = "$what $label") { crispTick(view); go() },
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, contentDescription = null, tint = if (done) c.muted else c.ink, modifier = Modifier.size(16.dp)) }
+        }
+        step(Icons.Rounded.Remove, "Less", onMinus)
+        Box(
+            Modifier.widthIn(min = 44.dp).height(40.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (active) c.primary.copy(alpha = 0.14f) else Color.Transparent)
+                .tickable(role = Role.Button, onClickLabel = "Type $label", onClick = onType)
+                .padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            val show = value.ifEmpty { ghost }
+            HqText(
+                show.ifEmpty { "0" }, 17.sp, FontWeight.SemiBold,
+                when { done -> c.primary; value.isEmpty() -> c.muted; else -> c.ink },
+                textAlign = TextAlign.Center, maxLines = 1,
+            )
+        }
+        step(Icons.Rounded.Add, "More", onPlus)
+    }
+}
+
+/**
+ * A set as GymMane draws it: the number (tap for its type), reps and weight each with - and +, and a round tick.
+ * One size and weight for every value; a ticked set turns the accent colour and its circle fills.
+ */
+@Composable
+fun StepperSetRow(
+    number: String,
+    reps: String,
+    repsGhost: String,
+    weight: String,
+    weightGhost: String,
+    done: Boolean,
+    onToggle: () -> Unit,
+    onReps: (Int) -> Unit,
+    onWeight: (Int) -> Unit,
+    onTypeReps: () -> Unit,
+    onTypeWeight: () -> Unit,
+    modifier: Modifier = Modifier,
+    repsActive: Boolean = false,
+    weightActive: Boolean = false,
+    current: Boolean = false,
+    onNumberClick: (() -> Unit)? = null,
+    numberColor: Color? = null,
+) {
+    val c = HqTheme.colors
+    val view = androidx.compose.ui.platform.LocalView.current
+    val rowBg by androidx.compose.animation.animateColorAsState(
+        when {
+            done -> c.primary.copy(alpha = 0.10f)
+            current -> c.track.copy(alpha = 0.45f)
+            else -> Color.Transparent
+        },
+        androidx.compose.animation.core.tween(220), label = "row",
+    )
+    val tick = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    val wasDone = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(done) }
+    androidx.compose.runtime.LaunchedEffect(done) {
+        if (done && !wasDone.value) { tick.snapTo(0.8f); tick.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 520f)) }
+        wasDone.value = done
+    }
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = 8.dp).clip(RoundedCornerShape(14.dp)).background(rowBg)
+            .heightIn(min = 56.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HqText(
+            number, 15.sp, FontWeight.SemiBold, numberColor ?: if (current && !done) c.primary else c.muted,
+            Modifier.width(28.dp).then(if (onNumberClick != null) Modifier.clip(RoundedCornerShape(8.dp)).tickable(role = Role.Button, onClickLabel = "Set options") { onNumberClick() }.padding(vertical = 10.dp) else Modifier),
+        )
+        Stepper(reps, repsGhost, done, repsActive, "reps", { onReps(-1) }, { onReps(1) }, onTypeReps, Modifier.weight(1f))
+        Stepper(weight, weightGhost, done, weightActive, "weight", { onWeight(-1) }, { onWeight(1) }, onTypeWeight, Modifier.weight(1f))
+        Spacer(Modifier.width(4.dp))
+        Box(
+            Modifier.size(40.dp).graphicsLayer { scaleX = tick.value; scaleY = tick.value }.clip(CircleShape)
+                .background(if (done) c.primary else Color.Transparent)
+                .border(if (done) 0.dp else 1.5.dp, c.muted.copy(alpha = 0.6f), CircleShape)
+                .toggleable(value = done, role = Role.Checkbox, onValueChange = { crispTick(view); onToggle() }),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Rounded.Check, contentDescription = "Set done", tint = c.onPrimary, modifier = Modifier.size(20.dp))
+            else Box(Modifier.semantics { contentDescription = "Mark set done" })
+        }
+    }
+}
+
 // ---------------------------------------------------------------- number keypad
 
 sealed interface KeypadKey {

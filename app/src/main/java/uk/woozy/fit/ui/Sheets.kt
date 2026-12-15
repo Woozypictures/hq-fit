@@ -56,6 +56,7 @@ fun SheetDialog(
             if (content != null) Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { content() }
             HqPillButton(
                 confirm, onClick = onConfirm, enabled = confirmEnabled,
+                style = if (danger) PillStyle.Danger else PillStyle.Filled,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
             if (danger) HqText("This can't be undone.", 12.sp, color = c.warn)

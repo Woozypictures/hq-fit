@@ -53,17 +53,25 @@ object RestTimer {
             c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        // Our own small layout: "Rest" with the countdown beside it, and what comes next underneath. The header keeps
+        // only the app name: no time stamp, so nothing there reads like a second clock.
+        val nextText = listOfNotNull(title.takeIf { it.isNotBlank() && it != "Rest" }?.let { "Next: ${short(it)}" }, nextLine).joinToString(" \u00b7 ")
+        val views = android.widget.RemoteViews(c.packageName, R.layout.notif_rest).apply {
+            setChronometer(R.id.rest_clock, android.os.SystemClock.elapsedRealtime() + (endMs - now), null, true)
+            setChronometerCountDown(R.id.rest_clock, true)
+            setTextViewText(R.id.rest_next, nextText.ifEmpty { "Last set done" })
+        }
         val n = NotificationCompat.Builder(c, CHANNEL_COUNT)
             .setSmallIcon(R.drawable.ic_notify)
-            // Short on purpose: what is next as the title, its load under it; the countdown runs on the right.
-            .setContentTitle(title.takeIf { it.isNotBlank() && it != "Rest" }?.let { "Next: ${short(it)}" } ?: "Rest")
-            .setContentText(nextLine)
+            .setContentTitle("Rest")
+            .setContentText(nextText.ifEmpty { null })
+            .setCustomContentView(views)
+            .setCustomBigContentView(views)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setShowWhen(false)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .addAction(0, "+15s", action(c, "add"))
             .addAction(0, "Skip rest", action(c, "skip"))
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
-            .setWhen(endMs)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)

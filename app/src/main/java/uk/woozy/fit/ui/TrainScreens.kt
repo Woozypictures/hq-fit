@@ -224,6 +224,7 @@ fun WorkoutPreviewScreen(
     Column(Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState())) {
         Box(
             Modifier.fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
                 .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c.gradientStart, c.gradientEnd)))
                 .drawBehind {
                     val w = size.width; val h = size.height
@@ -251,7 +252,7 @@ fun WorkoutPreviewScreen(
                 Spacer(Modifier.height(48.dp))
                 Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (s != null) {
-                        HqText(LocalDate.parse(s.date).format(DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.UK)).uppercase(Locale.UK), 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.8f), letterSpacing = 0.04.em)
+                        HqText(LocalDate.parse(s.date).format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK)).uppercase(Locale.UK), 12.sp, FontWeight.SemiBold, c.onGradient.copy(alpha = 0.8f), letterSpacing = 0.04.em)
                         HqText(
                             s.templateName.uppercase(Locale.UK),
                             22.sp, FontWeight.Bold, c.onGradient, letterSpacing = 0.18.em, maxLines = 2,
@@ -259,7 +260,7 @@ fun WorkoutPreviewScreen(
                         if (s.date != s.originalDate) HqText("Moved from ${LocalDate.parse(s.originalDate).format(dayLine)}", 13.sp, color = c.onGradient.copy(alpha = 0.8f))
                     }
                     Spacer(Modifier.height(10.dp))
-                    HqPillButton(if (s?.status == "done") "Train again" else if (resumeId != null) "Resume workout" else "Start Workout", onClick = { s?.let(onStart) }, style = PillStyle.OnGradient, modifier = Modifier.widthIn(min = 160.dp))
+                    HqPillButton(if (s?.status == "done") "Train again" else if (resumeId != null) "Resume workout" else "Start workout", onClick = { s?.let(onStart) }, style = PillStyle.OnGradient, modifier = Modifier.widthIn(min = 160.dp))
                 }
             }
         }
