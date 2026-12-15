@@ -24,6 +24,7 @@ class SummaryProvider : ContentProvider() {
         addURI(AUTHORITY, "history", HISTORY)
         addURI(AUTHORITY, "weights", WEIGHTS)
         addURI(AUTHORITY, "muscles", MUSCLES)
+        addURI(AUTHORITY, "photos", PHOTOS)
     }
 
     override fun onCreate(): Boolean = true
@@ -51,6 +52,17 @@ class SummaryProvider : ContentProvider() {
                 uk.woozy.fit.data.Muscles.REGIONS.forEach { r ->
                     c.addRow(arrayOf<Any?>(r.key, r.name, week.sets[r.key] ?: 0.0, month.sets[r.key] ?: 0.0, month.lastHit[r.key], 1))
                 }
+            }
+            return c
+        }
+        if (kind == PHOTOS) {
+            // Progress photo thumbnails for HQ's Health page: the first and the newest of each pose, small JPEGs
+            // only. They stay on the phone (HQ never sends them to Notion or the desktop).
+            val c = MatrixCursor(arrayOf("id", "taken_ms", "pose", "thumb", "count", "version"))
+            if (db != null) {
+                val all = runBlocking { db.photos().thumbs() }
+                val pick = all.groupBy { it.pose }.values.flatMap { l -> listOfNotNull(l.first(), l.last().takeIf { l.size > 1 }) }
+                pick.forEach { t -> c.addRow(arrayOf<Any?>(t.id, t.epochMs, t.pose, t.thumb, all.size, 1)) }
             }
             return c
         }
@@ -130,6 +142,7 @@ class SummaryProvider : ContentProvider() {
         private const val HISTORY = 2
         private const val WEIGHTS = 3
         private const val MUSCLES = 4
+        private const val PHOTOS = 5
         internal val LOCK = Any()
 
         /** Column names HQ should read. [version] lets HQ ignore a layout it does not know. */

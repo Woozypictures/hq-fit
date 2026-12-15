@@ -619,6 +619,9 @@ interface PhotoDao {
     @Query("SELECT id, epochMs, pose, thumb FROM progress_photo ORDER BY epochMs DESC")
     fun observeThumbs(): Flow<List<PhotoThumb>>
 
+    @Query("SELECT id, epochMs, pose, thumb FROM progress_photo ORDER BY epochMs DESC")
+    suspend fun thumbs(): List<PhotoThumb>
+
     @Query("SELECT jpeg FROM progress_photo WHERE id = :id")
     suspend fun full(id: Long): ByteArray?
 
