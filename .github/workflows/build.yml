@@ -28,11 +28,17 @@ jobs:
           export VERSION_CODE=${{ github.run_number }}
           export VERSION_NAME=0.${{ github.run_number }}
           # logic tests, screenshot renders (light and dark), lint, then the signed release APK
-          gradle --continue --no-daemon --stacktrace \
-            :core:model:test :core:data:testDebugUnitTest \
-            :core:designsystem:recordPaparazziDebug \
-            :app:lintDebug \
-            :app:assembleRelease 2>&1 | tee build.log
+          # Robolectric downloads its Android jar from Maven Central while the tests run, and that download fails
+          # now and then. Up to three tries; a real test or compile failure fails all three and stops the build.
+          for try in 1 2 3; do
+            if gradle --continue --no-daemon --stacktrace \
+              :core:model:test :core:data:testDebugUnitTest \
+              :core:designsystem:recordPaparazziDebug \
+              :app:lintDebug \
+              :app:assembleRelease 2>&1 | tee build.log; then break; fi
+            if [ "$try" = 3 ] || ! grep -q "MavenArtifactFetcher" build.log; then exit 1; fi
+            echo "Robolectric download failed, trying again ($try)"; sleep 20
+          done
       - name: Collect screenshots
         if: always()
         run: |
