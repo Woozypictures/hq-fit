@@ -112,17 +112,26 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (open.isEmpty()) {
-                androidx.compose.material3.OutlinedTextField(
-                    value = query, onValueChange = { query = it }, singleLine = true,
-                    placeholder = { HqText("Search settings", 15.sp, color = c.muted) },
-                    leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, contentDescription = null, tint = c.muted) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "Clear search", tint = c.muted,
-                            modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = androidx.compose.ui.semantics.Role.Button) { query = "" }.padding(8.dp))
-                    },
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                // The same search pill as Exercises (and HQ), with room under the title.
+                androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+                androidx.compose.foundation.layout.Row(
+                    Modifier.fillMaxWidth().height(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(c.track).padding(horizontal = 16.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Search, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                    androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+                        if (query.isEmpty()) HqText("Search settings", 15.sp, color = c.muted)
+                        androidx.compose.foundation.text.BasicTextField(
+                            value = query, onValueChange = { query = it }, singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(color = c.ink, fontSize = 15.sp),
+                            cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (query.isNotEmpty()) androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Close, contentDescription = "Clear search", tint = c.muted,
+                        modifier = Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = androidx.compose.ui.semantics.Role.Button) { query = "" }.padding(6.dp))
+                }
                 val q = query.trim().lowercase()
                 if (q.isNotEmpty()) {
                     val hits = entries.filter { e -> q.split(' ').filter { it.isNotBlank() }.all { w -> "${e.title} ${e.sub} ${e.words}".lowercase().contains(w) } }
