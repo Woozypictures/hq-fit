@@ -649,7 +649,14 @@ fun ActiveWorkoutScreen(
             userScrollEnabled = phases[sectionKeys.getOrNull(pager.currentPage)] != SectionPhase.ACTIVE,
             beyondViewportPageCount = 1,
         ) { page ->
-            if (page >= sectionKeys.size) {
+            if (sectionKeys.isEmpty()) {
+                // An empty workout: nothing to log until the first exercise is added.
+                Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
+                    HqText("No exercises yet", 20.sp, FontWeight.SemiBold)
+                    HqText("Add the first one and log as you go.", 14.sp, color = c.muted, textAlign = TextAlign.Center)
+                    HqPillButton("Add exercise", onClick = { picking = 0 to PickMode.AFTER })
+                }
+            } else if (page >= sectionKeys.size) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { HqText("Finishing", 16.sp, color = c.muted) }
             } else {
                 val sec = sectionKeys[page]

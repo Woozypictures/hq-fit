@@ -3,6 +3,8 @@ package uk.woozy.fit.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -34,7 +36,8 @@ import uk.woozy.fit.designsystem.HqTheme
 
 @Composable
 private fun GateFrame(content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+    // imePadding: the keyboard pushes the page up, so the field and its button stay in view.
+    Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -65,7 +68,7 @@ fun FirstRunScreen(provider: DatabaseProvider, onDone: () -> Unit) {
     GateFrame {
         HqText("Protect your data", 26.sp, FontWeight.Bold)
         HqText(
-            "Woozy Fit keeps everything on this phone, encrypted. If you change phone or this phone loses its lock, " +
+            "Everything stays on this phone, encrypted. If you change phone or this phone loses its lock, " +
                 "a recovery key is the only way back in. Nobody can reset it for you.",
             15.sp,
             color = c.muted,
@@ -88,6 +91,21 @@ fun FirstRunScreen(provider: DatabaseProvider, onDone: () -> Unit) {
                     HqText("Your recovery key", 13.sp, color = c.muted)
                     HqText(shown, 20.sp, FontWeight.Bold)
                     HqText("Write it down or save it in a password manager. It is shown only once.", 13.sp, color = c.muted)
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HqPillButton("Copy", onClick = {
+                            // Marked sensitive, so Android hides it in the clipboard preview.
+                            val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                            val clip = android.content.ClipData.newPlainText("Woozy Fit recovery key", shown)
+                            clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+                            cm?.setPrimaryClip(clip)
+                        }, modifier = Modifier.weight(1f), style = uk.woozy.fit.designsystem.PillStyle.Outline)
+                        HqPillButton("Save", onClick = {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, shown).putExtra(android.content.Intent.EXTRA_TITLE, "Woozy Fit recovery key")
+                            ctx.startActivity(android.content.Intent.createChooser(send, "Save the recovery key"))
+                        }, modifier = Modifier.weight(1f), style = uk.woozy.fit.designsystem.PillStyle.Outline)
+                    }
                 }
             }
             OutlinedTextField(
@@ -96,10 +114,13 @@ fun FirstRunScreen(provider: DatabaseProvider, onDone: () -> Unit) {
                 label = { HqText("Type it back to confirm", 13.sp, color = c.muted) },
                 singleLine = true,
                 isError = wrong,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = {
+                    if (RecoveryCrypto.normalise(typed) == RecoveryCrypto.normalise(shown)) scope.launch { provider.confirm(); onDone() } else wrong = true
+                }),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (wrong) HqText("That does not match. Check it against the key above.", 13.sp, color = c.muted)
+            if (wrong) HqText("That does not match. Check it against the key above.", 13.sp, color = c.warn)
             HqPillButton(
                 text = "Confirm and continue",
                 onClick = {

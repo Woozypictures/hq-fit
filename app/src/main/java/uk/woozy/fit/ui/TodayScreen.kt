@@ -157,6 +157,9 @@ fun TodayScreen(
     val cards = rememberCardPrefs("today_v2", defaultOrder)
     var editing by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(editing) { editing = false }
+    // Steps open a sheet in the app (week of bars); Samsung Health is one tap further, from the sheet.
+    var stepsOpen by remember { mutableStateOf(false) }
+    if (stepsOpen) StepsSheet(steps, targets.steps, onClose = { stepsOpen = false }, onSamsung = onSteps)
 
     val scroll = rememberKeptScroll()
     val tabScroll = scroll
@@ -231,9 +234,32 @@ fun TodayScreen(
                                 workoutCaption.takeIf { it.isNotBlank() }, buttonLabel, onStartWorkout, Modifier.fillMaxWidth(),
                             )
                         "week" -> HqCard(Modifier.fillMaxWidth(), onClick = onWeek) {
-                            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp)) {
-                                EverfitWeek(today.with(java.time.DayOfWeek.MONDAY), today, weekPlan, weekDone, onDay = onWeekDay)
+                            val ctxW = androidx.compose.ui.platform.LocalContext.current
+                            val monday = today.with(java.time.DayOfWeek.MONDAY)
+                            // Days marked "trained, not logged" count as done; the goal is yours, or what is planned.
+                            val marked = remember(DayPrefs.tick, monday) { DayPrefs.trainedIn(ctxW, monday) }
+                            val done = weekDone + marked
+                            val planned = weekPlan.filterKeys { k -> runCatching { java.time.LocalDate.parse(k) }.getOrNull()?.let { !it.isBefore(monday) && it.isBefore(monday.plusDays(7)) } == true }.values.sumOf { it.size }
+                            val goal = remember(DayPrefs.tick) { DayPrefs.weeklyGoal(ctxW) }.takeIf { it > 0 } ?: planned.coerceAtLeast(1)
+                            val doneN = (0..6).count { i -> monday.plusDays(i.toLong()).let { d -> d.toString() in done || weekPlan[d.toString()].orEmpty().any { it.status == "done" } } }
+                            var pastDay by remember { mutableStateOf<java.time.LocalDate?>(null) }
+                            var goalOpen by remember { mutableStateOf(false) }
+                            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                EverfitWeek(monday, today, weekPlan, done, onDay = { d ->
+                                    val empty = weekPlan[d.toString()].isNullOrEmpty() && d.toString() !in weekDone
+                                    if (d.isBefore(today) && empty) pastDay = d else onWeekDay(d)
+                                })
+                                // GymMane's weekly goal: "2 of 4 days", tap to change.
+                                Row(
+                                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).tickable(onClickLabel = "Change weekly goal") { goalOpen = true }.padding(horizontal = 8.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    TaskRing((doneN.toFloat() / goal).coerceIn(0f, 1f))
+                                    HqText("$doneN of $goal days this week", 13.sp, FontWeight.Medium, c.muted)
+                                }
                             }
+                            pastDay?.let { d -> PastDaySheet(d) { pastDay = null } }
+                            if (goalOpen) WeeklyGoalSheet(goal) { goalOpen = false }
                         }
                         "energy" -> HqCard(Modifier.fillMaxWidth(), onClick = onDiary) {
                             val target = targets.energyKcal.toDouble().coerceAtLeast(1.0)
@@ -290,7 +316,7 @@ fun TodayScreen(
                                     WaterButtons(waterMl > 0, targets.waterGlassMl, onAddWater, onUndoWater)
                                 }
                             }
-                            HqCard(Modifier.weight(1f).fillMaxHeight(), onClick = onSteps) {
+                            HqCard(Modifier.weight(1f).fillMaxHeight(), onClick = { stepsOpen = true }) {
                                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SectionLabel("Steps")
                                     BigWithUnit(steps?.let { formatWhole(it.toDouble()) } ?: "-", "/ ${formatWhole(targets.steps.toDouble())}")

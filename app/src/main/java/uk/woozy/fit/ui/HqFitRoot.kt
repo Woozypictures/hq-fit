@@ -886,6 +886,12 @@ fun HqFitRoot(
                         else if (todays != null) nav.navigate("${Routes.PREVIEW}/${todays.id}")
                         else nav.navigateTab(Routes.TRAIN)
                     },
+                    GlassMenuItem("Empty workout", Icons.Rounded.Add) {
+                        holdTab = null
+                        val a = active
+                        if (a != null) nav.navigate("${Routes.WORKOUT}/${a.id}")
+                        else scope.launch { val id = Sessions.startEmpty(db, System.currentTimeMillis()); nav.navigate("${Routes.WORKOUT}/$id") }
+                    },
                     GlassMenuItem("Exercises", Icons.Rounded.MenuBook) { holdTab = null; nav.navigate(Routes.LIBRARY) },
                     GlassMenuItem("History", Icons.Rounded.History) { holdTab = null; nav.navigate(Routes.PAST) },
                 )
@@ -932,7 +938,12 @@ fun HqFitRoot(
                     else if (todays != null) nav.navigate("${Routes.PREVIEW}/${todays.id}")
                     else nav.navigateTab(Routes.TRAIN)
                 },
-            ),
+            ) + (if (active == null) listOf(
+                GlassMenuItem("Empty workout", Icons.Rounded.Add) {
+                    quickAdd = false
+                    scope.launch { val id = Sessions.startEmpty(db, System.currentTimeMillis()); nav.navigate("${Routes.WORKOUT}/$id") }
+                },
+            ) else emptyList()),
         )
         }
         // The sidebar sits beside the content on every page except a running workout, which keeps the full screen.

@@ -104,6 +104,20 @@ class HealthGateway(private val context: Context) {
         return HealthSnapshot(steps, sleep, hr, kcal, watch)
     }
 
+    /** Steps for each of the last [days] days, oldest first (today last), as Health Connect counts them. */
+    suspend fun stepsByDay(days: Int, zone: ZoneId = ZoneId.systemDefault()): List<Pair<java.time.LocalDate, Long>> {
+        if (HealthPermission.getReadPermission(StepsRecord::class) !in granted()) return emptyList()
+        val today = java.time.LocalDate.now(zone)
+        val from = today.minusDays((days - 1).toLong()).atStartOfDay()
+        val res = client.aggregateGroupByPeriod(
+            androidx.health.connect.client.request.AggregateGroupByPeriodRequest(
+                setOf(StepsRecord.COUNT_TOTAL), TimeRangeFilter.between(from, today.plusDays(1).atStartOfDay()), java.time.Period.ofDays(1),
+            ),
+        )
+        val by = res.associate { it.startTime.toLocalDate() to (it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
+        return (0 until days).map { i -> val d = today.minusDays((days - 1 - i).toLong()); d to (by[d] ?: 0L) }
+    }
+
     /** Weight history written by other apps (Feelfit, Renpho and so on), oldest first. */
     suspend fun importedWeights(since: Instant, until: Instant): List<ImportedWeight> {
         if (HealthPermission.getReadPermission(WeightRecord::class) !in granted()) return emptyList()

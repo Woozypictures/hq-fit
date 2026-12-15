@@ -59,6 +59,12 @@ object Sessions {
         return sessionId
     }
 
+    /** A blank workout with no plan behind it (GymMane's empty workout): add exercises as you go. */
+    suspend fun startEmpty(db: HqFitDatabase, nowMs: Long): Long {
+        db.sessions().active()?.let { return it.id }
+        return db.sessions().insertSession(WorkoutSessionEntity(scheduledId = null, templateId = null, name = "Workout", startedMs = nowMs))
+    }
+
     /** Marks the session done and its scheduled day done. Unticked sets stay as they were, not counted. */
     suspend fun finish(db: HqFitDatabase, sessionId: Long, nowMs: Long, feeling: Int? = null) {
         val s = db.sessions().get(sessionId) ?: return
@@ -194,7 +200,18 @@ object Sessions {
      * giving both a shared group; rest then belongs after the second one.
      */
     suspend fun add(db: HqFitDatabase, sessionId: Long, position: Int, exercise: ExerciseEntity, where: Where) {
-        val anchor = db.sessions().sets(sessionId).firstOrNull { it.position == position } ?: return
+        val all = db.sessions().sets(sessionId)
+        // An empty workout: the first exercise goes in as position 1 of the main section.
+        if (all.isEmpty()) {
+            db.sessions().insertSets((1..3).map { i ->
+                SetLogEntity(
+                    sessionId = sessionId, position = 1, setIndex = i, section = "workout", exerciseId = exercise.id, exerciseName = exercise.name,
+                    supersetGroup = null, durationSec = null, targetRepsMin = null, targetRepsMax = null, restSec = 120, note = "", weightKg = null, reps = null,
+                )
+            })
+            return
+        }
+        val anchor = all.firstOrNull { it.position == position } ?: return
         val newPosition = when (where) {
             Where.BEFORE -> { db.sessions().shiftFrom(sessionId, position); position }
             Where.AFTER, Where.SUPERSET -> { db.sessions().shiftAfter(sessionId, position); position + 1 }
