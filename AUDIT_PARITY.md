@@ -14,7 +14,59 @@ Built 11 Dec 2026. This is the list of everything to audit. Nothing has been aud
 
 **How each item reads:** `[ ]` an item still to check. **App › Screen** is a page. Indented lines are its controls and states. *(sheet)*, *(dialog)*, *(menu)* and *(toast)* mark overlays.
 
+## Fix tally (do these at the end)
+
+Ranked by value for effort. F = flow, R = row. Bugs first.
+
+**Bugs**
+1. F6 R3: New exercise screen can't be reached (onNewExercise / onNewWorkout never used). Add buttons in the library header and the picker.
+2. F3 R11, F7 R5: plurals ("1 exercises", "1 sets").
+3. F3 R5: preview date in US order ("FRIDAY, DEC 11").
+4. F3 R6, R11: "Start Workout", "Start Section" to sentence case.
+5. F5 R5: rest notification after the last set says "Next: Finish when ready".
+6. F2 R44, R51: fixed 11 Dec (recap unit, days trained).
+
+**Quick wins (small code, clear gain)**
+7. F4 R3: Remove exercise in the ⋮ menu, with Undo.
+8. F4 R4: Move up / Move down in the ⋮ menu.
+9. F3 R9: preview rows open the how-to sheet.
+10. F3 R7: "Moved to …" toast with Undo after moving a day.
+11. F6 R7: "Clear filters" under "Nothing matches."
+12. F6 R2: library chip menus use GlassDropdownMenu.
+13. F3 R14: Log-a-workout sheet uses the shared sheet style.
+14. F3 R12, F5 R2: haptic ticks on countdown numbers and on swipe-to-skip.
+15. F2 R14: energy rings with nothing eaten show the same number twice.
+16. F2 R12: Drink your water task scrolls Diary to the water card.
+17. F1 R7, R8: recovery key confirm field: Done runs Confirm, imePadding, warning colour on mismatch.
+18. F1 R6: Copy and Save under the recovery key.
+19. F6 R4: New exercise form: area and equipment chips, go back after Save.
+20. F6 R6: History link in the how-to sheet.
+
+**Medium**
+21. F4 R1: Pause workout.
+22. F4 R2: "Still going? End at …" card.
+23. F4 R5: live trophy on a record set.
+24. F5 R1: draining fill behind the rest row.
+25. F3 R13: in-workout deload note with "Train as usual".
+26. F7 R2: medal celebration sheet at Finish.
+27. F2 R18: in-app steps sheet instead of jumping to Samsung Health.
+28. F2 R5, R7: past day sheet (trained not logged / rest / ill / away).
+29. F2 R8: weekly goal on Home.
+30. F3 R1, R2: start sheet when nothing is planned, and Empty workout.
+31. F1 R22: open straight into a running workout at launch.
+32. F1 R19, R21: notifications-blocked warning; battery prompt moved to the end screen.
+33. F2 R32: inline set count on Edit workout rows.
+34. F6 R5: edit and delete your own exercises.
+35. F7 R3: Copy workout as text.
+36. F8 R6: one action button on the main empty states.
+
+**Larger (later)**
+37. F1 R12: first-run profile step. 38. F1 R17: Reduce effects setting. 39. F1 R18: My equipment list. 40. F1 R26: First step medal.
+
+
 ## Contents
+
+- [Fix tally](#fix-tally-do-these-at-the-end)
 
 - [Flow 1: Onboarding and app launch](#flow-1-onboarding-and-app-launch-completed-except-4-fit-rows-code-only)
 - [Flow 2: Home, dashboard and routine discovery [PARTIAL]](#flow-2-home-dashboard-and-routine-discovery-partial)
@@ -445,7 +497,7 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 
 **Top fixes for Flow 2:** 44, 51, 14, 18, 25, 16, 12, 5/7, 8, 32.
 
-## Flow 3: Starting and configuring a workout
+## Flow 3: Starting and configuring a workout [CODE ONLY]
 
 ### Woozy Fit
 
@@ -508,7 +560,26 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 
 ---
 
-## Flow 4: Active set logging
+### Flow 3 audit results (15 Dec 2026) [CODE ONLY: Phone Link was not available this session]
+
+| # | Element | GymMane behaviour | My app behaviour | Verdict | Lightweight fix | Checked |
+|---|---|---|---|---|---|---|
+| 1 | Way in | Play button starts today's routine; long-press or no plan opens the Start sheet | + menu "Today's workout" opens the preview; with no workout today it drops you on Train | Friction Gap | With nothing planned, open a small sheet listing your workouts to start | Code |
+| 2 | Start sheet: empty / freestyle workout | "Start workout" with nothing planned, then add exercises | Not possible; every workout comes from a programme | Friction Gap | Add "Empty workout" to the + menu: a blank session you add exercises to | Code |
+| 3 | Start sheet: Log a workout (no timer) | Yes, start time and duration ruler | History › tap an empty past day › pick a workout | Parity | None | Code |
+| 4 | Pick exercises / Choose a focus (body map builder) | Two-step builder | None | Better in GymMane, out of scope | None for now | Code |
+| 5 | Preview header date | n/a | "FRIDAY, DEC 11" (US order) | Friction Gap | Use "EEEE d MMM" like the rest of the app | Code |
+| 6 | Preview button | "Start workout" | "Start Workout" (title case) | Friction Gap | "Start workout" | Code |
+| 7 | Preview: move day | n/a | Sheet of the next 14 days; no confirmation toast | Friction Gap | Toast "Moved to Tue 16 Dec" with Undo | Code |
+| 8 | Preview: edit | Edit on the workout view | Pencil opens the editor | Parity | None | Code |
+| 9 | Preview rows | Rows open the exercise | Rows are not tappable | Friction Gap | Tap a row: how-to sheet (ExerciseDetailSheet) | Code |
+| 10 | Equipment chips | n/a | Chips under the hero | Better in Mine | None | Code |
+| 11 | Section intro | n/a | "n exercises" and "Start Section" (title case; "1 exercises" possible) | Friction Gap | "Start section"; singular for one | Code |
+| 12 | Countdown | Get ready, 3-2-1, Tap to start now | Same | Parity | Add a haptic tick on each number | Code |
+| 13 | Deload | In-session note "Light session" with Train as usual / Turn off | Applied at start, label on Train only; no way out once started | Friction Gap | Small note at the top of the workout with "Train as usual" | Code |
+| 14 | Log-a-workout sheet | Shared sheet style | Raw Material ModalBottomSheet | Friction Gap | Use the shared sheet (grab handle, centred title) | Code |
+
+## Flow 4: Active set logging [CODE ONLY]
 
 ### Woozy Fit
 
@@ -661,7 +732,26 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 
 ---
 
-## Flow 5: Rest timer, supersets and mid-workout edits
+### Flow 4 audit results (15 Dec 2026) [CODE ONLY]
+
+| # | Element | GymMane behaviour | My app behaviour | Verdict | Lightweight fix | Checked |
+|---|---|---|---|---|---|---|
+| 1 | Pause workout | Pause / Resume; clock stops | No pause; only close and keep running | Friction Gap | Pause in the header menu; paused time not counted | Code |
+| 2 | Forgot to finish | "End at …" card after a long session | Header says "Logging Thu 10 Dec" past 12 h, no fix offered | Friction Gap | Card: "Still going? End at <last set time>" | Code |
+| 3 | Remove an exercise mid-workout | Drop exercise (confirm) | Not possible | Friction Gap | "Remove exercise" in the ⋮ menu with Undo | Code |
+| 4 | Reorder mid-workout | Move up / Move down, drag | Not possible | Friction Gap | Move up / Move down in the ⋮ menu | Code |
+| 5 | Live PR cue on a set | PERSONAL RECORD badge on the row | Records only on the end screen | Friction Gap | Small trophy on the ticked set when it beats the best | Code |
+| 6 | Steppers on set cells | - value + on each cell | Keypad with optional - and + | Parity | None | Code |
+| 7 | Set types | normal, warm-up, drop, failure, rest-pause, cluster | normal, warm-up, drop, to failure | Parity | None | Code |
+| 8 | Swipe a set | Right copies, left deletes | Removed on purpose (accidental adds); long-press menu instead | Better in Mine | None | Code |
+| 9 | Per-set note | Note for this set | Exercise note only | Parity | None | Code |
+| 10 | Exercise menu | Long sheet of 12 items | 7 items in a glass menu | Better in Mine | None | Code |
+| 11 | Previous column | Tap uses last time | Tap copies, toast "Last time copied" with Undo | Parity | None | Code |
+| 12 | Plate line | Per side, opens plate sheet | Per side line only | Parity | None | Code |
+| 13 | Lock screen | Fingerprint hold | Hold to unlock | Parity | None | Code |
+| 14 | Units per exercise | kg / lb per exercise | kg only | Parity (UK, kg by choice) | None | Code |
+
+## Flow 5: Rest timer, supersets and mid-workout edits [CODE ONLY]
 
 ### Woozy Fit
 
@@ -754,7 +844,24 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 
 ---
 
-## Flow 6: Exercise library, search, filters and muscle map
+### Flow 5 audit results (15 Dec 2026) [CODE ONLY]
+
+| # | Element | GymMane behaviour | My app behaviour | Verdict | Lightweight fix | Checked |
+|---|---|---|---|---|---|---|
+| 1 | Rest dock | Progress fill, -15/+15, Skip, swipe to skip | -15/+15, Skip, swipe to skip; no fill | Friction Gap | Fill behind the rest row that drains as rest runs | Code |
+| 2 | Swipe to skip feedback | Snaps away | Snaps, no haptic | Friction Gap | Haptic tick when the skip threshold is crossed | Code |
+| 3 | Rest sheet | Ruler, Skip rest | Ruler, Set, Skip rest | Parity | None | Code |
+| 4 | Rest after this set only | Override for one set | Per exercise in Exercise settings | Parity | None | Code |
+| 5 | Rest notification last set | "Set n of n / All sets done" | Title "Next: Finish when ready" | Friction Gap | Title "Last set done" with no "Next:" | Code |
+| 6 | Rest over | Toast, glow, sound | Notification double pulse | Parity | None | Code |
+| 7 | Swap sheet | Backups, same muscle, done before, search, NEW EXERCISE | Suggested swaps, all exercises, search; no new exercise | Friction Gap | See Flow 6 row 3 | Code |
+| 8 | Supersets | Chain / unchain, jump set, block n of n | Add as superset, Mark all supersets | Parity | None | Code |
+| 9 | Light session in session | Toggle in session | Switch on the end screen | Parity | None | Code |
+| 10 | Muscles in this workout | Sheet | None | Better in GymMane, out of scope | None | Code |
+| 11 | Discard / finish dialogs | Keep training / Discard | Finish (n not ticked), Discard (danger), Leave (keeps running) | Better in Mine | None | Code |
+| 12 | Undo toasts | One toast with Undo | One bottom toast with Undo for every edit | Parity | None | Code |
+
+## Flow 6: Exercise library, search, filters and muscle map [CODE ONLY]
 
 ### Woozy Fit
 
@@ -855,7 +962,21 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 
 ---
 
-## Flow 7: Workout completion, history, PRs and analytics
+### Flow 6 audit results (15 Dec 2026) [CODE ONLY]
+
+| # | Element | GymMane behaviour | My app behaviour | Verdict | Lightweight fix | Checked |
+|---|---|---|---|---|---|---|
+| 1 | Search and chips | Search, No kit, Created by you, In your routines, Archived, By area, Favourites, Clear | Search, By area, Equipment, Favourites | Parity | None | Code |
+| 2 | Chip menus | Glass sheet | Plain Material DropdownMenu (not the shared glass menu) | Friction Gap | Use GlassDropdownMenu | Code |
+| 3 | New exercise | NEW EXERCISE button in the library and the swap sheet | NewExerciseScreen exists but nothing opens it (onNewExercise and onNewWorkout are passed to TrainScreen and never used) | Friction Gap (bug) | "New exercise" button in the library header and at the end of the picker | Code |
+| 4 | New exercise form | Muscle and equipment chips, Log by reps / time / distance | Free-text muscle and equipment, so it may not match "By area"; no Log by time; stays on the page after Save | Friction Gap | Chips from the library's own areas and equipment; go back after Save | Code |
+| 5 | Edit / delete your own exercise | Edit, Archive, Delete | Not possible | Friction Gap | Edit and Delete in the how-to sheet for custom exercises | Code |
+| 6 | Exercise from the library | Detail page with PR card, add to routine | How-to sheet only | Friction Gap | "History" link in the how-to sheet to the exercise history page | Code |
+| 7 | Empty states | No favourites yet / No exercises found + Clear filters | "Star an exercise…" / "Nothing matches." with no clear button | Friction Gap | Add "Clear filters" under "Nothing matches." | Code |
+| 8 | Group headers with counts | Area label + count | Sticky header + count | Parity | None | Code |
+| 9 | Muscle map filter | By area sheet with map | Not a filter | Parity | None | Code |
+
+## Flow 7: Workout completion, history, PRs and analytics [CODE ONLY]
 
 ### Woozy Fit
 
@@ -984,7 +1105,19 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 
 ---
 
-## Flow 8: Settings, units, offline, error and empty states
+### Flow 7 audit results (15 Dec 2026) [CODE ONLY]
+
+| # | Element | GymMane behaviour | My app behaviour | Verdict | Lightweight fix | Checked |
+|---|---|---|---|---|---|---|
+| 1 | End screen | Stats, effort, PRs | Gradient card, 3 sliders, records rows, light session | Parity | None | Code |
+| 2 | Medal earned | Full-screen celebration on earn | Profile dot only | Friction Gap | Show the Medal3D sheet once when a medal is earned at Finish | Code |
+| 3 | Share a workout | Copy as text, share on a photo | None (only the PDF report) | Friction Gap | "Copy as text" in the past workout view | Code |
+| 4 | History | Calendar, day sheet | Calendar / Timeline, day sheet, log past day | Parity | None | Code |
+| 5 | History row meta | Sets, volume, time | "n sets" ("1 sets" possible) | Friction Gap | Singular for one | Code |
+| 6 | Exercise history page | PR card, chart | PR card, trend, goal, next time, rows | Better in Mine | None | Code |
+| 7 | Training report PDF | None | 30 / 90 / 365 days, share | Better in Mine | None | Code |
+
+## Flow 8: Settings, units, offline, error and empty states [CODE ONLY]
 
 ### Woozy Fit
 
@@ -1150,6 +1283,19 @@ Checked live through Phone Link unless the last column says Code. Fit data was n
 - [ ] **GM › Empty states:** every "No … yet" listed in Flows 2, 6 and 7
 
 ---
+
+### Flow 8 audit results (15 Dec 2026) [CODE ONLY]
+
+| # | Element | GymMane behaviour | My app behaviour | Verdict | Lightweight fix | Checked |
+|---|---|---|---|---|---|---|
+| 1 | Settings search | Search | Search with "Nothing matches" | Parity | None | Code |
+| 2 | Appearance | Themes | Light / Dark / System, all schemes, frosted glass | Better in Mine | None | Code |
+| 3 | Units | kg / lb | kg only | Parity (by choice) | None | Code |
+| 4 | Backup | Export / import | Nightly encrypted backup, recovery key, restore, CSV export, imports | Better in Mine | None | Code |
+| 5 | Error states | Toasts | Steps failed pill, Home problem banner, camera retry | Parity | None | Code |
+| 6 | Empty states | Illustrated with an action | Text only, mostly without an action | Friction Gap | Add one action button to "No history yet", "No workouts this month", "Nothing matches" | Code |
+| 7 | UI copy | Sentence case | Two title-case buttons ("Start Workout", "Start Section") | Friction Gap | See Flow 3 rows 6 and 11 | Code |
+| 8 | Em-dashes in UI strings | n/a | None found in Kotlin strings | Parity | None | Code |
 
 ## Appendix A: Fit-only areas outside the eight flows
 
