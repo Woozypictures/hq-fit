@@ -413,7 +413,9 @@ fun HqFitRoot(
         androidx.compose.foundation.layout.Box(Modifier.padding(padding).fillMaxSize().frostedContent(quickAdd).glassSource(backdrop).topoBackground(HqTheme.colors.primary.copy(alpha = 0.12f), topoAlpha), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
         val titleCollapse = remember { TitleCollapse() }
         androidx.compose.runtime.LaunchedEffect(route) { titleCollapse.reset() }
-        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar, LocalTabScrolls provides tabScrolls) {
+        // The how-to sheet opens an exercise's history and, for your own exercises, its edit page from anywhere.
+        val exerciseNav = remember(nav) { ExerciseNav(history = { id -> nav.navigate("${Routes.HISTORY}/$id") }, edit = { id -> nav.navigate("${Routes.NEW_EXERCISE}/$id") }) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar, LocalTabScrolls provides tabScrolls, LocalExerciseNav provides exerciseNav) {
         NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize()
             // Pages that open with a full-bleed coloured header (Profile, a workout and its preview) keep their top
             // edge; every other page fades out under the clock.
@@ -729,6 +731,9 @@ fun HqFitRoot(
                 NutrientSummaryScreen(db = db, date = backStack.arguments?.getString("date") ?: LocalDate.now().toString(), onBack = { nav.popBackStack() })
             }
             capped(Routes.NEW_EXERCISE) { NewExerciseScreen(db = db, onBack = { nav.popBackStack() }) }
+            capped("${Routes.NEW_EXERCISE}/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { backStack ->
+                NewExerciseScreen(db = db, editId = backStack.arguments?.getLong("id"), onBack = { nav.popBackStack() })
+            }
             capped(Routes.RECORDS) {
                 RecordsScreen(db = db, onBack = { nav.popBackStack() }, onOpen = { nav.navigate("${Routes.HISTORY}/$it") })
             }

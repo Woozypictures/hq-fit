@@ -146,19 +146,16 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
         }
     }
     logDay?.let { d ->
-        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { logDay = null }, containerColor = c.card) {
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                HqText("Log a workout", 19.sp, FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally))
-                HqText(d.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)), 14.sp, color = c.muted, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp))
-                if (templates.isEmpty()) HqText("Make a workout in Programmes first.", 14.sp, color = c.muted)
-                templates.forEach { t ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tickable(role = Role.Button) { logDay = null; onLogPast?.invoke(d, t.id) }.padding(vertical = 12.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        HqText(t.name, 16.sp, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
-                        Icon(Icons.Rounded.ChevronRight, null, tint = c.muted)
-                    }
+        // The shared list sheet: grab handle, centred title, the day under it, then your workouts.
+        ListSheet(onDismissRequest = { logDay = null }, title = "Log a workout", message = d.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK))) {
+            if (templates.isEmpty()) HqText("Make a workout in Programmes first.", 14.sp, color = c.muted, modifier = Modifier.align(Alignment.CenterHorizontally))
+            templates.forEach { t ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).tickable(role = Role.Button) { logDay = null; onLogPast?.invoke(d, t.id) }.padding(vertical = 12.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HqText(t.name, 16.sp, FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                    Icon(Icons.Rounded.ChevronRight, null, tint = c.muted)
                 }
             }
         }

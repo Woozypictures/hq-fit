@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +105,10 @@ fun ExerciseHero(name: String, onClick: () -> Unit, modifier: Modifier = Modifie
     )
 }
 
+/** Where the how-to sheet sends you: the exercise's history page, and the edit page for your own exercises. */
+class ExerciseNav(val history: (Long) -> Unit, val edit: (Long) -> Unit)
+val LocalExerciseNav = androidx.compose.runtime.staticCompositionLocalOf<ExerciseNav?> { null }
+
 /**
  * How to do an exercise (GymMane's preview): the moving drawing, the name, what it works and the equipment in one
  * row, your note, then the steps. Records, history and the next target live on the exercise's history page, so this
@@ -120,8 +125,12 @@ fun ExerciseDetailSheet(
     @Suppress("UNUSED_PARAMETER") repsMin: Int? = null,
     @Suppress("UNUSED_PARAMETER") repsMax: Int? = null,
     @Suppress("UNUSED_PARAMETER") timed: Boolean = false,
+    onHistory: ((Long) -> Unit)? = null,
 ) {
     val c = HqTheme.colors
+    val exNav = LocalExerciseNav.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var askDelete by remember(name) { androidx.compose.runtime.mutableStateOf(false) }
     val context = LocalContext.current
     val id = rememberImageId(name)
     val entity by produceState<uk.woozy.fit.data.db.ExerciseEntity?>(null, name) { value = db.exercises().findByName(name) }
@@ -192,7 +201,39 @@ fun ExerciseDetailSheet(
                     HqText(info.what, 15.sp, color = c.ink.copy(alpha = 0.85f))
                 }
             }
+            // History for every exercise; Edit and Delete for the ones you made (GymMane).
+            val hist = onHistory ?: exNav?.history
+            if (e != null && (hist != null || (e.custom && exNav != null))) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (hist != null) uk.woozy.fit.designsystem.HqPillButton("History", style = uk.woozy.fit.designsystem.PillStyle.Tonal, modifier = Modifier.weight(1f), onClick = { onDismiss(); hist(e.id) })
+                    if (e.custom && exNav != null) {
+                        uk.woozy.fit.designsystem.HqPillButton("Edit", style = uk.woozy.fit.designsystem.PillStyle.Tonal, modifier = Modifier.weight(1f), onClick = { onDismiss(); exNav.edit(e.id) })
+                        uk.woozy.fit.designsystem.HqPillButton("Delete", style = uk.woozy.fit.designsystem.PillStyle.Danger, modifier = Modifier.weight(1f), onClick = { askDelete = true })
+                    }
+                }
+            }
         }
+    }
+    val e = entity
+    if (askDelete && e != null) {
+        val uses by produceState<Int?>(null, e.id) { value = db.exercises().planUses(e.id) }
+        val n = uses
+        SheetDialog(
+            onDismissRequest = { askDelete = false },
+            title = if (n != null && n > 0) "It's in a workout" else "Delete ${e.name}?",
+            message = when {
+                n == null -> null
+                n > 0 -> "Take it out of the workout${if (n == 1) "" else "s"} it is in first. Sets you have logged stay in your history either way."
+                else -> "It goes from your library. Sets you have logged with it stay in your history."
+            },
+            confirm = if (n != null && n > 0) "OK" else "Delete",
+            danger = n == 0,
+            confirmEnabled = n != null,
+            onConfirm = {
+                askDelete = false
+                if (n == 0) scope.launch { db.exercises().deleteCustom(e.id); onDismiss() }
+            },
+        )
     }
 }
 

@@ -69,6 +69,16 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercise WHERE id = :id")
     suspend fun findById(id: Long): ExerciseEntity?
 
+    @androidx.room.Update
+    suspend fun update(row: ExerciseEntity)
+
+    /** Only exercises you made yourself can be deleted. */
+    @Query("DELETE FROM exercise WHERE id = :id AND custom = 1")
+    suspend fun deleteCustom(id: Long)
+
+    @Query("SELECT COUNT(*) FROM template_item WHERE exerciseId = :id")
+    suspend fun planUses(id: Long): Int
+
     @Query("SELECT * FROM exercise WHERE name = :name COLLATE NOCASE LIMIT 1")
     suspend fun findByName(name: String): ExerciseEntity?
 
@@ -209,6 +219,9 @@ interface TemplateDao {
 
     @Query("UPDATE template_item SET position = :position WHERE id = :id")
     suspend fun setPosition(id: Long, position: Int)
+
+    @Query("UPDATE template_item SET sets = :sets WHERE id = :id")
+    suspend fun setSets(id: Long, sets: Int)
 
     @Query("DELETE FROM template_item WHERE id = :id")
     suspend fun deleteItem(id: Long)
@@ -385,8 +398,15 @@ interface SessionDao {
     @Query("UPDATE workout_session SET feeling = :feeling WHERE id = :id")
     suspend fun setFeeling(id: Long, feeling: Int?)
 
+    /** A renamed exercise of your own keeps one name across its logged sets. */
+    @Query("UPDATE set_log SET exerciseName = :name WHERE exerciseId = :exerciseId")
+    suspend fun renameExercise(exerciseId: Long, name: String)
+
     @Query("UPDATE workout_session SET light = :light WHERE id = :id")
     suspend fun setLight(id: Long, light: Boolean)
+
+    @Query("UPDATE set_log SET position = :to WHERE sessionId = :sessionId AND position = :from")
+    suspend fun movePosition(sessionId: Long, from: Int, to: Int)
 
     @Query("UPDATE workout_session SET sleep = :sleep, energy = :energy WHERE id = :id")
     suspend fun setSleepEnergy(id: Long, sleep: Int?, energy: Int?)

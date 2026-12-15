@@ -166,7 +166,7 @@ fun ListRow(
 
 /** A card that says what will fill it and when. Keeps the skeleton screens honest. */
 @Composable
-fun EmptyCard(title: String, message: String, modifier: Modifier = Modifier, emoji: String = "") {
+fun EmptyCard(title: String, message: String, modifier: Modifier = Modifier, emoji: String = "", action: String? = null, onAction: (() -> Unit)? = null) {
     // Zero-data state: a glyph on an inset disc, a 17sp title and one muted line, centred, never a bare grey sentence.
     val c = HqTheme.colors
     HqCard(modifier = modifier.fillMaxWidth()) {
@@ -183,6 +183,8 @@ fun EmptyCard(title: String, message: String, modifier: Modifier = Modifier, emo
             }
             HqText(title, 17.sp, FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             HqText(message, 15.sp, color = c.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            // One way out of the empty state (GymMane: every empty screen has its next step).
+            if (action != null && onAction != null) uk.woozy.fit.designsystem.HqPillButton(action, onClick = onAction, modifier = Modifier.padding(top = 10.dp))
         }
     }
 }

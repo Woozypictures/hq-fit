@@ -64,3 +64,33 @@ fun SheetDialog(
         }
     }
 }
+
+/**
+ * A sheet that holds a list or a picker (GymMane style), with the same grab handle and centred title as
+ * [SheetDialog] but no buttons of its own: the rows act.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ListSheet(
+    onDismissRequest: () -> Unit,
+    title: String,
+    message: String? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val c = HqTheme.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.card,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HqText(title, 19.sp, FontWeight.SemiBold, textAlign = TextAlign.Center)
+            if (message != null) HqText(message, 14.sp, color = c.muted, textAlign = TextAlign.Center)
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { content() }
+        }
+    }
+}

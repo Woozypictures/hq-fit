@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.foundation.rememberScrollState
@@ -410,11 +411,15 @@ fun ActiveWorkoutScreen(
     val phases = remember { androidx.compose.runtime.mutableStateMapOf<String, SectionPhase>() }
     var infoFor by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(countdown) {
-        if (countdown > 0) { delay(1000); countdown -= 1 }
+        // A tick on each number (GymMane), then the stronger one as the section opens.
+        if (countdown > 0) { crisp(view); delay(1000); countdown -= 1 }
         else countdownSec?.let { sec -> tick(view); phases[sec] = SectionPhase.ACTIVE; countdownSec = null }
     }
     var noteFor by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var menu by remember { mutableStateOf(false) }
+    // "This workout" (GymMane): every exercise with its sets, tap to jump there, arrows to move it.
+    var listOpen by remember { mutableStateOf(false) }
+    var jumpTo by remember { mutableStateOf<Int?>(null) }
 
     fun pagesOf(sec: String): List<List<List<SetLogEntity>>> {
         val out = mutableListOf<MutableList<List<SetLogEntity>>>()
@@ -580,11 +585,11 @@ fun ActiveWorkoutScreen(
                         modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { if (isDone) onLeave() else confirmLeave = true }.padding(8.dp),
                     )
                     if (!isDone) Spacer(Modifier.size(44.dp))
-                    // The section you are in, big, with the workout clock under it. Tap it for the section's list.
+                    // The section you are in, big, with the workout clock under it. Tap it for the whole workout's list.
                     val secNow = sectionKeys.getOrNull(pager.currentPage)
                     Column(
                         Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                            .tickable(role = Role.Button, enabled = secNow != null && phases[secNow] == SectionPhase.ACTIVE, onClickLabel = "Show this section's exercises") { secNow?.let { phases[it] = SectionPhase.INTRO } }
+                            .tickable(role = Role.Button, enabled = sectionKeys.isNotEmpty(), onClickLabel = "Show this workout's exercises") { listOpen = true }
                             .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -631,6 +636,24 @@ fun ActiveWorkoutScreen(
                 }
                 HqPillButton("End then", onClick = { scope.launch { RestTimer.cancel(context); Sessions.finish(db, sessionId, lastDone); onFinished() } })
                 Icon(Icons.Rounded.Close, contentDescription = "Keep going", tint = c.muted, modifier = Modifier.size(36.dp).clip(CircleShape).tickable(role = Role.Button) { forgotHidden = true }.padding(8.dp))
+            }
+        }
+
+        // Deload week (GymMane): say so in the workout, with a way back to the usual sets and weights.
+        var deloadHidden by remember { mutableStateOf(false) }
+        if (!isDone && !deloadHidden && ss0?.light == true && ss0.templateId != null) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.primary.copy(alpha = 0.10f)).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    HqText("Light session", 15.sp, FontWeight.SemiBold)
+                    HqText("Deload week: half the sets and 10% less weight.", 13.sp, color = c.muted)
+                }
+                HqPillButton("Train as usual", style = PillStyle.Tonal, onClick = {
+                    scope.launch { if (Sessions.undoDeload(db, sessionId)) { sessionTick++; deloadHidden = true; say("Back to your usual sets") } }
+                })
+                Icon(Icons.Rounded.Close, contentDescription = "Hide", tint = c.muted, modifier = Modifier.size(36.dp).clip(CircleShape).tickable(role = Role.Button) { deloadHidden = true }.padding(8.dp))
             }
         }
 
@@ -684,6 +707,12 @@ fun ActiveWorkoutScreen(
                     SectionPhase.ACTIVE -> {
                         val inner = androidx.compose.foundation.pager.rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
                         var innerJumped by remember { mutableStateOf(false) }
+                        // A pick in "This workout" lands on that exercise's page.
+                        LaunchedEffect(jumpTo, pages.size) {
+                            val p = jumpTo ?: return@LaunchedEffect
+                            val i = pages.indexOfFirst { pg -> pg.any { g -> g.first().position == p } }
+                            if (i >= 0) { innerJumped = true; jumpTo = null; inner.animateScrollToPage(i) }
+                        }
                         LaunchedEffect(pages.size) {
                             if (!innerJumped && pages.isNotEmpty()) {
                                 innerJumped = true
@@ -915,6 +944,65 @@ fun ActiveWorkoutScreen(
                     restSheet = false
                 }, modifier = Modifier.fillMaxWidth())
                 HqPillButton("Skip rest", onClick = { restEnd = 0; RestTimer.cancel(context); restSheet = false }, style = PillStyle.Tonal)
+            }
+        }
+    }
+    // After swapBlocks(upper, lower) the lower block holds the first slots of the pair; swapping those back undoes it.
+    suspend fun undoSwap(upper: List<Int>, lower: List<Int>) {
+        val all = (upper + lower).sorted()
+        Sessions.swapBlocks(db, sessionId, all.take(lower.size), all.drop(lower.size))
+    }
+    if (listOpen) {
+        ListSheet(onDismissRequest = { listOpen = false }, title = "This workout") {
+            Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                sectionKeys.forEachIndexed { si, sec ->
+                    val units = pagesOf(sec)
+                    if (sectionKeys.size > 1) HqText(Section.fromKey(sec).title, 13.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.padding(top = if (si == 0) 0.dp else 14.dp, bottom = 4.dp))
+                    units.forEachIndexed { ui, unit ->
+                        unit.forEachIndexed { gi, g ->
+                            val f = g.first()
+                            val work = g.filter { it.setType != "warmup" }
+                            val doneN = work.count { it.done }
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                    .tickable(role = Role.Button, onClickLabel = "Go to ${f.exerciseName}") {
+                                        listOpen = false
+                                        if (phases[sec] != SectionPhase.ACTIVE) phases[sec] = SectionPhase.ACTIVE
+                                        jumpTo = f.position
+                                        scope.launch { pager.animateScrollToPage(si) }
+                                    }
+                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    HqText(f.exerciseName, 15.sp, FontWeight.Medium, maxLines = 1)
+                                    HqText((if (unit.size > 1) "Superset \u00b7 " else "") + "$doneN of ${work.size} set${if (work.size == 1) "" else "s"}", 13.sp, color = if (work.isNotEmpty() && doneN == work.size) c.primary else c.muted)
+                                }
+                                // Arrows on the first row of each block; a superset moves as one.
+                                if (gi == 0 && !isDone && units.size > 1) {
+                                    val up = units.getOrNull(ui - 1); val down = units.getOrNull(ui + 1)
+                                    fun pos(u: List<List<SetLogEntity>>) = u.map { it.first().position }
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowUp, contentDescription = "Move ${f.exerciseName} up", tint = if (up != null) c.ink else c.track,
+                                        modifier = Modifier.size(40.dp).clip(CircleShape).tickable(role = Role.Button, enabled = up != null) {
+                                            val a = pos(up!!); val b = pos(unit)
+                                            scope.launch { Sessions.swapBlocks(db, sessionId, a, b) }
+                                            say("Moved up") { undoSwap(a, b) }
+                                        }.padding(8.dp),
+                                    )
+                                    Icon(
+                                        Icons.Rounded.KeyboardArrowDown, contentDescription = "Move ${f.exerciseName} down", tint = if (down != null) c.ink else c.track,
+                                        modifier = Modifier.size(40.dp).clip(CircleShape).tickable(role = Role.Button, enabled = down != null) {
+                                            val a = pos(unit); val b = pos(down!!)
+                                            scope.launch { Sessions.swapBlocks(db, sessionId, a, b) }
+                                            say("Moved down") { undoSwap(a, b) }
+                                        }.padding(8.dp),
+                                    )
+                                } else if (!isDone && units.size > 1) Spacer(Modifier.width(80.dp))
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -59,6 +59,48 @@ object Sessions {
         return sessionId
     }
 
+    /**
+     * Swaps two neighbouring blocks of exercises during a workout (GymMane's Move up / Move down). [upper] and
+     * [lower] are the positions of each block (a superset is one block), [upper] coming first. Positions are parked
+     * below zero on the way so no two exercises ever share one.
+     */
+    suspend fun swapBlocks(db: HqFitDatabase, sessionId: Long, upper: List<Int>, lower: List<Int>) {
+        if (upper.isEmpty() || lower.isEmpty()) return
+        val all = (upper + lower).sorted()
+        val order = lower.sorted() + upper.sorted()
+        all.forEach { p -> db.sessions().movePosition(sessionId, p, -10_000 - p) }
+        order.forEachIndexed { i, p -> db.sessions().movePosition(sessionId, -10_000 - p, all[i]) }
+    }
+
+    /**
+     * Turns a deload session back into a normal one ("Train as usual"): the sets the deload left out come back and
+     * the unticked working sets go back to their usual weight. Ticked sets are left as they are.
+     */
+    suspend fun undoDeload(db: HqFitDatabase, sessionId: Long): Boolean {
+        val s = db.sessions().get(sessionId) ?: return false
+        val templateId = s.templateId ?: return false
+        val items = db.templates().items(templateId)
+        val sets = db.sessions().sets(sessionId)
+        items.forEach { item ->
+            val here = sets.filter { it.position == item.position && it.exerciseId == item.exerciseId && it.setType != "warmup" }.sortedBy { it.setIndex }
+            if (here.isEmpty()) return@forEach
+            here.filter { !it.done && it.durationSec == null }.forEach { row ->
+                val prev = db.sessions().previous(item.exerciseId, row.setIndex, sessionId)
+                val w = prev?.weightKg ?: item.weightKg
+                if (w != null) db.sessions().updateValues(row.id, w, row.reps)
+            }
+            val last = here.last()
+            val add = (here.size until item.sets).map { k ->
+                val i = last.setIndex + (k - here.size) + 1
+                val prev = if (item.durationSec == null) db.sessions().previous(item.exerciseId, i, sessionId) else null
+                last.copy(id = 0, setIndex = i, done = false, doneAtMs = null, reps = null, rpe = null, weightKg = prev?.weightKg ?: item.weightKg ?: last.weightKg)
+            }
+            if (add.isNotEmpty()) db.sessions().insertSets(add)
+        }
+        db.sessions().setLight(sessionId, false)
+        return true
+    }
+
     /** A blank workout with no plan behind it (GymMane's empty workout): add exercises as you go. */
     suspend fun startEmpty(db: HqFitDatabase, nowMs: Long): Long {
         db.sessions().active()?.let { return it.id }

@@ -101,6 +101,8 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
                                     HqText(editorDetail(r), 13.sp, color = c.muted)
                                 }
                                 if (r.supersetGroup != null) HqText("Superset", 12.sp, FontWeight.SemiBold, c.primary)
+                                // GymMane: the set count changes right on the row, without opening the editor.
+                                if (r.durationSec == null) RowSetStepper(r.sets) { n -> scope.launch { db.templates().setSets(r.id, n) } }
                             }
                         }
                     }
@@ -242,6 +244,23 @@ fun TemplateEditorScreen(db: HqFitDatabase, templateId: Long, onBack: () -> Unit
 /** Seconds as m:ss ("1:30", "0:45"). */
 private fun mss(sec: Int): String = "%d:%02d".format(sec / 60, sec % 60)
 
+/** − "3 sets" + on an Edit workout row (1 to 10 sets). */
+@Composable
+private fun RowSetStepper(sets: Int, onChange: (Int) -> Unit) {
+    val c = HqTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(start = 8.dp)) {
+        listOf(-1, 1).forEach { d ->
+            if (d == 1) HqText(if (sets == 1) "1 set" else "$sets sets", 13.sp, FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.widthIn(min = 48.dp))
+            val ok = if (d < 0) sets > 1 else sets < 10
+            Box(
+                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.track)
+                    .tickable(role = androidx.compose.ui.semantics.Role.Button, enabled = ok, onClickLabel = if (d < 0) "One set fewer" else "One more set") { onChange(sets + d) },
+                contentAlignment = Alignment.Center,
+            ) { androidx.compose.material3.Icon(if (d < 0) Icons.Rounded.Remove else Icons.Rounded.Add, contentDescription = null, tint = if (ok) c.ink else c.muted, modifier = Modifier.size(18.dp)) }
+        }
+    }
+}
+
 /** Label on the left, then − value + (GymMane's set and rest steppers). */
 @Composable
 private fun EditStepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Unit) {
@@ -268,7 +287,8 @@ private fun editorDetail(r: TemplateItemRow): String {
             r.repsMax != null -> "${r.repsMax}"
             else -> ""
         }
-        bits += if (reps.isEmpty()) (if (r.sets == 1) "1 set" else "${r.sets} sets") else "${r.sets} \u00d7 $reps"
+        // The set count has its own stepper on the row.
+        if (reps.isNotEmpty()) bits += "$reps reps"
     }
     r.weightKg?.let { bits += "${fmt(it)} kg" }
     bits += "rest " + mss(r.restSec)
@@ -278,19 +298,25 @@ private fun editorDetail(r: TemplateItemRow): String {
 /** A new exercise of your own, for the library and for workouts: a name, then the area and kit as chips, so it lands in the right group. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun NewExerciseScreen(db: HqFitDatabase, onBack: () -> Unit) {
+fun NewExerciseScreen(db: HqFitDatabase, onBack: () -> Unit, editId: Long? = null) {
     val c = HqTheme.colors
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var muscle by remember { mutableStateOf("") }
     var equipment by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    // Editing one of your own exercises (from its how-to sheet): the same form, filled in.
+    var editing by remember { mutableStateOf<ExerciseEntity?>(null) }
+    androidx.compose.runtime.LaunchedEffect(editId) {
+        val e = editId?.let { db.exercises().findById(it) }?.takeIf { it.custom } ?: return@LaunchedEffect
+        editing = e; name = e.name; muscle = e.muscle; equipment = e.equipment; notes = e.instructions
+    }
     val kit = listOf("Body weight", "Dumbbell", "Barbell", "Cable", "Machine", "Kettlebell", "Band")
     Column(
         Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BackBar("New exercise", onBack, collapse = false)
+        BackBar(if (editId != null) "Edit exercise" else "New exercise", onBack, collapse = false)
         OutlinedTextField(value = name, onValueChange = { name = it }, label = { HqText("Name", 13.sp, color = c.muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         uk.woozy.fit.designsystem.SectionLabel("Area")
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -304,9 +330,14 @@ fun NewExerciseScreen(db: HqFitDatabase, onBack: () -> Unit) {
             kit.forEach { k -> ChoiceChip(k, equipment == k.lowercase()) { equipment = if (equipment == k.lowercase()) "" else k.lowercase() } }
         }
         OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { HqText("How to do it (optional)", 13.sp, color = c.muted) }, modifier = Modifier.fillMaxWidth())
-        HqPillButton("Save exercise", enabled = name.isNotBlank(), modifier = Modifier.fillMaxWidth(), onClick = {
+        HqPillButton("Save exercise", enabled = name.isNotBlank() && (editId == null || editing != null), modifier = Modifier.fillMaxWidth(), onClick = {
             scope.launch {
-                db.exercises().insert(ExerciseEntity(name = name.trim(), muscle = muscle, equipment = equipment, instructions = notes.trim(), custom = true))
+                val e = editing
+                if (e != null) {
+                    db.exercises().update(e.copy(name = name.trim(), muscle = muscle, equipment = equipment, instructions = notes.trim()))
+                    if (name.trim() != e.name) db.sessions().renameExercise(e.id, name.trim())
+                }
+                else db.exercises().insert(ExerciseEntity(name = name.trim(), muscle = muscle, equipment = equipment, instructions = notes.trim(), custom = true))
                 onBack()
             }
         })
