@@ -1,6 +1,7 @@
 package uk.woozy.fit.ui
 
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Info
 import uk.woozy.fit.designsystem.formatWhole
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
