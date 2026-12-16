@@ -16,6 +16,8 @@ Built 11 Dec 2026. This is the list of everything to audit. Nothing has been aud
 
 ## Fix tally (do these at the end)
 
+**Status 16 Dec 2026:** every item below is built (FIXES.md rounds 1 to 6). Only CI and code reading have checked them; none has been tried on the phone.
+
 Ranked by value for effort. F = flow, R = row. Bugs first.
 
 **Bugs**
