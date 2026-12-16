@@ -11,6 +11,8 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import uk.woozy.fit.designsystem.StepperHeader
 import uk.woozy.fit.designsystem.StepperSetRow
 import androidx.compose.ui.draw.shadow
@@ -183,7 +185,6 @@ fun ActiveWorkoutScreen(
         view.keepScreenOn = true
         onDispose { view.keepScreenOn = false }
     }
-    var confirmLeave by remember { mutableStateOf(false) }
 
     var sessionTick by remember { mutableStateOf(0) }
     val session by produceState<uk.woozy.fit.data.db.WorkoutSessionEntity?>(null, sessionId, sessionTick) { value = db.sessions().get(sessionId) }
@@ -264,9 +265,8 @@ fun ActiveWorkoutScreen(
     // The set just ticked, while its "how hard" chips are showing (setting).
     var effortFor by remember { mutableStateOf<Long?>(null) }
     var confirmFinish by remember { mutableStateOf(false) }
-    var confirmDiscard by remember { mutableStateOf(false) }
+    var confirmCancel by remember { mutableStateOf(false) }
     val isDone = session?.status == "done"
-    BackHandler { if (locked) Unit else if (editing != null) editing = null else if (isDone) onLeave() else confirmLeave = true }
 
     fun toggle(set: SetLogEntity) {
         scope.launch {
@@ -396,6 +396,19 @@ fun ActiveWorkoutScreen(
     var menu by remember { mutableStateOf(false) }
     // "This workout" (GymMane): every exercise with its sets, tap to jump there, arrows to move it.
     var listOpen by remember { mutableStateOf(false) }
+    // The History and Comments card for one exercise, opened on one of its two tabs (0 History, 1 Comments).
+    var notesFor by remember { mutableStateOf<Pair<SetLogEntity, Int>?>(null) }
+    // Back steps out one level at a time: the exercise page, then the section's start page, then the workout overview.
+    BackHandler {
+        val secK = sectionKeys.getOrNull(pager.currentPage)
+        when {
+            locked -> Unit
+            editing != null -> editing = null
+            isDone -> onLeave()
+            secK != null && phases[secK] == SectionPhase.ACTIVE -> phases[secK] = SectionPhase.INTRO
+            else -> listOpen = true
+        }
+    }
     var jumpTo by remember { mutableStateOf<Int?>(null) }
 
     fun pagesOf(sec: String): List<List<List<SetLogEntity>>> {
@@ -524,8 +537,8 @@ fun ActiveWorkoutScreen(
                 onSetType = { set, t -> scope.launch { db.sessions().updateType(set.id, t) } },
                 onSetRpe = { set, r -> scope.launch { db.sessions().updateRpe(set.id, r) } },
                 onInfo = { infoFor = first.exerciseName },
-                onHistory = { onHistory(first.exerciseId) },
-                onNote = { noteFor = first.position to first.note },
+                onHistory = { notesFor = first to 0 },
+                onNote = { notesFor = first to 1 },
                 onMarkAll = { tick(view); scope.launch { val before = markAllDone(db, group); if (before.isNotEmpty()) say("All sets done") { unmarkAll(db, before) } } },
                 plates = plates,
                 onWarmup = warm,
@@ -558,8 +571,8 @@ fun ActiveWorkoutScreen(
             Column(Modifier.statusBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = if (isDone) "Save and close" else "Leave the workout", tint = c.onGradient,
-                        modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { if (isDone) onLeave() else confirmLeave = true }.padding(8.dp),
+                        if (isDone) androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown else Icons.Rounded.Close, contentDescription = if (isDone) "Save and close" else "Cancel the workout", tint = c.onGradient,
+                        modifier = Modifier.size(44.dp).clip(CircleShape).tickable(role = Role.Button) { if (isDone) onLeave() else confirmCancel = true }.padding(8.dp),
                     )
                     if (!isDone) Spacer(Modifier.size(44.dp))
                     // The section you are in, big, with the workout clock under it. Tap it for the whole workout's list.
@@ -751,7 +764,8 @@ fun ActiveWorkoutScreen(
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
-                                    Spacer(Modifier.height(24.dp))
+                                    // Room for the small rest pill, so it never sits on the last card or button.
+                                    Spacer(Modifier.height(if (restLeft > 0 && restMin && editing == null) 96.dp else 24.dp))
                                 }
                             }
                             Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
@@ -779,6 +793,15 @@ fun ActiveWorkoutScreen(
                 confirm = "Save",
                 onConfirm = { scope.launch { db.sessions().updateNote(sessionId, pos, text.trim()) }; noteFor = null },
             ) { OutlinedTextField(value = text, onValueChange = { text = it }, placeholder = { HqText("Seat height, grip, how it felt", 14.sp, color = c.muted) }, modifier = Modifier.fillMaxWidth()) }
+        }
+
+        notesFor?.let { (f, tab) ->
+            HistoryCommentsSheet(
+                db, f.exerciseName, f.exerciseId, f.note, tab,
+                onSaveNote = { t -> scope.launch { db.sessions().updateNote(sessionId, f.position, t.trim()) } },
+                onFullHistory = { onHistory(f.exerciseId) },
+                onDismiss = { notesFor = null },
+            )
         }
 
         if (editing != null) {
@@ -984,26 +1007,30 @@ fun ActiveWorkoutScreen(
                     }
                 }
             }
-        }
-    }
-    if (confirmLeave) {
-        SheetDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = "Leave the workout?",
-            message = "Keep it running and come back from Home, or end it now.",
-            confirm = "Keep it running",
-            onConfirm = { confirmLeave = false; onLeave() },
-            dismiss = "Stay",
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HqPillButton("Finish workout", onClick = {
-                    confirmLeave = false
-                    if (notTicked > 0) confirmFinish = true
-                    else scope.launch { finishNow() }
-                }, style = PillStyle.Tonal, modifier = Modifier.fillMaxWidth())
-                HqPillButton("Discard", onClick = { confirmLeave = false; confirmDiscard = true }, style = PillStyle.Danger, modifier = Modifier.fillMaxWidth())
+            if (!isDone) {
+                HqPillButton("Continue", onClick = { listOpen = false }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+                HqPillButton("Cancel workout", onClick = { listOpen = false; confirmCancel = true }, style = PillStyle.Danger, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                HqText(
+                    "Minimise and keep it running", 14.sp, FontWeight.Medium, c.muted, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).tickable(role = Role.Button) { listOpen = false; onLeave() }.padding(vertical = 10.dp),
+                )
             }
         }
+    }
+    if (confirmCancel) {
+        val secTitle = sectionKeys.getOrNull(pager.currentPage)?.let { Section.fromKey(it).title } ?: "workout"
+        SheetDialog(
+            onDismissRequest = { confirmCancel = false },
+            title = "Cancel $secTitle?",
+            message = "Any progress logged in this workout will be discarded. Would you like to cancel?",
+            confirm = "Cancel",
+            onConfirm = {
+                confirmCancel = false
+                scope.launch { RestTimer.cancel(context); Sessions.discard(db, sessionId); onDiscarded() }
+            },
+            dismiss = "Resume section",
+            danger = true,
+        )
     }
     if (confirmFinish) {
         SheetDialog(
@@ -1016,19 +1043,6 @@ fun ActiveWorkoutScreen(
                 scope.launch { finishNow() }
             },
             dismiss = "Keep going",
-        )
-    }
-    if (confirmDiscard) {
-        SheetDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = "Discard this workout?",
-            message = "Everything logged in it is deleted. The day stays on your calendar.",
-            confirm = "Discard",
-            onConfirm = {
-                confirmDiscard = false
-                scope.launch { RestTimer.cancel(context); Sessions.discard(db, sessionId); onDiscarded() }
-            },
-            danger = true,
         )
     }
 }
@@ -1079,29 +1093,42 @@ private fun ExerciseCard(
                 if (showThumb) ExerciseThumb(first.exerciseName, 44.dp, Modifier.padding(end = 10.dp))
                 HqText(first.exerciseName, 19.sp, FontWeight.SemiBold, maxLines = 2, modifier = Modifier.weight(1f))
             }
+            // Four round buttons: History, Comments, Swap, and a menu for the rest. Nothing here scrolls sideways, so a swipe
+            // across them always moves between exercises.
+            var menu by remember { mutableStateOf(false) }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ActionIcon(Icons.Rounded.SwapHoriz, "Swap exercise") { onPick(PickMode.REPLACE) }
                 ActionIcon(Icons.Rounded.History, "History", onClick = onHistory)
-                ActionIcon(Icons.Rounded.Info, "How to do it", onClick = onInfo)
-                ActionIcon(Icons.Rounded.Add, "Add exercise after") { onPick(PickMode.AFTER) }
-                ActionIcon(Icons.Rounded.Link, "Add as superset") { onPick(PickMode.SUPERSET) }
-                ActionIcon(Icons.Rounded.Tune, "Exercise settings", onClick = onSettings)
-                ActionIcon(Icons.Rounded.DoneAll, "Mark all done", onClick = onMarkAll)
-                if (onRemove != null) ActionIcon(Icons.Rounded.DeleteOutline, "Remove exercise", tint = c.warn, onClick = onRemove)
+                ActionIcon(Icons.Rounded.ChatBubbleOutline, "Comments", onClick = onNote)
+                ActionIcon(Icons.Rounded.SwapHoriz, "Swap exercise") { onPick(PickMode.REPLACE) }
+                Box {
+                    ActionIcon(Icons.Rounded.MoreVert, "More") { menu = true }
+                    uk.woozy.fit.designsystem.GlassDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        @Composable fun Item(label: String, warn: Boolean = false, go: () -> Unit) =
+                            uk.woozy.fit.designsystem.GlassDropdownItem(text = { HqText(label, 15.sp, color = if (warn) c.warn else c.ink) }, onClick = { menu = false; go() })
+                        Item(if (first.durationSec != null) "Add round" else "Add set", go = onAddSet)
+                        if (group.size > 1) Item("Delete last set", go = { onDeleteSet(group.last()) })
+                        Item("Replace exercise") { onPick(PickMode.REPLACE) }
+                        Item("Add exercise before") { onPick(PickMode.BEFORE) }
+                        Item("Add exercise after") { onPick(PickMode.AFTER) }
+                        Item("Add a superset") { onPick(PickMode.SUPERSET) }
+                        if (onWarmup != null) Item(if (warmOn) "Remove warm-up" else "Add warm-up", go = onWarmup)
+                        Item("Settings", go = onSettings)
+                        if (onRemove != null) Item("Remove exercise", warn = true, go = onRemove)
+                    }
+                }
             }
-            // GymMane's pinned note: always there, one tap to write or change it.
-            Row(
+            // A pinned note shows here once there is one; tap it to change it. Empty, it takes no room.
+            if (first.note.isNotBlank()) Row(
                 Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
-                    .border(1.dp, c.hairline, RoundedCornerShape(14.dp)).tickable(role = Role.Button, onClickLabel = if (first.note.isBlank()) "Add a pinned note" else "Edit the pinned note", onClick = onNote)
+                    .border(1.dp, c.hairline, RoundedCornerShape(14.dp)).tickable(role = Role.Button, onClickLabel = "Edit the pinned note", onClick = onNote)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(Icons.Rounded.PushPin, contentDescription = null, tint = if (first.note.isBlank()) c.muted else c.primary, modifier = Modifier.size(16.dp))
-                HqText(first.note.ifBlank { "Pinned note: seat, grip, machine" }, 14.sp, color = if (first.note.isBlank()) c.muted else c.ink, modifier = Modifier.weight(1f), maxLines = 3)
-                if (first.note.isBlank()) Icon(Icons.Rounded.Add, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.PushPin, contentDescription = null, tint = c.primary, modifier = Modifier.size(16.dp))
+                HqText(first.note, 14.sp, modifier = Modifier.weight(1f), maxLines = 3)
             }
             if (plates != null) HqText(plates, 13.sp, color = c.muted, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
             Spacer(Modifier.height(8.dp))
@@ -1193,12 +1220,8 @@ private fun ExerciseCard(
                     }
                 }
             }
-            // GymMane's foot of the card: a dashed Add set, and beside it the warm-up button, which says what it will
-            // do (Add warm-up, or Remove warm-up once they are there). No icons to decode.
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DashedAction(if (first.durationSec != null) "Add round" else "Add set", Modifier.weight(1f), onAddSet)
-                if (onWarmup != null) DashedAction(if (warmOn) "Remove warm-up" else "Add warm-up", Modifier.weight(1f), onWarmup)
-            }
+            // One button at the foot: tick every set that is left. Add set and the rest are in the menu above.
+            if (group.any { !it.done }) HqPillButton("Mark all", onClick = onMarkAll, style = PillStyle.Tonal, modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp))
         }
     }
 }
@@ -1327,10 +1350,13 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
 
     // Laid out like every other page (and GymMane's finish screen): the blue card on top with the headline and the
     // numbers, then the three sliders, then any records, kept to one line each.
+    val scroll = rememberScrollState()
+    val collapsed by remember { androidx.compose.runtime.derivedStateOf { scroll.value > 260 } }
     Column(Modifier.fillMaxSize()) {
         val s = summary
+        Box(Modifier.weight(1f)) {
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (s != null) {
@@ -1416,11 +1442,10 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                 }
                 medalNow?.let { MedalSheet(it) { medalNow = null } }
                 // What you did, one line per exercise (GymMane's workout view), with Copy as text for sharing.
-                val did by produceState(emptyList<Pair<String, String>>(), sessionId) {
-                    value = db.sessions().sets(sessionId).filter { it.done && it.setType != "warmup" }.groupBy { it.position }.toSortedMap().values.map { g ->
-                        g.first().exerciseName to g.joinToString(", ") { st -> st.durationSec?.let { formatDuration(it) } ?: "${NumberEntry.format(st.weightKg ?: 0.0)} \u00d7 ${st.reps ?: 0}" }
-                    }
+                val did by produceState(emptyList<List<SetLogEntity>>(), sessionId) {
+                    value = db.sessions().sets(sessionId).filter { it.done && it.setType != "warmup" }.groupBy { it.position }.toSortedMap().values.toList()
                 }
+                fun setText(st: SetLogEntity) = st.durationSec?.let { formatDuration(it) } ?: "${NumberEntry.format(st.weightKg ?: 0.0)} kg \u00d7 ${st.reps ?: 0}"
                 if (did.isNotEmpty()) HqCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1428,18 +1453,50 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
                             val clip = androidx.compose.ui.platform.LocalClipboardManager.current
                             HqText("Copy", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(CircleShape).tickable(role = Role.Button, onClickLabel = "Copy as text") {
                                 val head = (session?.name ?: "Workout") + ", " + java.time.Instant.ofEpochMilli(session?.startedMs ?: 0L).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK))
-                                clip.setText(androidx.compose.ui.text.AnnotatedString(head + "\n" + did.joinToString("\n") { (n, l) -> "$n: $l" }))
+                                clip.setText(androidx.compose.ui.text.AnnotatedString(head + "\n" + did.joinToString("\n") { g -> g.first().exerciseName + ": " + g.joinToString(", ") { st -> setText(st) } }))
                             }.padding(horizontal = 12.dp, vertical = 8.dp))
                         }
-                        did.forEach { (n, l) ->
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp)) {
-                                HqText(n, 14.sp, FontWeight.Medium, maxLines = 2)
-                                HqText(l, 13.sp, color = c.muted)
+                        // Everfit's layout: the exercise's picture and name, then one line per set with the set number on the left.
+                        did.forEachIndexed { gi, g ->
+                            if (gi > 0) Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(0.5.dp).background(c.hairline))
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    ExerciseThumb(g.first().exerciseName, 48.dp, Modifier.padding(end = 12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        HqText(g.first().exerciseName, 15.sp, FontWeight.SemiBold, maxLines = 2)
+                                        HqText("${g.size} set${if (g.size == 1) "" else "s"}", 12.sp, color = c.muted)
+                                    }
+                                }
+                                g.forEachIndexed { si, st ->
+                                    Row(Modifier.fillMaxWidth().padding(start = 60.dp)) {
+                                        HqText("${si + 1}", 13.sp, FontWeight.SemiBold, c.muted, Modifier.width(28.dp))
+                                        HqText(setText(st), 14.sp)
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
+        }
+        // Scroll down and the big blue card folds into a slim bar with the name and the numbers (as in Rest).
+        androidx.compose.animation.AnimatedVisibility(
+            collapsed,
+            modifier = Modifier.align(Alignment.TopCenter),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it / 2 },
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it / 2 },
+        ) {
+            GradientHeader {
+                val sm = summary
+                Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    HqText(sm?.name.orEmpty(), 17.sp, FontWeight.SemiBold, c.onGradient, maxLines = 1)
+                    if (sm != null) HqText(
+                        listOfNotNull("${sm.durationMs / 60_000} min", "${sm.setsDone}/${sm.setsTotal} sets", if (sm.volumeKg > 0) formatWhole(sm.volumeKg) + " kg" else null).joinToString("  \u00b7  "),
+                        13.sp, color = c.onGradient.copy(alpha = 0.8f), maxLines = 1,
+                    )
+                }
+            }
+        }
         }
         Row(Modifier.navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             HqPillButton("Edit sets", onClick = onEdit, modifier = Modifier.weight(1f), style = PillStyle.Outline)
@@ -1852,17 +1909,19 @@ private fun RestCard(
 ) {
     val c = HqTheme.colors
     val shown = remember { androidx.compose.animation.core.Animatable(0f) }
+    var closing by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 420f)) }
+    // Touch away and the card drops down to where the small pill sits, then hands over to it.
+    LaunchedEffect(closing) { if (closing) { shown.animateTo(0f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)); onHide() } }
     Box(
         Modifier.fillMaxSize()
-            .graphicsLayer { alpha = shown.value }
-            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f))
-            .tickable(role = Role.Button, onClickLabel = "Hide rest") { onHide() },
-        contentAlignment = Alignment.Center,
+            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f * shown.value.coerceIn(0f, 1f)))
+            .tickable(role = Role.Button, onClickLabel = "Hide rest") { closing = true },
+        contentAlignment = Alignment.BottomCenter,
     ) {
         HqCard(
-            Modifier.padding(horizontal = 28.dp).fillMaxWidth()
-                .graphicsLayer { val k = 0.92f + 0.08f * shown.value; scaleX = k; scaleY = k }
+            Modifier.windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars).padding(horizontal = 12.dp).padding(bottom = 16.dp).fillMaxWidth()
+                .graphicsLayer { translationY = (1f - shown.value) * size.height * 0.9f; alpha = shown.value.coerceIn(0f, 1f) }
                 // Taps on the card stay on the card.
                 .pointerInput(Unit) { detectTapGestures { } },
         ) {
@@ -1894,4 +1953,58 @@ private fun ActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, la
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { Icon(icon, contentDescription = null, tint = tint ?: c.ink, modifier = Modifier.size(20.dp)) }
+}
+
+
+/** One exercise's History and Comments on two tabs: the sessions it has been in, and the pinned note that carries over. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun HistoryCommentsSheet(
+    db: HqFitDatabase,
+    name: String,
+    exerciseId: Long,
+    note: String,
+    startTab: Int,
+    onSaveNote: (String) -> Unit,
+    onFullHistory: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = HqTheme.colors
+    var tab by remember { mutableStateOf(startTab) }
+    var text by remember { mutableStateOf(note) }
+    val rows by androidx.compose.runtime.produceState(emptyList<uk.woozy.fit.data.db.HistoryRow>(), exerciseId) { value = db.sessions().exerciseHistory(exerciseId) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = c.card) {
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            HqText(name, 19.sp, FontWeight.SemiBold, maxLines = 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("History", "Comments").forEachIndexed { i, t ->
+                    HqPillButton(t, onClick = { tab = i }, style = if (tab == i) PillStyle.Filled else PillStyle.Tonal, modifier = Modifier.weight(1f))
+                }
+            }
+            if (tab == 0) {
+                val days = rows.groupBy { it.sessionId }.values.sortedByDescending { it.first().startedMs }.take(12)
+                if (days.isEmpty()) HqText("Nothing logged for this exercise yet.", 14.sp, color = c.muted)
+                else Column(Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    days.forEach { day ->
+                        val d = java.time.Instant.ofEpochMilli(day.first().startedMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.UK))
+                        Column {
+                            HqText(d, 13.sp, FontWeight.SemiBold, c.muted)
+                            HqText(day.sortedBy { it.setIndex }.joinToString(", ") { "${NumberEntry.format(it.weightKg)} \u00d7 ${it.reps}" }, 15.sp)
+                        }
+                    }
+                }
+                HqText(
+                    "Open full history", 14.sp, FontWeight.SemiBold, c.primary,
+                    Modifier.clip(RoundedCornerShape(10.dp)).tickable(role = Role.Button) { onDismiss(); onFullHistory() }.padding(vertical = 6.dp),
+                )
+            } else {
+                HqText("Pinned to this exercise. It shows on the card and carries over next time.", 13.sp, color = c.muted)
+                OutlinedTextField(value = text, onValueChange = { text = it }, placeholder = { HqText("Seat height, grip, how it felt", 14.sp, color = c.muted) }, modifier = Modifier.fillMaxWidth())
+                HqPillButton("Save", onClick = { onSaveNote(text); onDismiss() }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
 }

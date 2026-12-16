@@ -649,7 +649,8 @@ fun StepperSetRow(
     val view = androidx.compose.ui.platform.LocalView.current
     val rowBg by androidx.compose.animation.animateColorAsState(
         when {
-            done -> c.primary.copy(alpha = 0.10f)
+            // A ticked set marks only its own button; the row keeps its background so neighbouring rows never merge.
+            done -> Color.Transparent
             current -> c.track.copy(alpha = 0.45f)
             else -> Color.Transparent
         },

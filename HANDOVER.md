@@ -574,3 +574,15 @@ Everything left in the AUDIT_PARITY.md fix tally is built.
 - Desktop: card rise cut from 0.56 s plus 0.35 s stagger to 0.3 s plus 0.15 s, no scaling; background contour lines pause during page changes, scrolling and drags.
 - Checked: desktop in headless Chromium (no script errors, eye toggles, blur applies, survives reload). Not checked: any of the Android changes on a device, and real GPU smoothness. CI result recorded below once green.
 - 16 Dec (round 7b): HQ widget, privacy and desktop pill changes (see HQ HANDOVER.md). Nothing changed in Fit.
+
+## 16 Dec (night): round 8, from his first real workout
+Built from his notes after a full workout on the phone. Checked: builds on CI, diff read. Not checked: any of it on a device.
+- Workout: exercise card now has four round buttons (History, Comments, Swap, a three-dots menu). The menu holds Add set or round, Delete last set, Replace, Add before, Add after, Add a superset, warm-up on or off, Settings and Remove exercise. Nothing on the card scrolls sideways, so a swipe over the buttons moves between exercises.
+- Add set and Add warm-up tabs are gone; the foot of the card is one Mark all button. The pinned note only shows once it has text. History and Comments open one card with two tabs.
+- (i) sits on the bottom right of the exercise picture and opens how to do it.
+- A ticked set marks only its round button. The row keeps its background, so rows no longer merge.
+- Back steps out one level: exercise page, section start page, then the workout overview with Continue and Cancel workout (plus a small Minimise link, kept so a workout can still be left running). The top-left button is now an X and asks "Cancel (section)?" with a red Cancel and Resume section.
+- Rest card sits at the bottom and drops into the pill when you touch away; the pill gets its own room under the last card.
+- Rest notification reads "Rest 02:13" on the title line.
+- Finish card: a slim header with the name and numbers appears when you scroll; What you did now has a picture, name and a line per set.
+- Not done: Everfit was not opened on the phone to compare (needs Phone Link).

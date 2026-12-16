@@ -13,9 +13,9 @@
         <TextView
             android:id="@+id/rest_label"
             style="@style/TextAppearance.Compat.Notification.Title"
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
             android:text="Rest" />
 
         <Chronometer
@@ -23,7 +23,6 @@
             style="@style/TextAppearance.Compat.Notification.Title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textSize="22sp"
             android:textStyle="bold" />
     </LinearLayout>
 

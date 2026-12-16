@@ -96,13 +96,21 @@ fun ExerciseThumb(name: String, size: Dp = 48.dp, modifier: Modifier = Modifier)
 fun ExerciseHero(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val id = rememberImageId(name) ?: return
     val c = HqTheme.colors
-    AsyncImage(
-        model = ExerciseMedia.urls(id)[0],
-        contentDescription = "$name. Tap for how to do it",
-        contentScale = ContentScale.Crop,
-        modifier = modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(14.dp)).background(c.track)
-            .tickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
-    )
+    Box(modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(14.dp)).background(c.track)) {
+        AsyncImage(
+            model = ExerciseMedia.urls(id)[0],
+            contentDescription = name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        // A small (i) in the corner opens how to do it; the picture itself stays quiet so a swipe never opens it.
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(10.dp).size(32.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f))
+                .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "How to do $name", onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Info, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp)) }
+    }
 }
 
 /** Where the how-to sheet sends you: the exercise's history page, and the edit page for your own exercises. */
