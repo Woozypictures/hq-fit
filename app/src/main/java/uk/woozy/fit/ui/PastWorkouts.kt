@@ -94,7 +94,15 @@ fun PastWorkoutsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> 
                 }
             }
             if (shown.isEmpty()) {
-                HqText(if (day != null) "Nothing logged that day." else "No workouts this month.", 14.sp, color = c.muted, modifier = Modifier.padding(8.dp))
+                // One next step: log the day you picked, go back to this month, or log something today.
+                val d = day
+                val (act, go) = when {
+                    d != null && onLogPast != null && d < LocalDate.now() -> "Log a workout" to { logDay = d }
+                    month != YearMonth.now() -> "Go to this month" to { month = YearMonth.now(); day = null }
+                    onLogPast != null -> "Log a past workout" to { logDay = LocalDate.now().minusDays(1) }
+                    else -> null to {}
+                }
+                EmptyCard(if (d != null) "Nothing logged that day" else "No workouts this month", if (d != null) "Pick another day, or log what you did." else "Workouts you finish show here.", action = act, onAction = go)
             }
             if (onLogPast != null) HqText("Tap an empty day to log a workout you did then.", 12.sp, color = c.muted, modifier = Modifier.padding(horizontal = 8.dp))
             shown.forEach { s ->

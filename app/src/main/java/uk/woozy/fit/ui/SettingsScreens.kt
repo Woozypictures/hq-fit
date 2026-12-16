@@ -89,7 +89,7 @@ fun SettingsScreen(
     // Every row Settings can show, with extra words so search finds the setting inside each page.
     data class Entry(val group: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val words: String, val go: () -> Unit)
     val entries = listOf(
-        Entry("Your app", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look", { open = "general" }),
+        Entry("Your app", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look effects reduce motion animation blur", { open = "general" }),
         Entry("Your app", Icons.Rounded.FitnessCenter, "Workout", "Rest, weight step, countdown, bar", "rest timer weight step countdown get ready barbell bar plates keypad warm-up steps", onWorkoutSettings),
         Entry("Your app", androidx.compose.material.icons.Icons.Rounded.Notifications, "Notifications", "Sunday check-in, weigh-in reminder", "reminder check-in sunday weigh-in alert", { open = "notifications" }),
         Entry("Home and extras", Icons.Rounded.SwapVert, "Home", "Which cards show on Today, and their order", "home today cards order rearrange hide show tiles more preview", { open = "home" }),
@@ -154,6 +154,14 @@ fun SettingsScreen(
                         options = listOf("Match phone", "Light", "Dark"),
                         selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0),
                         onSelect = { onThemeMode(modes[it]) },
+                    )
+                    // Still background, solid glass, pages fade (GymMane's Saver). Shared with HQ and the desktop.
+                    HqText("Effects", 13.sp, FontWeight.Medium, c.muted)
+                    val look = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
+                    SegmentedChoice(
+                        options = listOf("Full", "Reduced"),
+                        selectedIndex = if (uk.woozy.fit.designsystem.ReduceEffects.on) 1 else 0,
+                        onSelect = { val on = it == 1; uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() },
                     )
                     HqText("Colour scheme", 13.sp, FontWeight.Medium, c.muted)
                     SchemePicker(

@@ -251,29 +251,6 @@ fun ActiveWorkoutScreen(
     var restEnd by remember { mutableLongStateOf(RestTimer.endMs(context).takeIf { it > System.currentTimeMillis() } ?: 0L) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     var asked by remember { mutableStateOf(false) }
-    // Once, on the first workout: ask Android to let the rest timer and sync run on time with the screen locked.
-    var batteryAsk by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        val pm = context.getSystemService(android.os.PowerManager::class.java)
-        val seen = context.getSharedPreferences("battery", android.content.Context.MODE_PRIVATE).getBoolean("asked", false)
-        if (!seen && pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)) batteryAsk = true
-    }
-    if (batteryAsk) {
-        val done = { batteryAsk = false; context.getSharedPreferences("battery", android.content.Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply() }
-        SheetDialog(
-            onDismissRequest = done,
-            title = "Keep the rest timer on time",
-            message = "Let Woozy Fit run without battery limits, so the rest alarm and sync are not delayed when the screen is locked between sets.",
-            confirm = "Allow",
-            onConfirm = {
-                done()
-                runCatching {
-                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + context.packageName)))
-                }
-            },
-            dismiss = "Not now",
-        )
-    }
     var picking by remember { mutableStateOf<Pair<Int, PickMode>?>(null) }
     val restLeft = (restEnd - now).coerceAtLeast(0)
     LaunchedEffect(restEnd) {
@@ -638,6 +615,9 @@ fun ActiveWorkoutScreen(
                 Icon(Icons.Rounded.Close, contentDescription = "Keep going", tint = c.muted, modifier = Modifier.size(36.dp).clip(CircleShape).tickable(role = Role.Button) { forgotHidden = true }.padding(8.dp))
             }
         }
+
+        // Rest alarm cannot sound with notifications off: say so where it matters.
+        if (!isDone) NotificationsOffRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
 
         // Deload week (GymMane): say so in the workout, with a way back to the usual sets and weights.
         var deloadHidden by remember { mutableStateOf(false) }
@@ -1302,6 +1282,8 @@ private fun TimedRow(set: SetLogEntity, onToggle: (SetLogEntity) -> Unit) {
 /** After finishing: time and stats, records, sleep and energy, then how it felt. */
 @Composable
 fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit, onEdit: () -> Unit = {}) {
+    // The battery question waits for the end of the first workout, not its start (GymMane).
+    BatteryAskOnce()
     val c = HqTheme.colors
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -1553,9 +1535,11 @@ internal fun ExercisePickerSheet(db: HqFitDatabase, onDismiss: () -> Unit, swapF
         val pool = db.exercises().similar(from.muscle, from.equipment, from.id, 40)
         val done = pool.filter { db.sessions().latestRow(it.id) != null }.map { it.id }.toSet()
         val favs = Favourites.all(pickCtx)
-        // GymMane's ranking: same equipment you have here (8), favourites (4), done before (3), then library order.
+        // GymMane's ranking: kit you have (My equipment) first, then same equipment (8), favourites (4), done before
+        // (3), then library order.
         swaps = pool.withIndex().sortedWith(compareByDescending<IndexedValue<ExerciseEntity>> { (_, e) ->
-            (if (e.equipment == from.equipment) 8 else 0) + (if (e.name in favs) 4 else 0) + (if (e.id in done) 3 else 0)
+            (if (WorkoutPrefs.hasKit(pickCtx, e.equipment)) 20 else 0) +
+                (if (e.equipment == from.equipment) 8 else 0) + (if (e.name in favs) 4 else 0) + (if (e.id in done) 3 else 0)
         }.thenBy { it.index }).map { it.value }
             .distinctBy { it.name.trim().lowercase() }.take(12) // the library has a few same-named entries
     }

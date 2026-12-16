@@ -28,6 +28,13 @@ class ThemeSettings(context: Context) {
             prefs.edit().putBoolean("frosted", value).apply()
         }
 
+    /** Reduce effects: still background lines, solid glass, pages fade. Part of the shared look. */
+    var reduceEffects: Boolean
+        get() = prefs.getBoolean("reduce", false)
+        set(value) {
+            prefs.edit().putBoolean("reduce", value).apply()
+        }
+
     /**
      * Shared look across Woozy Fit, HQ and the desktop: when the scheme or appearance last changed here.
      * HQ compares this with its own and the newest change wins.
@@ -41,10 +48,12 @@ class ThemeSettings(context: Context) {
     val sharedTheme: String get() = if (frosted) "frosted" else scheme
 
     /** Takes a look chosen in HQ or on the desktop when it is newer than Fit's own. */
-    fun applyShared(theme: String, appearance: String, at: Long): Boolean {
+    fun applyShared(theme: String, appearance: String, at: Long, reduce: Boolean? = null): Boolean {
         if (at <= uiAt || theme.isBlank()) return false
         prefs.edit().putString("scheme", theme).putBoolean("frosted", false)
-            .putString("theme", ThemeMode.fromKey(appearance).key).putLong("ui_at", at).apply()
+            .putString("theme", ThemeMode.fromKey(appearance).key)
+            .apply { if (reduce != null) putBoolean("reduce", reduce) }
+            .putLong("ui_at", at).apply()
         return true
     }
 

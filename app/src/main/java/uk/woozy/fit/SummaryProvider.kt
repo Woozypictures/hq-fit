@@ -102,18 +102,18 @@ class SummaryProvider : ContentProvider() {
                 putString("json", org.json.JSONObject().put("at", at).put("data", data ?: "").toString())
             }
             "ui_get" -> return Bundle().apply {
-                putString("json", org.json.JSONObject().put("theme", look.sharedTheme).put("appearance", look.mode.key).put("at", look.uiAt).toString())
+                putString("json", org.json.JSONObject().put("theme", look.sharedTheme).put("appearance", look.mode.key).put("reduce", look.reduceEffects).put("at", look.uiAt).toString())
             }
             "ui_set" -> {
                 val o = runCatching { org.json.JSONObject(arg ?: "{}") }.getOrNull() ?: return null
-                val changed = look.applyShared(o.optString("theme"), o.optString("appearance"), o.optLong("at"))
+                val changed = look.applyShared(o.optString("theme"), o.optString("appearance"), o.optLong("at"), if (o.has("reduce")) o.optBoolean("reduce") else null)
                 return Bundle().apply { putString("json", org.json.JSONObject().put("changed", changed).toString()) }
             }
             "desk_apply" -> runCatching {
                 val ops = org.json.JSONArray(extras?.getString("ops") ?: "[]")
                 for (i in 0 until ops.length()) {
                     val o = ops.getJSONObject(i)
-                    if (o.optString("op") == "ui.set") look.applyShared(o.optString("theme"), o.optString("appearance"), o.optLong("at"))
+                    if (o.optString("op") == "ui.set") look.applyShared(o.optString("theme"), o.optString("appearance"), o.optLong("at"), if (o.has("reduce")) o.optBoolean("reduce") else null)
                 }
             }
         }

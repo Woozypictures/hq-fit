@@ -20,6 +20,29 @@ object WorkoutPrefs {
     /** Offer RPE chips on the set you just ticked. */
     fun askEffort(c: Context): Boolean = p(c).getBoolean("ask_effort", false)
     fun setAskEffort(c: Context, v: Boolean) = p(c).edit().putBoolean("ask_effort", v).apply()
+    /**
+     * My equipment (GymMane's place step): the kit you can use. Empty means everything. Swaps that need kit you
+     * do not have go to the bottom of the suggestions.
+     */
+    val KIT = listOf("Body weight", "Dumbbell", "Barbell", "Cable", "Machine", "Kettlebell", "Band", "Other")
+    fun myKit(c: Context): Set<String> = p(c).getStringSet("my_kit", emptySet())?.toSet().orEmpty()
+    fun setMyKit(c: Context, v: Set<String>) = p(c).edit().putStringSet("my_kit", v).apply()
+    /** Which [KIT] group a library equipment name belongs to. */
+    fun kitOf(equipment: String): String {
+        val e = equipment.lowercase()
+        return when {
+            e.isBlank() || e == "body weight" || e == "body only" -> "Body weight"
+            "dumbbell" in e -> "Dumbbell"
+            "barbell" in e || "trap bar" in e || "landmine" in e -> "Barbell"
+            "cable" in e || e == "rope" -> "Cable"
+            "machine" in e || e == "assisted" || "bike" in e -> "Machine"
+            "kettlebell" in e -> "Kettlebell"
+            "band" in e -> "Band"
+            else -> "Other"
+        }
+    }
+    fun hasKit(c: Context, equipment: String): Boolean = myKit(c).let { it.isEmpty() || kitOf(equipment) in it }
+
     /** 3-2-1 "Get ready" before the first set of a workout. On by default. */
     fun countdown(c: Context): Boolean = p(c).getBoolean("countdown", true)
     fun setCountdown(c: Context, v: Boolean) = p(c).edit().putBoolean("countdown", v).apply()

@@ -70,7 +70,13 @@ fun RecordsScreen(db: HqFitDatabase, onBack: () -> Unit, onOpen: (Long) -> Unit)
         // of one card (rounded top on the first, bottom on the last).
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp)) {
             if (rows.isEmpty()) {
-                item { EmptyCard(if (allRows.isEmpty()) "No records yet" else "Nothing matches", if (allRows.isEmpty()) "Finish a workout and your best lifts appear here." else "Try a different name.", emoji = if (allRows.isEmpty()) "\uD83C\uDFC6" else "\uD83D\uDD0D") }
+                item {
+                    EmptyCard(
+                        if (allRows.isEmpty()) "No records yet" else "Nothing matches", if (allRows.isEmpty()) "Finish a workout and your best lifts appear here." else "Try a different name.",
+                        emoji = if (allRows.isEmpty()) "\uD83C\uDFC6" else "\uD83D\uDD0D",
+                        action = if (allRows.isEmpty()) "Back to Train" else "Clear search", onAction = { if (allRows.isEmpty()) onBack() else query = "" },
+                    )
+                }
             } else {
                     itemsIndexed(rows, key = { _, r -> r.exerciseId }) { i, r ->
                         val shape = androidx.compose.foundation.shape.RoundedCornerShape(
@@ -120,6 +126,7 @@ fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Uni
     // Best estimated one-rep max per workout, oldest first, for the trend line.
     val trend = remember(bySession) { bySession.reversed().mapNotNull { s -> s.filter { it.weightKg > 0 && it.reps > 0 }.maxOfOrNull { Strength.e1rm(SetPoint(it.weightKg, it.reps)) } } }
     var showAll by remember { mutableStateOf(false) }
+    var howTo by remember { mutableStateOf(false) }
     var open by remember { mutableStateOf<Long?>(null) }
     @Composable fun Label(t: String) = HqText(t, 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, maxLines = 1)
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
@@ -152,7 +159,7 @@ fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Uni
                 }
             }
             if (bySession.isEmpty()) {
-                item(key = "empty") { EmptyCard("No history yet", "It appears after your first workout with this exercise.", emoji = "\uD83D\uDCC8") }
+                item(key = "empty") { EmptyCard("No history yet", "It appears after your first workout with this exercise.", emoji = "\uD83D\uDCC8", action = "How to do it", onAction = { howTo = true }) }
             } else {
                 item(key = "h") { HqText("History", 17.sp, FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp)) }
                 val shown = if (showAll) bySession else bySession.take(6)
@@ -195,6 +202,7 @@ fun ExerciseHistoryScreen(db: HqFitDatabase, exerciseId: Long, onBack: () -> Uni
             }
         }
     }
+    if (howTo && name.isNotEmpty()) ExerciseDetailSheet(db, name, onDismiss = { howTo = false })
 }
 
 private val shortFmt = DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK).withZone(ZoneId.systemDefault())

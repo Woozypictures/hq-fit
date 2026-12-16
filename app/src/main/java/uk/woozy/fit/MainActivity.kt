@@ -49,13 +49,15 @@ class MainActivity : ComponentActivity() {
             else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         val container = (application as HqFitApplication).container
         val settings = container.themeSettings
+        uk.woozy.fit.designsystem.ReduceEffects.on = settings.reduceEffects
+        uk.woozy.fit.ui.MedalSeen.countFirstStep(this)
         setContent {
             var mode by remember { mutableStateOf(settings.mode) }
             var scheme by remember { mutableStateOf(settings.scheme) }
             var frosted by remember { mutableStateOf(settings.frosted) }
             // HQ or the desktop changed the shared look: follow it straight away.
             androidx.compose.runtime.DisposableEffect(Unit) {
-                val stop = settings.listen { mode = settings.mode; scheme = settings.scheme; frosted = settings.frosted }
+                val stop = settings.listen { mode = settings.mode; scheme = settings.scheme; frosted = settings.frosted; uk.woozy.fit.designsystem.ReduceEffects.on = settings.reduceEffects }
                 onDispose { stop() }
             }
             var gate by remember { mutableStateOf<DbGate>(if (container.database.db != null) DbGate.Ready else DbGate.Loading) }
@@ -73,7 +75,8 @@ class MainActivity : ComponentActivity() {
                         DbGate.Loading -> LoadingScreen()
                         DbGate.FirstRun -> FirstRunScreen(container.database) {
                             // Once the key is safe, Edit profile opens once (name, picture, body), as GymMane asks for them.
-                            getSharedPreferences("onboard", MODE_PRIVATE).edit().putBoolean("profile", true).apply()
+                            // Then the First step medal, once, back on Home (GymMane's first-run reward).
+                            getSharedPreferences("onboard", MODE_PRIVATE).edit().putBoolean("profile", true).putBoolean("first_medal", true).apply()
                             gate = DbGate.Ready
                         }
                         DbGate.NeedsRecovery -> RecoveryScreen(container.database) { gate = DbGate.Ready }

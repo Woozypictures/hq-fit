@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.FitnessCenter
 import androidx.compose.material.icons.rounded.HourglassBottom
@@ -67,6 +68,7 @@ private class Look(val icon: ImageVector, val metal: Metal, val round: Boolean =
 
 /** GymMane's medal_look.dart, with the nearest Material icon for each Phosphor one. */
 private fun lookFor(art: String): Look = when (art) {
+    "firstStep" -> Look(Icons.Rounded.Flag, BRONZE, round = true)
     "firstWorkout" -> Look(Icons.Rounded.FitnessCenter, BRONZE, round = true)
     "firstRoutine" -> Look(Icons.Rounded.EventAvailable, BRONZE)
     "firstRecord" -> Look(Icons.AutoMirrored.Rounded.TrendingUp, BRONZE, round = true)

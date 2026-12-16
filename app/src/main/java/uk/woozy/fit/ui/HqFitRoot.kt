@@ -199,13 +199,16 @@ private fun pageEnter(dir: Int, side: Boolean = true): androidx.compose.animatio
     val move = if (side) androidx.compose.animation.slideInHorizontally(spec) { w -> dir * w / 15 }
     else androidx.compose.animation.slideInVertically(spec) { h -> dir * h / 40 }
     // Move and fade only: scaling a whole page re-draws every card each frame (the stutter). Same in HQ and the desktop.
-    return move + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40, easing = gmEase))
+    val fade = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 40, easing = gmEase))
+    // Reduce effects: pages fade only.
+    return if (uk.woozy.fit.designsystem.ReduceEffects.on) fade else move + fade
 }
 private fun pageExit(dir: Int, side: Boolean = true): androidx.compose.animation.ExitTransition {
     val spec = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(140, easing = androidx.compose.animation.core.FastOutLinearInEasing)
     val move = if (side) androidx.compose.animation.slideOutHorizontally(spec) { w -> -dir * w / 22 }
     else androidx.compose.animation.slideOutVertically(spec) { h -> -dir * h / 110 }
-    return move + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))
+    val fade = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))
+    return if (uk.woozy.fit.designsystem.ReduceEffects.on) fade else move + fade
 }
 
 private fun NavHostController.navigateTab(route: String) {
@@ -329,6 +332,16 @@ fun HqFitRoot(
     val scope = rememberCoroutineScope()
     val activeFlow = remember(db) { db.sessions().observeActive() }
     val active by activeFlow.collectAsState(initial = null)
+    // Opening the app with a workout still running goes straight back into it (GymMane), once per launch, and
+    // only for a workout started in the last 12 hours (an old past-day log stays behind the bar on Home).
+    LaunchedEffect(Unit) {
+        if (LaunchResume.done) return@LaunchedEffect
+        LaunchResume.done = true
+        val a = db.sessions().active() ?: return@LaunchedEffect
+        if (System.currentTimeMillis() - a.startedMs > 12 * 3_600_000L) return@LaunchedEffect
+        kotlinx.coroutines.delay(300)
+        if (nav.currentDestination?.route?.startsWith(Routes.WORKOUT) != true) runCatching { nav.navigate("${Routes.WORKOUT}/${a.id}") }
+    }
     fun startOrResume(s: ScheduledWorkoutEntity) {
         scope.launch {
             val id = Sessions.start(db, s, System.currentTimeMillis(), WorkoutPrefs.weightStep(syncContext), WorkoutPrefs.barKg(syncContext), deload = WorkoutPrefs.deloadNow(syncContext))
@@ -387,6 +400,15 @@ fun HqFitRoot(
         // First run: what you already have counts as seen, so a fresh install shows no dot.
         LaunchedEffect(earnedNow) { if (earnedNow >= 0 && MedalSeen.seen(navCtx) < 0) MedalSeen.markSeen(navCtx, earnedNow) }
         val newMedal = earnedNow >= 0 && MedalSeen.tick >= 0 && MedalSeen.seen(navCtx).let { it >= 0 && earnedNow > it }
+        // First run: the First step medal shows once you are back on a tab after setting up your profile.
+        var firstMedal by remember { mutableStateOf(navCtx.getSharedPreferences("onboard", android.content.Context.MODE_PRIVATE).getBoolean("first_medal", false)) }
+        if (firstMedal && route in tabRoutes) {
+            val m = remember { medalsFor(ProfileStats(0, 0, 0.0, 0, 0, 0, 0.0, 0, 0, 0)).first() }
+            MedalSheet(m) {
+                firstMedal = false
+                navCtx.getSharedPreferences("onboard", android.content.Context.MODE_PRIVATE).edit().remove("first_medal").apply()
+            }
+        }
         val navItems = barItems.mapIndexed { i, it ->
             GlassItem(
                 it.label, barOutlines[i], it.icon,
@@ -979,3 +1001,6 @@ private fun openSamsungHealth(c: android.content.Context): Boolean {
     val i = c.packageManager.getLaunchIntentForPackage("com.sec.android.app.shealth") ?: return false
     return runCatching { c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
 }
+
+/** Set once per process, so a rotation or the activity coming back does not jump into the workout again. */
+internal object LaunchResume { var done = false }

@@ -56,6 +56,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -107,6 +108,8 @@ fun medalsFor(s: ProfileStats): List<Medal> {
         return Medal(name, h >= g, "${formatWhole(minOf(h, g))} / ${formatWhole(g)}$unit", art, line, (h / g).toFloat().coerceIn(0f, 1f))
     }
     return listOf(
+        // GymMane's first-run reward: earned once the recovery key is safe and the app is set up.
+        Medal("First step", true, "1 / 1", "firstStep", "Your data is locked to this phone and you are set up."),
         m("firstWorkout", "First workout", s.workouts, 1, "", "The first one is always the hardest."),
         m("firstRoutine", "First plan", s.routines, 1, "", "A plan to come back to."),
         m("firstRecord", "First record", s.records, 1, "", "You beat your best on an exercise."),
@@ -311,6 +314,11 @@ internal fun MedalBadge(m: Medal, size: androidx.compose.ui.unit.Dp, modifier: M
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, key) { value = MedalArt.load(context, key) }
     val pic = img
     if (pic != null) androidx.compose.foundation.Image(pic, contentDescription = m.name, modifier = modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+    // First step has no GymMane render: a bronze coin with its flag.
+    else if (m.art == "firstStep") Box(
+        modifier.size(size).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(androidx.compose.ui.graphics.Color(0xFFF1B585), androidx.compose.ui.graphics.Color(0xFFA96A38)))),
+        contentAlignment = Alignment.Center,
+    ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Flag, contentDescription = m.name, tint = androidx.compose.ui.graphics.Color(0xFF40251A), modifier = Modifier.size(size * 0.45f)) }
     else Box(modifier.size(size).clip(CircleShape).background(c.track))
 }
 
@@ -578,6 +586,16 @@ object MedalSeen {
         private set
     private fun p(c: android.content.Context) = c.getSharedPreferences("medals", android.content.Context.MODE_PRIVATE)
     fun seen(c: android.content.Context): Int = p(c).getInt("seen", -1)
+    /**
+     * First step was added after launch: a phone that already counted its medals counts it as seen once, so it
+     * shows no dot and the next finished workout does not celebrate the wrong medal.
+     */
+    fun countFirstStep(c: android.content.Context) {
+        val p = p(c)
+        if (p.getBoolean("first_step", false)) return
+        val s = seen(c)
+        p.edit().apply { if (s >= 0) putInt("seen", s + 1) }.putBoolean("first_step", true).apply()
+    }
     fun markSeen(c: android.content.Context, earned: Int) {
         if (seen(c) == earned) return
         p(c).edit().putInt("seen", earned).apply()

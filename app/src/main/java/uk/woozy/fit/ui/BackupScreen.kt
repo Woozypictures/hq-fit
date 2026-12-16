@@ -278,23 +278,28 @@ private fun RecoveryKeyCard(container: AppContainer) {
                 result?.let { HqText(it, 13.sp) }
                 HqPillButton("Make a new recovery key", style = PillStyle.Outline, onClick = { proposed = container.database.proposeRecoveryKey(); typed = ""; result = null })
             } else {
-                HqText(p, 20.sp, FontWeight.Bold)
-                HqText("Write it down or save it in a password manager. It is not saved until you type it back below.", 13.sp, color = c.muted)
-                androidx.compose.material3.OutlinedTextField(
-                    value = typed, onValueChange = { typed = it },
-                    label = { HqText("Type it back to confirm", 13.sp, color = c.muted) }, singleLine = true,
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                HqPillButton("Save new recovery key", onClick = {
+                // Done on the keyboard saves too; a mismatch shows in the warning colour.
+                val mismatch = result == "That does not match the key above."
+                fun saveKey() {
                     if (uk.woozy.fit.data.crypto.RecoveryCrypto.normalise(typed) != uk.woozy.fit.data.crypto.RecoveryCrypto.normalise(p)) {
                         result = "That does not match the key above."
                     } else scope.launch {
                         result = if (container.database.replaceRecoveryKey(p)) "New recovery key saved. Take a backup now." else "This phone could not open its key file, so nothing was changed."
                         proposed = null
                     }
-                })
-                result?.let { HqText(it, 13.sp) }
+                }
+                HqText(p, 20.sp, FontWeight.Bold)
+                HqText("Write it down or save it in a password manager. It is not saved until you type it back below.", 13.sp, color = c.muted)
+                androidx.compose.material3.OutlinedTextField(
+                    value = typed, onValueChange = { typed = it },
+                    label = { HqText("Type it back to confirm", 13.sp, color = c.muted) }, singleLine = true,
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { saveKey() }),
+                    isError = mismatch,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                HqPillButton("Save new recovery key", onClick = { saveKey() })
+                result?.let { HqText(it, 13.sp, color = if (mismatch) c.warn else c.ink) }
                 HqPillButton("Cancel", style = PillStyle.Outline, onClick = { proposed = null; result = null })
             }
         }

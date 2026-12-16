@@ -456,3 +456,72 @@ fun SwipeDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
         androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { translationX = dx.value }) { content() }
     }
 }
+
+/**
+ * Says so when Android has notifications switched off for the app, since the rest alarm then can't sound with the
+ * screen locked (GymMane: "Notifications are off" with Turn on). Checked again whenever the app comes back to the
+ * front, so it goes once they are allowed. Draws nothing while notifications are on.
+ */
+@Composable
+fun NotificationsOffRow(modifier: Modifier = Modifier) {
+    val c = HqTheme.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val life = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var off by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(life) {
+        val check = { off = !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled() }
+        check()
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) check() }
+        life.lifecycle.addObserver(obs)
+        onDispose { life.lifecycle.removeObserver(obs) }
+    }
+    if (!off) return
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(c.warn.copy(alpha = 0.12f)).padding(14.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            HqText("Notifications are off", 15.sp, FontWeight.SemiBold)
+            HqText("The rest alarm won't sound with the screen locked.", 13.sp, color = c.muted)
+        }
+        uk.woozy.fit.designsystem.HqPillButton("Turn on", onClick = {
+            runCatching {
+                context.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        })
+    }
+}
+
+/**
+ * Once, after the first workout (not before it, GymMane): ask Android to let the rest timer and sync run on time
+ * with the screen locked. Nothing shows when the app is already free of battery limits or was asked before.
+ */
+@Composable
+fun BatteryAskOnce() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var show by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val pm = context.getSystemService(android.os.PowerManager::class.java)
+        val seen = context.getSharedPreferences("battery", android.content.Context.MODE_PRIVATE).getBoolean("asked", false)
+        if (!seen && pm != null && !pm.isIgnoringBatteryOptimizations(context.packageName)) { kotlinx.coroutines.delay(900); show = true }
+    }
+    if (!show) return
+    val done = { show = false; context.getSharedPreferences("battery", android.content.Context.MODE_PRIVATE).edit().putBoolean("asked", true).apply() }
+    SheetDialog(
+        onDismissRequest = done,
+        title = "Keep the rest timer on time",
+        message = "Let Woozy Fit run without battery limits, so the rest alarm and sync are not delayed when the screen is locked between sets.",
+        confirm = "Allow",
+        onConfirm = {
+            done()
+            runCatching {
+                context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + context.packageName)))
+            }
+        },
+        dismiss = "Not now",
+    )
+}

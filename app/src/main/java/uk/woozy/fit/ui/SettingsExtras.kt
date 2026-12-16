@@ -30,6 +30,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -168,6 +170,7 @@ fun ProfileSettingsScreen(onBack: () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
     val context = LocalContext.current
@@ -193,6 +196,7 @@ fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
         }
     }
     SettingsPage("Workout", onBack) {
+        NotificationsOffRow()
         // GymMane-style split: what happens between sets, then what happens while you train.
         Group("Your plan")
         HqCard(Modifier.fillMaxWidth()) {
@@ -238,6 +242,32 @@ fun WorkoutSettingsScreen(db: HqFitDatabase, onBack: () -> Unit) {
                         bars.map { "${NumberEntry.format(it)} kg" }, bars.indexOf(bar).coerceAtLeast(0),
                         onSelect = { bar = bars[it]; WorkoutPrefs.setBarKg(context, bar) },
                     )
+                }
+            }
+        }
+        Group("My equipment")
+        HqCard(Modifier.fillMaxWidth()) {
+            var kit by remember { mutableStateOf(WorkoutPrefs.myKit(context)) }
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HqText("What you can train with", 16.sp, FontWeight.Medium)
+                HqText(if (kit.isEmpty()) "Everything. Pick what your gym has, and swaps needing other kit go last." else "Swaps needing other kit go last.", 12.sp, color = c.muted)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WorkoutPrefs.KIT.forEach { k ->
+                        val on = kit.isEmpty() || k in kit
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.height(36.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(if (on) c.primary else c.track)
+                                .tickable(role = androidx.compose.ui.semantics.Role.Checkbox, onClickLabel = k) {
+                                    // Starting from "everything", the first tap turns that one off.
+                                    val cur = if (kit.isEmpty()) WorkoutPrefs.KIT.toSet() else kit
+                                    val next = if (k in cur) cur - k else cur + k
+                                    kit = if (next.size == WorkoutPrefs.KIT.size || next.isEmpty()) emptySet() else next
+                                    WorkoutPrefs.setMyKit(context, kit)
+                                }
+                                .semantics { this.selected = on }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { HqText(k, 14.sp, FontWeight.Medium, if (on) c.onPrimary else c.ink) }
+                    }
                 }
             }
         }
