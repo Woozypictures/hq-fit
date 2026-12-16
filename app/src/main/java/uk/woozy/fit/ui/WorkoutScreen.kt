@@ -957,6 +957,14 @@ fun ActiveWorkoutScreen(
     }
     if (listOpen) {
         ListSheet(onDismissRequest = { listOpen = false }, title = "This workout") {
+            // Continue and Cancel at the top, like Everfit's overview header, with Add exercise under them.
+            if (!isDone) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HqPillButton("Continue", onClick = { listOpen = false }, modifier = Modifier.weight(1f))
+                    HqPillButton("Cancel", onClick = { listOpen = false; confirmCancel = true }, style = PillStyle.Danger, modifier = Modifier.weight(1f))
+                }
+                HqPillButton("Add exercise", onClick = { listOpen = false; picking = (sets.maxOfOrNull { it.position } ?: 0) to PickMode.AFTER }, style = PillStyle.Tonal, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+            }
             Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 sectionKeys.forEachIndexed { si, sec ->
                     val units = pagesOf(sec)
@@ -1008,8 +1016,6 @@ fun ActiveWorkoutScreen(
                 }
             }
             if (!isDone) {
-                HqPillButton("Continue", onClick = { listOpen = false }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
-                HqPillButton("Cancel workout", onClick = { listOpen = false; confirmCancel = true }, style = PillStyle.Danger, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 HqText(
                     "Minimise and keep it running", 14.sp, FontWeight.Medium, c.muted, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).tickable(role = Role.Button) { listOpen = false; onLeave() }.padding(vertical = 10.dp),

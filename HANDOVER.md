@@ -586,3 +586,9 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - Rest notification reads "Rest 02:13" on the title line.
 - Finish card: a slim header with the name and numbers appears when you scroll; What you did now has a picture, name and a line per set.
 - Not done: Everfit was not opened on the phone to compare (needs Phone Link).
+
+## 16 Dec (late): Everfit audit and overview header
+- Checked: ran Fullbody A in Everfit through Phone Link (desktop window, not a phone): back and cancel flow, button row and menu, set tick styling, rest card, rest pill, completed-workout page. Deleted the test workout afterwards.
+- Everfit differences noted: rest card is a bottom sheet with ring, -30s/+30s, Next up and Skip; the pill is a small ring in the bottom-left; the end page is a congratulations card, and the detail page lists sets as "1. 5 kg x 15" with a 1RM column and shrinks its header on scroll.
+- Fit: Continue and Cancel now sit at the top of "This workout" (side by side), with Add exercise under them. Auto-advance after the last set was already built in round 4; not re-checked on a device.
+- Not checked: anything on a phone; swipe across the action buttons (left for Mahesh).
