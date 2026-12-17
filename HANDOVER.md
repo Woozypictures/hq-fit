@@ -623,3 +623,9 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - All poses parse; the animation timing is the same per pose for every drawing (two or three poses).
 - Not every exercise has a drawing: 801 do; the rest show the muscle figure (still, not animated).
 - Checked: renders of every changed drawing before and after, CI. Not checked: on the phone.
+
+## 17 Dec: more drawings, and the four stretches
+- 54 drawings added from Everkinetic (the artists Workout Guide builds on, same style, CC BY-SA), matched by name and kit to 69 exercises that had none (tools/exercise_art/everkinetic.py). 874 names now have a drawing.
+- Mahesh's four stretches now have their own drawings (tools/exercise_art/stretches.py): overhead and upward stretch (standing to arms overhead, the same drawing, they are almost the same stretch), shoulder stretch (arm across the body, band erased from Everkinetic's Crossover with Bands) and triceps stretch (hands behind the head, dumbbell erased from Everkinetic's Standing Triceps Extension). Shoulder and triceps alternate sides. Every exercise in his plan now has a moving drawing.
+- The rest of the library (about 4,750) still shows the muscle figure: there is no matching art for them.
+- Checked: renders of every new drawing, all paths parse, CI. Not checked: on the phone.

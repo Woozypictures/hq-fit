@@ -4,6 +4,11 @@ Workout Guide by Bryl Lim (https://github.com/bryllim/workout-guide), building o
 Licensed CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Taken as packaged by GymMane
 (one SVG path per pose). Changes by Woozy Fit (17 Dec 2026): in 37 drawings a bold duplicate middle pose was
 removed, and in 26 drawings a faint pose was thickened to match its other poses (tools/exercise_art/normalise.py).
+Added 17 Dec 2026: 54 drawings straight from Everkinetic (files ek-*.txt, converted to one path per pose,
+tools/exercise_art/everkinetic.py), and four stretches made by Woozy Fit from Workout Guide and Everkinetic figures
+(files own-*.txt, tools/exercise_art/stretches.py): overhead and upward stretch reuse the standing and arms-up poses
+of squat to overhead reach; shoulder stretch is Everkinetic's Crossover with Bands with the band removed; triceps
+stretch is Everkinetic's Standing Triceps Extension with the dumbbell removed; both show each side in turn.
 These files, changed or not, stay under CC BY-SA 4.0.
 
 Medal pictures (assets/medals)
