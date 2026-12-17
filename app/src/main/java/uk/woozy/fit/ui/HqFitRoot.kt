@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.foundation.layout.consumeWindowInsets
