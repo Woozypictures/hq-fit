@@ -2,6 +2,7 @@ package uk.woozy.fit.ui
 
 import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import uk.woozy.fit.designsystem.formatWhole
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.fillMaxSize
@@ -153,6 +154,15 @@ fun ExerciseDetailSheet(
             Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
+            // Everfit's header: a chevron that closes the sheet, the name centred.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.align(Alignment.CenterStart).size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Close", onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.ink) }
+                HqText(name, 18.sp, FontWeight.SemiBold, maxLines = 2, modifier = Modifier.padding(horizontal = 48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             // The moving line drawing when there is one; the two photos otherwise.
             if (ExerciseArt.has(context, name)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(20.dp)).background(c.track.copy(alpha = 0.55f))) {
@@ -167,17 +177,7 @@ fun ExerciseDetailSheet(
                     }
                 }
             }
-            HqText(name, 22.sp, FontWeight.Bold, maxLines = 3)
             val e = entity
-            if (e != null) {
-                val shares = rememberShares(name, e.muscle)
-                val helpers = shares.filter { it.value < 1f }.keys.mapNotNull { uk.woozy.fit.data.Muscles.NAMES[it] }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (e.muscle.isNotBlank()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Label("WORKS"); HqText(e.muscle.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium, maxLines = 2) }
-                    if (helpers.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Label("ALSO"); HqText(helpers.take(2).joinToString(", "), 15.sp, FontWeight.Medium, maxLines = 2) }
-                    if (e.equipment.isNotBlank()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) { Label("EQUIPMENT"); HqText(e.equipment.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium, maxLines = 2) }
-                }
-            }
             if (onEditNote != null || !note.isNullOrBlank()) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.track.copy(alpha = 0.5f))
@@ -193,21 +193,26 @@ fun ExerciseDetailSheet(
             if (steps.size >= 2) {
                 var all by remember(name) { androidx.compose.runtime.mutableStateOf(false) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HqText("How to", 17.sp, FontWeight.SemiBold)
+                    HqText("Instructions", 17.sp, FontWeight.SemiBold)
                     (if (all) steps else steps.take(4)).forEachIndexed { i, step ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.size(24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.primary.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                                HqText("${i + 1}", 12.sp, FontWeight.SemiBold, c.primary)
-                            }
-                            HqText(step, 15.sp, color = c.ink.copy(alpha = 0.85f), modifier = Modifier.weight(1f))
-                        }
+                        HqText("${i + 1}. $step", 15.sp, color = c.ink.copy(alpha = 0.85f))
                     }
                     if (steps.size > 4 && !all) HqText("Show all ${steps.size} steps", 14.sp, FontWeight.SemiBold, c.primary, Modifier.clip(RoundedCornerShape(10.dp)).tickable { all = true }.padding(vertical = 6.dp))
                 }
             } else if (info != null && info.what.isNotBlank()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HqText("How to", 17.sp, FontWeight.SemiBold)
+                    HqText("Instructions", 17.sp, FontWeight.SemiBold)
                     HqText(info.what, 15.sp, color = c.ink.copy(alpha = 0.85f))
+                }
+            }
+            if (e != null) {
+                val shares = rememberShares(name, e.muscle)
+                val helpers = shares.filter { it.value < 1f }.keys.mapNotNull { uk.woozy.fit.data.Muscles.NAMES[it] }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    HqText("Primary focus", 17.sp, FontWeight.SemiBold)
+                    if (e.muscle.isNotBlank()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Label("MUSCLE GROUP"); HqText(e.muscle.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium) }
+                    if (helpers.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Label("ALSO WORKS"); HqText(helpers.take(3).joinToString(", "), 15.sp, FontWeight.Medium) }
+                    if (e.equipment.isNotBlank()) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { Label("EQUIPMENT"); HqText(e.equipment.replaceFirstChar { it.uppercase() }, 15.sp, FontWeight.Medium) }
                 }
             }
             // History for every exercise; Edit and Delete for the ones you made (GymMane).
