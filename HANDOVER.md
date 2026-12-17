@@ -592,3 +592,8 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - Everfit differences noted: rest card is a bottom sheet with ring, -30s/+30s, Next up and Skip; the pill is a small ring in the bottom-left; the end page is a congratulations card, and the detail page lists sets as "1. 5 kg x 15" with a 1RM column and shrinks its header on scroll.
 - Fit: Continue and Cancel now sit at the top of "This workout" (side by side), with Add exercise under them. Auto-advance after the last set was already built in round 4; not re-checked on a device.
 - Not checked: anything on a phone; swipe across the action buttons (left for Mahesh).
+
+## 17 Dec (early): end card, menu sheet, overview, sidebar, how-to sheet
+- Changed: end card uses the page title fold (BackBar); exercise 3-dots menu is a sheet (dims like the other buttons); pinned note bar removed; (i) is a small dark italic i; overview is a full page with Continue and Cancel; how-to sheet follows Everfit (chevron, centred title, note, Instructions, Primary focus); sidebar is compact, centred, with a beta tag.
+- Checked: CI build green (two runs failed only on the Maven rate limit and were superseded). Everfit's info popup viewed through Phone Link. Throwaway workout started on the OLD Fit build to test back flow, then discarded; nothing logged.
+- Not checked on device: all of the new changes above (the phone had not been updated yet). Rest card, pill, notification text and the swipe test are still unchecked.
