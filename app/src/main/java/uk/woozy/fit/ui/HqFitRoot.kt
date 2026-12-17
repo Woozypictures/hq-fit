@@ -1,5 +1,8 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.History
@@ -385,10 +388,8 @@ fun HqFitRoot(
         val backdrop = rememberGlassBackdrop()
         val gc = HqTheme.colors
         val gStyle = remember(gc) { glassStyle(gc.dark, gc.ink, gc.muted) }
-        // 840 dp and wider (tablet): the left glass sidebar replaces the pill, the same as HQ.
+        // 840 dp and wider (tablet): the top bar (GlassTopBar, Pebble's layout) replaces the pill, the same as HQ.
         val wideNav = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
-        var sideOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-        val sideW = if (wideNav) uk.woozy.fit.designsystem.sidebarWidth(sideOpen) else 0.dp
         val sysBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navInset = if (wideNav) sysBottom + 12.dp else sysBottom + GlassNavHeight + GlassNavLift
         val tabScrolls = remember { TabScrolls() }
@@ -426,7 +427,28 @@ fun HqFitRoot(
             }
         }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(start = sideW)) {
+        val showTop = wideNav && route?.startsWith(Routes.WORKOUT) != true
+        val lookCtx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+        if (showTop) uk.woozy.fit.designsystem.GlassTopBar(
+            brand = "Woozy Fit", accent = HqTheme.colors.primary,
+            items = navItems, selected = tabRoutes.indexOf(route),
+            // The tab you are on: back to its top; from one of its inner pages, back to the tab.
+            onSelect = { i -> if (route == tabRoutes[i]) reselect(i) else nav.navigateTab(tabRoutes[i]) },
+            subPages = emptyList(), selectedSub = "", onSub = {}, subColour = HqTheme.colors.primary,
+            date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMMM", java.util.Locale.UK)),
+            actions = listOf(
+                uk.woozy.fit.designsystem.GlassAction("Search foods", Icons.Rounded.Search, { nav.navigate("${Routes.ADD}/${guessMeal(java.time.LocalTime.now().hour).key}/${java.time.LocalDate.now()}") }),
+                uk.woozy.fit.designsystem.GlassAction("Quick add", Icons.Rounded.Add, { if (route !in tabRoutes) nav.navigateTab(Routes.TODAY); quickAdd = !quickAdd }),
+                uk.woozy.fit.designsystem.GlassAction(if (gc.dark) "Switch to light" else "Switch to dark", if (gc.dark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, {
+                    val look = (lookCtx.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
+                    look.mode = if (gc.dark) uk.woozy.fit.model.ThemeMode.LIGHT else uk.woozy.fit.model.ThemeMode.DARK; look.markChanged()
+                }),
+                uk.woozy.fit.designsystem.GlassAction("Settings", Icons.Rounded.Settings, { nav.navigate(Routes.SETTINGS) }),
+            ),
+            backdrop = backdrop, style = gStyle,
+        )
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f).fillMaxWidth().then(if (showTop) Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.statusBars) else Modifier)) {
         // Tab pages may go wide (two columns of cards); every other page is capped so it reads well on a tablet.
         // The lines fade in and out with the tabs instead of popping, so a back swipe stays smooth.
         val topoA = androidx.compose.animation.core.animateFloatAsState(if (route in tabRoutes) 1f else 0f, androidx.compose.animation.core.tween(300), label = "topo")
@@ -976,21 +998,7 @@ fun HqFitRoot(
             ) else emptyList()),
         )
         }
-        // The sidebar sits beside the content on every page except a running workout, which keeps the full screen.
-        if (wideNav && route?.startsWith(Routes.WORKOUT) != true) uk.woozy.fit.designsystem.GlassSidebar(
-            width = sideW, open = sideOpen, onToggle = { sideOpen = !sideOpen },
-            items = navItems,
-            colours = emptyList(),
-            selected = tabRoutes.indexOf(route),
-            // The tab you are on: back to its top; from one of its inner pages, back to the tab.
-            onSelect = { i -> if (route == tabRoutes[i]) reselect(i) else nav.navigateTab(tabRoutes[i]) },
-            subPages = { emptyList() }, selectedSub = "", onSub = {},
-            onSettings = { nav.navigate(Routes.SETTINGS) },
-            backdrop = backdrop, style = gStyle,
-            brand = "Woozy Fit",
-            actionIcon = Icons.Rounded.Add, actionLabel = "Add", onAction = { if (route !in tabRoutes) nav.navigateTab(Routes.TODAY); quickAdd = !quickAdd },
-            modifier = Modifier.align(androidx.compose.ui.Alignment.CenterStart),
-        )
+        }
         }
     }
 
