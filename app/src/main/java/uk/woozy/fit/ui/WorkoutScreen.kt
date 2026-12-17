@@ -1354,6 +1354,7 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
     LaunchedEffect(session) { if (feeling == null) session?.feeling?.let { feeling = it.toFloat() } }
     val sets by produceState(emptyList<SetLogEntity>(), sessionId) { value = db.sessions().sets(sessionId).filter { it.done } }
     BackHandler(onBack = onDone)
+    var askDelete by remember { mutableStateOf(false) }
     val zone = java.time.ZoneId.systemDefault()
     var sleep by remember { mutableStateOf<Int?>(null) }
     var energy by remember { mutableStateOf<Int?>(null) }
@@ -1518,10 +1519,21 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
             }
         }
         }
-        Row(Modifier.navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HqPillButton("Edit sets", onClick = onEdit, modifier = Modifier.weight(1f), style = PillStyle.Outline)
-            HqPillButton("Done", onClick = onDone, modifier = Modifier.weight(1f), style = PillStyle.Filled)
+        Column(Modifier.navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HqPillButton("Edit sets", onClick = onEdit, modifier = Modifier.weight(1f), style = PillStyle.Outline)
+                HqPillButton("Done", onClick = onDone, modifier = Modifier.weight(1f), style = PillStyle.Filled)
+            }
+            HqPillButton("Delete workout", onClick = { askDelete = true }, modifier = Modifier.fillMaxWidth(), style = PillStyle.Danger)
         }
+        if (askDelete) SheetDialog(
+            onDismissRequest = { askDelete = false },
+            title = "Delete this workout?",
+            message = "Its sets and records go from your history. The day goes back to planned. This can't be undone.",
+            confirm = "Delete",
+            danger = true,
+            onConfirm = { askDelete = false; scope.launch { Sessions.deleteFinished(db, sessionId); onDone() } },
+        )
     }
 }
 

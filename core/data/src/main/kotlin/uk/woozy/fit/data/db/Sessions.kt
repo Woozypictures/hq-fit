@@ -140,6 +140,18 @@ object Sessions {
         if (sched.programmeId == null && sched.date < java.time.LocalDate.now().toString()) db.schedule().deletePlannedById(sched.id)
     }
 
+    /**
+     * Deletes a finished workout and its sets. The calendar day it came from goes back to planned (a one-off day made
+     * by logging a past workout goes too), so nothing is left pointing at a workout that is gone.
+     */
+    suspend fun deleteFinished(db: HqFitDatabase, sessionId: Long) {
+        val s = db.sessions().get(sessionId) ?: return
+        db.sessions().deleteSession(sessionId)
+        val sched = s.scheduledId?.let { db.schedule().get(it) } ?: return
+        db.schedule().setStatus(sched.id, "planned")
+        if (sched.programmeId == null) db.schedule().deletePlannedById(sched.id)
+    }
+
     suspend fun summary(db: HqFitDatabase, sessionId: Long, nowMs: Long): SessionSummary? {
         val s = db.sessions().get(sessionId) ?: return null
         val sets = db.sessions().sets(sessionId)
