@@ -48,6 +48,16 @@ object MuscleCatalog {
     @Volatile private var map: Map<String, List<String>>? = null
     fun get(context: android.content.Context): Map<String, List<String>> =
         map ?: synchronized(this) { map ?: runCatching { Muscles.secondaries(context.assets.open("exercises.tsv").bufferedReader()) }.getOrDefault(emptyMap()).also { map = it } }
+    @Volatile private var main: Map<String, String>? = null
+    /** Each exercise's main muscle (exercises.tsv, fifth column), for pictures drawn from the name alone. */
+    fun primary(context: android.content.Context): Map<String, String> =
+        main ?: synchronized(this) {
+            main ?: runCatching {
+                context.assets.open("exercises.tsv").bufferedReader().readLines().mapNotNull { l ->
+                    val p = l.split('\t'); if (p.size > 4) p[1].trim().lowercase() to p[4].trim() else null
+                }.toMap()
+            }.getOrDefault(emptyMap()).also { main = it }
+        }
 }
 
 private class MuscleData(val week: Muscles.Load, val month: Muscles.Load)

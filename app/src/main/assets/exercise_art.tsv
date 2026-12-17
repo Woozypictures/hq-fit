@@ -1,4 +1,3 @@
-45° side bend	dumbbell-side-bend
 air bike	bicycle-crunch
 air bike v. 2	bicycle-crunch
 air squat	bodyweight-squat
@@ -19,18 +18,14 @@ assisted triceps dip (kneeling)	assisted-dip
 back lever	full-back-lever
 backward jump	jump-squat
 band air bike	bicycle-crunch
-band alternate biceps curl	ez-bar-curl
 band assisted muscle up	band-muscle-up
 band assisted pull-up	assisted-pull-up
 band back extension	back-extension
 band bench press	bench-press
-band bent over row	barbell-row
-band bent over row v. 2	barbell-row
 band biceps curl	band-biceps-curl
 band biceps curl v. 2	bicep-curl
 band bicycle crunch	bicycle-crunch
 band calf raise	band-calf-raise
-band calf raise v. 2	smith-reverse-calf-raise
 band chest fly	band-chest-fly
 band close-grip push-up	diamond-push-up
 band concentration curl	concentration-curl
@@ -39,42 +34,24 @@ band face pull	face-pull
 band front raise	front-raise
 band good morning	good-morning
 band hammer curl	hammer-curl
-band hip abduction	hip-abduction-machine
-band hip adduction	hip-adduction-machine
 band incline bench press	incline-bench-press
-band kneeling crunch	cable-crunch
-band kneeling crunch v. 2	cable-crunch
 band lateral raise	lateral-raise
 band lateral raise v. 2	lateral-raise
 band lateral walk	banded-lateral-walk
 band lying leg curl	lying-leg-curl
 band lying leg raise	lying-leg-raise
-band overhead triceps extension	dumbbell-overhead-tricep-extension
-band overhead triceps extension v. 2	dumbbell-overhead-tricep-extension
 band pull apart	band-pull-apart
 band push up	push-up
-band rear delt row	barbell-rear-delt-row
 band reverse crunch	reverse-crunch
 band reverse curl	reverse-curl
 band reverse fly	band-reverse-fly
 band reverse wrist curl	wrist-extension
 band seated hip abduction v. 2	banded-seated-hip-abduction
 band seated row	seated-row
-band seated twist	cable-woodchop
-band shoulder press	machine-shoulder-press
-band side bend	dumbbell-side-bend
-band single arm shoulder press	single-arm-dumbbell-shoulder-press
 band single leg calf raise	single-leg-calf-raise
 band single leg split squat	split-squat
-band skull crusher	single-dumbbell-skullcrusher
 band split squat	split-squat
 band split squat v. 2	split-squat
-band standing behind head military press	machine-shoulder-press
-band standing chest press	machine-chest-press
-band standing chest press v. 2	machine-chest-press
-band standing crunch	cable-crunch
-band standing hip extension	cable-kickback
-band standing triceps extension	dumbbell-overhead-tricep-extension
 band step-up	step-up
 band stiff leg deadlift	romanian-deadlift
 band straight arm pulldown	straight-arm-pulldown
@@ -124,7 +101,6 @@ barbell hack squat	barbell-hack-squat
 barbell high bar squat	squat
 barbell high pull	upright-row
 barbell hip thrust	hip-thrust
-barbell hip thrust with resistance band	dumbbell-hip-thrust
 barbell incline bench press	incline-bench-press
 barbell incline close grip bench press	close-grip-bench-press
 barbell incline reverse-grip press	incline-bench-press
@@ -152,7 +128,6 @@ barbell pullover to press	barbell-bent-arm-pullover
 barbell rack pull	rack-pull
 barbell rear delt raise	rear-delt-fly
 barbell rear delt row	barbell-rear-delt-row
-barbell resistance band hip thrust	dumbbell-hip-thrust
 barbell revers wrist curl v. 2	wrist-extension
 barbell reverse curl	reverse-curl
 barbell reverse grip bench press	reverse-grip-bench-press
@@ -171,7 +146,6 @@ barbell seated overhead triceps extension	barbell-seated-overhead-triceps-extens
 barbell seated twist	russian-twist
 barbell seated twist (on stability ball)	weighted-russian-twist
 barbell shrug	shrug
-barbell side bent v. 2	dumbbell-side-bend
 barbell side split squat	lateral-lunge
 barbell side split squat v. 2	lateral-lunge
 barbell single leg deadlift	single-leg-romanian-deadlift
@@ -195,7 +169,6 @@ barbell standing wide military press	overhead-press
 barbell step-up	barbell-step-up
 barbell straight leg deadlift	romanian-deadlift
 barbell sumo deadlift	sumo-deadlift
-barbell sumo squat	dumbbell-sumo-squat
 barbell upright row	upright-row
 barbell upright row v. 2	upright-row
 barbell walking lunge	walking-lunge
@@ -232,14 +205,11 @@ bodyweight standing close-grip row	doorway-row
 bodyweight standing one arm row	doorway-row
 box jump down with one leg stabilization	step-down
 burpee	burpee
-cable alternate shoulder press	machine-shoulder-press
 cable alternate triceps extension	overhead-tricep-extension
 cable assisted inverse leg curl	nordic-hamstring-curl
 cable bar high pulley overhead tricep extension	overhead-tricep-extension
 cable bar lateral pulldown	lat-pulldown
 cable bench press	bench-press
-cable bent over row	barbell-row
-cable bent over row with bar	barbell-row
 cable bent-over triceps extension	overhead-tricep-extension
 cable concentration curl	concentration-curl
 cable concentration extension (on knee)	cable-kneeling-concentration-extension
@@ -249,7 +219,6 @@ cable cross-over variation	cable-fly
 cable curl	cable-curl
 cable deadlift	deadlift
 cable decline fly	cable-fly
-cable decline press	decline-dumbbell-press
 cable decline seated wide-grip row	seated-row
 cable drag curl	drag-curl
 cable floor seated wide-grip row	seated-row
@@ -267,7 +236,6 @@ cable hammer curl (with rope)	rope-hammer-curl
 cable hanging leg raise	hanging-leg-raise
 cable high pulley overhead tricep extension	overhead-tricep-extension
 cable high row (kneeling)	seated-row
-cable hip abduction v. 2	hip-abduction-machine
 cable hip adduction	cable-standing-hip-adduction
 cable incline bench press	incline-bench-press
 cable incline bench row	chest-supported-row
@@ -303,20 +271,14 @@ cable reverse wrist curl	wrist-extension
 cable romanian deadlift	romanian-deadlift
 cable rope overhead tricep extension	overhead-tricep-extension
 cable russian twists (on stability ball)	russian-twist
-cable seated chest press	machine-chest-press
 cable seated crunch	cable-crunch
-cable seated curl	seated-dumbbell-curl
 cable seated row	seated-row
 cable seated row with v bar	seated-row
 cable seated twist	cable-woodchop
-cable shoulder press	machine-shoulder-press
 cable shrug	cable-shrug
-cable side bend	dumbbell-side-bend
-cable side bend v. 2	dumbbell-side-bend
 cable standing back wrist curl	wrist-extension
 cable standing back wrist curl v. 2	wrist-extension
 cable standing calf raise	standing-calf-raise
-cable standing chest press	machine-chest-press
 cable standing crunch	cable-crunch
 cable standing hip extension	cable-kickback
 cable standing hip extension v. 2	cable-kickback
@@ -356,12 +318,9 @@ diamond push-up	diamond-push-up
 donkey calf raise	donkey-calf-raise
 doorway chest stretch	doorway-chest-stretch
 drop push up	weighted-push-up
-dumbbell alternate biceps curl	ez-bar-curl
-dumbbell alternate biceps curl v. 2	ez-bar-curl
 dumbbell alternate hammer preacher curl	dumbbell-hammer-preacher-curl
 dumbbell alternate preacher curl	dumbbell-one-arm-preacher-curl
 dumbbell alternate seated hammer curl	hammer-curl
-dumbbell alternate shoulder press	machine-shoulder-press
 dumbbell alternate side press	standing-dumbbell-press
 dumbbell alternating bicep curl with leg raised on exercise ball	bicep-curl
 dumbbell alternating seated bicep curl on exercise ball	ball-seated-curl
@@ -375,13 +334,11 @@ dumbbell bench dip	weighted-bench-dip
 dumbbell bench press	dumbbell-bench-press
 dumbbell bench seated press	seated-dumbbell-press
 dumbbell bench squat	dumbbell-bench-squat
-dumbbell bent arm pullover	barbell-bent-arm-pullover
 dumbbell bent over row	dumbbell-bent-over-row
 dumbbell bicep curl lunge with bowling motion	bicep-curl
 dumbbell bicep curl on exercise ball with leg raised	ball-curl-leg-raised
 dumbbell bicep curl with stork stance	stork-stance-curl
 dumbbell biceps curl	bicep-curl
-dumbbell biceps curl (with arm blaster)	ez-bar-curl
 dumbbell bulgarian split squat	split-squat
 dumbbell clean and press	push-press
 dumbbell close grip press	close-grip-bench-press
@@ -414,10 +371,8 @@ dumbbell front raise v. 2	front-raise
 dumbbell front squat	front-squat
 dumbbell full can lateral raise	lateral-raise
 dumbbell glute bridge	dumbbell-glute-bridge
-dumbbell glute bridge v. 2	barbell-glute-bridge
 dumbbell goblet squat	goblet-squat
 dumbbell good morning	good-morning
-dumbbell hack squat	smith-hack-squat
 dumbbell hammer curl	hammer-curl
 dumbbell hammer curl v. 2	hammer-curl
 dumbbell hammer preacher curl	dumbbell-hammer-preacher-curl
@@ -436,7 +391,6 @@ dumbbell incline raise	lateral-raise
 dumbbell incline row	chest-supported-row
 dumbbell incline shoulder raise	dumbbell-shrug
 dumbbell incline shrug	dumbbell-shrug
-dumbbell incline triceps extension	barbell-incline-triceps-extension
 dumbbell incline y-raise	prone-y-raise
 dumbbell lateral lunge	dumbbell-lateral-lunge
 dumbbell lateral raise	lateral-raise
@@ -452,7 +406,6 @@ dumbbell lying supination on floor	wrist-curl
 dumbbell lying triceps extension	dumbbell-lying-triceps-extension
 dumbbell lying triceps extension v. 2	skull-crusher
 dumbbell narrow stance squat	narrow-stance-squat
-dumbbell one arm snatch	barbell-one-arm-snatch
 dumbbell one leg squat	pistol-squat
 dumbbell overhead squat	overhead-squat
 dumbbell palm rotational bent over row	dumbbell-bent-over-row
@@ -510,20 +463,17 @@ dumbbell tate press	tate-press
 dumbbell upright row	dumbbell-upright-row
 dumbbell walking lunge	walking-lunge
 dumbbell zottman curl	zottman-curl
-dumbbells glute bridge v. 2	barbell-glute-bridge
 dumbbells sumo squat	dumbbell-sumo-squat
 explosive push up	explosive-push-up
 external rotation with cable	cable-internal-rotation
 ez bar reverse crunch	reverse-crunch
 ez bar seated close grip concentration curl	barbell-concentration-curl
 ez bar seated wrist curl	wrist-curl
-ez barbell decline triceps extension	dumbbell-skull-crusher
 ez barbell incline triceps extension	barbell-incline-triceps-extension
 ez barbell jm bench press	jm-press
 ez barbell lying triceps extension	skull-crusher
 ez barbell preacher curl	preacher-curl
 ez barbell standing back wrist curl	wrist-extension
-ez barbell standing overhead press	standing-dumbbell-press
 ez-bar biceps curl (with arm blaster)	ez-bar-curl
 ez-bar close-grip bench press	close-grip-bench-press
 face pull	face-pull
@@ -542,8 +492,6 @@ handstand push-up	handstand-push-up
 hanging knee raise	hanging-knee-raise
 hanging leg hip raise	hanging-leg-raise
 hanging leg raise	hanging-leg-raise
-hip abduction	hip-abduction-machine
-hip adduction	hip-adduction-machine
 hollow rock	hollow-rock
 hyperextensions (back extensions)	back-extension
 inchworm	inchworm
@@ -556,7 +504,6 @@ jump squat	jump-squat
 jumping jack	jumping-jack
 kettlebell arnold press	kettlebell-arnold-press
 kettlebell back squat	squat
-kettlebell bent over row	barbell-row
 kettlebell biceps curl	bicep-curl
 kettlebell clean and press	kettlebell-clean-and-press
 kettlebell concentration curl	concentration-curl
@@ -570,22 +517,15 @@ kettlebell front squat	kettlebell-front-squat
 kettlebell goblet squat	kettlebell-goblet-squat
 kettlebell good morning	good-morning
 kettlebell good morning v. 2	good-morning
-kettlebell incline fly	incline-cable-fly
 kettlebell lateral lunge	lateral-lunge
 kettlebell lateral raise	lateral-raise
 kettlebell lunge pass through	kettlebell-lunge-pass-through
 kettlebell one arm military press to the side	kettlebell-one-arm-military-press
-kettlebell one arm row	one-arm-dumbbell-row
-kettlebell one arm snatch	barbell-one-arm-snatch
-kettlebell overhead triceps extension	dumbbell-overhead-tricep-extension
 kettlebell pistol squat	pistol-squat
 kettlebell press up	push-up
-kettlebell rear delt row	barbell-rear-delt-row
 kettlebell romanian deadlift	kettlebell-romanian-deadlift
 kettlebell russian twist	weighted-russian-twist
 kettlebell seated two arm military press	kettlebell-seated-military-press
-kettlebell shrug	dumbbell-shrug
-kettlebell side bend v. 2	dumbbell-side-bend
 kettlebell side plank	side-plank
 kettlebell single leg deadlift	single-leg-romanian-deadlift
 kettlebell snatch	kettlebell-snatch
@@ -594,9 +534,6 @@ kettlebell standing calf raise	standing-calf-raise
 kettlebell step up	step-up
 kettlebell step up v. 2	step-up
 kettlebell straight leg deadlift	romanian-deadlift
-kettlebell sumo deadlift	dumbbell-sumo-deadlift
-kettlebell sumo squat	dumbbell-sumo-squat
-kettlebell sumo squat v. 2	dumbbell-sumo-squat
 kettlebell swing	kettlebell-swing
 kettlebell two arm military press	kettlebell-two-arm-military-press
 kettlebell upright row	upright-row
@@ -613,13 +550,11 @@ landmine squat	landmine-squat
 lean planche	planche-lean
 leg extensions	leg-extension
 leg press	leg-press
-lever alternate biceps curl	ez-bar-curl
 lever back extension	back-extension
 lever back extension v. 2	back-extension
 lever banded chest press	machine-chest-press
 lever belt squat	belt-squat
 lever bent over row	barbell-row
-lever bent-over row with v-bar	barbell-row
 lever bicep curl	bicep-curl
 lever biceps curl	bicep-curl
 lever cable shoulder press	machine-shoulder-press
@@ -631,42 +566,29 @@ lever decline chest press v. 2	decline-chest-press-machine
 lever decline sit up	decline-sit-up
 lever donkey calf raise	donkey-calf-raise
 lever full squat	squat
-lever hack squat	smith-hack-squat
-lever hip thrust	dumbbell-hip-thrust
-lever hip thrust v. 2	dumbbell-hip-thrust
-lever hip thrust with resistance band	dumbbell-hip-thrust
 lever incline chest press	incline-chest-press-machine
 lever incline chest press v. 2	incline-chest-press-machine
-lever incline fly	incline-cable-fly
 lever lateral raise	lateral-raise
 lever lateral raise v. 2	lateral-raise
 lever leg extension	leg-extension
 lever lying leg curl	lying-leg-curl
 lever military press	overhead-press
-lever overhead triceps extension	dumbbell-overhead-tricep-extension
 lever pistol squat	pistol-squat
 lever preacher curl	preacher-curl
 lever preacher curl v. 2	preacher-curl
 lever reverse hyperextension	reverse-hyperextension
 lever seated calf raise	seated-calf-raise
-lever seated crunch	cable-crunch
-lever seated crunch v. 2	cable-crunch
-lever seated hip abduction	banded-seated-hip-abduction
-lever seated hip abduction v. 2	banded-seated-hip-abduction
 lever seated leg curl	seated-leg-curl
-lever seated one leg calf raise	dumbbell-seated-one-leg-calf-raise
 lever seated reverse fly	reverse-pec-deck
 lever seated row	machine-row
 lever seated row v. 2	seated-row
 lever seated shoulder press	machine-shoulder-press
 lever seated squat calf raise on leg press machine	leg-press-calf-raise
-lever seated twist	cable-woodchop
 lever shoulder press	machine-shoulder-press
 lever shoulder press v. 2	machine-shoulder-press
 lever shrug	shrug
 lever standing calf raise	standing-calf-raise
 lever standing chest press	machine-chest-press
-lever standing hip extension	cable-kickback
 lever t bar row	t-bar-row
 lever triceps extension	machine-triceps-extension
 lever triceps extension v. 2	machine-triceps-extension
@@ -708,16 +630,11 @@ push-up (wall)	wall-push-up
 quick feet v. 2	fast-feet
 resistance band air bike	bicycle-crunch
 resistance band air bike v. 2	bicycle-crunch
-resistance band bent over row	barbell-row
 resistance band bird dog	bird-dog
-resistance band calf raise	smith-reverse-calf-raise
 resistance band drag curl	drag-curl
 resistance band explosive push up	explosive-push-up
 resistance band full squat	squat
-resistance band glute bridge	barbell-glute-bridge
-resistance band glute bridge v. 2	barbell-glute-bridge
 resistance band hammer curl	hammer-curl
-resistance band hip thrust	dumbbell-hip-thrust
 resistance band inverted row	weighted-inverted-row
 resistance band jumping jack	jumping-jack
 resistance band leg curl	seated-leg-curl
@@ -728,20 +645,14 @@ resistance band overhead squat	overhead-squat
 resistance band plank jack	plank-jack
 resistance band pull apart	band-pull-apart
 resistance band push up	push-up
-resistance band rear delt row	barbell-rear-delt-row
 resistance band reverse crunch	reverse-crunch
 resistance band reverse crunch v. 2	reverse-crunch
 resistance band reverse hyperextension	reverse-hyperextension
-resistance band seated chest press	machine-chest-press
 resistance band seated hip abduction	banded-seated-hip-abduction
 resistance band seated leg curl	seated-leg-curl
-resistance band seated shoulder press	machine-shoulder-press
 resistance band side lying hip abduction	side-lying-hip-abduction
 resistance band side plank	side-plank
 resistance band split squat	split-squat
-resistance band standing hip abduction	cable-standing-hip-abduction
-resistance band standing hip extension	cable-kickback
-resistance band sumo squat	dumbbell-sumo-squat
 resistance band triceps pushdown	tricep-pushdown
 reverse crunch	reverse-crunch
 reverse crunch v. 2	reverse-crunch
@@ -762,10 +673,8 @@ seated calf raise	seated-calf-raise
 seated twist (on stability ball)	weighted-russian-twist
 self assisted inverse leg curl	nordic-hamstring-curl
 self assisted inverse leg curl v. 2	nordic-hamstring-curl
-shoulder press (with band)	machine-shoulder-press
 shoulder tap push-up	push-up-shoulder-tap
 shrimp squat	advanced-shrimp-squat
-side bend	dumbbell-side-bend
 side bend (on stability ball)	ball-side-bend
 side bridge	side-plank
 side bridge v. 2	side-plank
@@ -781,11 +690,8 @@ skater squat	skater-squat
 skin the cat	skin-the-cat
 smith back shrug	shrug
 smith banded full squat	squat
-smith behind neck press	machine-shoulder-press
 smith bench press	smith-machine-bench-press
-smith bench squat	barbell-bench-squat
 smith bent knee good morning	smith-good-morning
-smith bent over row	barbell-row
 smith calf raise v. 2	smith-reverse-calf-raise
 smith chair squat	smith-machine-squat
 smith close-grip bench press	smith-close-grip-bench-press
@@ -808,9 +714,7 @@ smith jm bench press	jm-press
 smith leg press	leg-press
 smith machine bicep curl	bicep-curl
 smith machine decline close grip bench press	close-grip-bench-press
-smith machine incline tricep extension	barbell-incline-triceps-extension
 smith machine shrug	smith-shrug
-smith one arm row	one-arm-dumbbell-row
 smith one leg floor calf raise	single-leg-calf-raise
 smith rack pull	rack-pull
 smith rear delt row	smith-rear-delt-row
@@ -818,18 +722,14 @@ smith reverse calf raises	smith-reverse-calf-raise
 smith reverse hyperextension	reverse-hyperextension
 smith seated calf raise	seated-calf-raise
 smith seated one leg calf raise	seated-calf-raise
-smith seated shoulder press	machine-shoulder-press
 smith seated wrist curl	wrist-curl
-smith shoulder press	machine-shoulder-press
 smith shrug	smith-shrug
 smith single leg split squat	smith-machine-split-squat
 smith standing back wrist curl	wrist-extension
-smith standing behind head military press	machine-shoulder-press
 smith standing leg calf raise	standing-calf-raise
 smith standing military press	overhead-press
 smith step up	step-up
 smith sumo deadlift	sumo-deadlift
-smith sumo squat	dumbbell-sumo-squat
 smith upright row	smith-upright-row
 smith zercher squat	zercher-squat
 snatch pull	rack-pull
@@ -843,12 +743,10 @@ squat to overhead reach	squat-to-overhead-reach
 squat to overhead reach with twist	squat-to-overhead-reach
 standing calf raise	standing-calf-raise
 standing calf raises	standing-calf-raise
-standing hip abduction	cable-standing-hip-abduction
 standing single leg curl	leg-curl
 step up	step-up
 straddle planche	straddle-planche
 straight arm pulldown	straight-arm-pulldown
-sumo squat	dumbbell-sumo-squat
 superman	superman
 supported squat	goblet-squat
 suspended split squat	bodyweight-split-squat

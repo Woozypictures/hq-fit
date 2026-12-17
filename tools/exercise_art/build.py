@@ -52,7 +52,7 @@ HAND = {
     'Machine Lateral Raise': 'machine-lateral-raise', 'Machine-Assisted Pull-Up': 'assisted-pull-up', 'Preacher Curl': 'preacher-curl',
     'Reverse Machine Flyes': 'reverse-pec-deck', 'Romanian Deadlift With Dumbbells': 'dumbbell-romanian-deadlift',
     'Seated Cable Rows': 'seated-row', 'Seated Calf Raise': 'seated-calf-raise', 'Smith Machine Shrug': 'smith-shrug',
-    'Standing Calf Raises': 'standing-calf-raise', 'Straight Arm Pulldown': 'straight-arm-pulldown', 'Treadmill Walk': 'walking',
+    'Standing Calf Raises': 'standing-calf-raise', 'Monster Walk': 'banded-monster-walk', 'Straight Arm Pulldown': 'straight-arm-pulldown', 'Treadmill Walk': 'walking',
     'Tricep Dip (Assisted)': 'assisted-dip', 'Wide-Grip Lat Pulldown': 'wide-grip-lat-pulldown',
 }
 
@@ -79,6 +79,30 @@ for line in open(fit_tsv).read().splitlines()[1:]:
     name = line.split('\t')[1]
     s = cores.get(core(name))
     if s: out.setdefault(name.lower(), s)
+
+# A drawing must show the same kit as the exercise (17 Dec): a band row drawn with a barbell is the wrong picture.
+# A straight bar and an EZ bar count as the same; a drawing with no kit in its name is fine for anything.
+KIT = {'barbell': 'barbell', 'ez': 'barbell', 'dumbbell': 'dumbbell', 'kettlebell': 'kettlebell', 'cable': 'cable',
+       'band': 'band', 'banded': 'band', 'smith': 'smith', 'machine': 'machine', 'landmine': 'barbell'}
+fit_eq = {l.split('\t')[1].lower(): l.split('\t')[3].lower() for l in open(fit_tsv).read().splitlines()[1:] if l.count('\t') > 3}
+def kit_of_eq(eq):
+    if 'smith' in eq: return 'smith'
+    if 'landmine' in eq: return 'barbell'
+    if 'leverage' in eq or 'machine' in eq or 'sled' in eq: return 'machine'
+    for k in ('kettlebell', 'dumbbell', 'cable', 'band', 'barbell'):
+        if k in eq: return k
+    return 'none'
+def kit_ok(name, slug):
+    eq = fit_eq.get(name)
+    if eq is None: return True
+    want = kit_of_eq(eq)
+    has = [KIT[w] for w in slug.split('-') if w in KIT]
+    if not has: return True
+    if 'machine' in has and want == 'machine': return True
+    return want in has
+dropped = [n for n, s in out.items() if n not in {k.lower() for k in HAND} and not kit_ok(n, s)]
+for n in dropped: del out[n]
+print(len(dropped), 'dropped for showing other kit')
 
 if os.path.isdir(out_dir): shutil.rmtree(out_dir)
 os.makedirs(out_dir)

@@ -80,31 +80,27 @@ private fun rememberImageId(name: String): String? {
     return id
 }
 
-/** A small square still, or nothing when the exercise has no picture. */
+/**
+ * One picture type for every exercise, everywhere (17 Dec): the moving line drawing, or, where there is no drawing,
+ * the body figure with the muscles it works. Photos are no longer shown, so a hero, a list row and the how-to sheet
+ * always agree. A small square for lists; nothing when the exercise has neither.
+ */
 @Composable
 fun ExerciseThumb(name: String, size: Dp = 48.dp, modifier: Modifier = Modifier) {
-    val id = rememberImageId(name) ?: return
-    val c = HqTheme.colors
-    AsyncImage(
-        model = ExerciseMedia.urls(id)[0],
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier.size(size).clip(RoundedCornerShape(12.dp)).background(c.track),
-    )
+    ExerciseVisual(name, "", size, modifier, hideBlank = true)
 }
 
-/** The start-position still across the top of an exercise page; tap for both pictures and the steps. */
+/** Across the top of an exercise page: the drawing moving through the rep (or the muscle figure). Tap (i) for the steps. */
 @Composable
 fun ExerciseHero(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val id = rememberImageId(name) ?: return
     val c = HqTheme.colors
-    Box(modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(14.dp)).background(c.track)) {
-        AsyncImage(
-            model = ExerciseMedia.urls(id)[0],
-            contentDescription = name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+    val context = LocalContext.current
+    val art = remember(name) { ExerciseArt.has(context, name) }
+    val shares = rememberShares(name, "")
+    if (!art && shares.isEmpty()) return
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(14.dp)).background(c.track.copy(alpha = 0.55f))) {
+        if (art) ExerciseArtView(name, Modifier.fillMaxSize().padding(14.dp), live = true)
+        else ExerciseVisual(name, "", maxHeight, Modifier.align(Alignment.Center))
         // Everfit's small (i): a little dark disc with an italic i. The picture stays quiet so a swipe never opens it.
         Box(
             Modifier.align(Alignment.BottomEnd).padding(8.dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
@@ -142,7 +138,6 @@ fun ExerciseDetailSheet(
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var askDelete by remember(name) { androidx.compose.runtime.mutableStateOf(false) }
     val context = LocalContext.current
-    val id = rememberImageId(name)
     val entity by produceState<uk.woozy.fit.data.db.ExerciseEntity?>(null, name) { value = db.exercises().findByName(name) }
     @Composable fun Label(t: String) = HqText(t, 11.sp, FontWeight.SemiBold, c.muted, letterSpacing = 0.1.em, maxLines = 1)
     ModalBottomSheet(
@@ -163,18 +158,15 @@ fun ExerciseDetailSheet(
                 ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.ink) }
                 HqText(name, 18.sp, FontWeight.SemiBold, maxLines = 2, modifier = Modifier.padding(horizontal = 48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
-            // The moving line drawing when there is one; the two photos otherwise.
+            // The moving line drawing when there is one; the muscle figure otherwise.
             if (ExerciseArt.has(context, name)) {
                 Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(20.dp)).background(c.track.copy(alpha = 0.55f))) {
                     ExerciseArtView(name, Modifier.fillMaxSize().padding(20.dp), live = true)
                 }
-            } else if (id != null) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExerciseMedia.urls(id).forEach { url ->
-                        Box(Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(c.track)) {
-                            AsyncImage(model = url, contentDescription = "$name, start and end position", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
-                        }
-                    }
+            } else if (rememberShares(name, "").isNotEmpty()) {
+                // No drawing: the same muscle figure as the lists, so every exercise uses the one picture type.
+                Box(Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(20.dp)).background(c.track.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
+                    ExerciseVisual(name, "", 200.dp)
                 }
             }
             val e = entity
@@ -257,7 +249,9 @@ fun rememberShares(name: String, muscle: String): Map<String, Float> {
     val context = LocalContext.current
     val shares by produceState(uk.woozy.fit.data.Muscles.shares(muscle, emptyList()).mapValues { it.value.toFloat() }, name, muscle) {
         value = withContext(Dispatchers.IO) {
-            uk.woozy.fit.data.Muscles.shares(muscle, MuscleCatalog.get(context)[name.trim().lowercase()].orEmpty()).mapValues { it.value.toFloat() }
+            val key = name.trim().lowercase()
+            val main = muscle.ifBlank { MuscleCatalog.primary(context)[key].orEmpty() }
+            uk.woozy.fit.data.Muscles.shares(main, MuscleCatalog.get(context)[key].orEmpty()).mapValues { it.value.toFloat() }
         }
     }
     return shares
@@ -271,7 +265,7 @@ private val LOWER = setOf("glutes", "quads", "hamstrings", "calves", "adductors"
  * muscle in the accent colour and helpers lighter. Every exercise gets one, so the list looks the same all the way down.
  */
 @Composable
-fun ExerciseVisual(name: String, muscle: String, size: Dp, modifier: Modifier = Modifier) {
+fun ExerciseVisual(name: String, muscle: String, size: Dp, modifier: Modifier = Modifier, hideBlank: Boolean = false) {
     val c = HqTheme.colors
     val context = LocalContext.current
     if (remember(name) { ExerciseArt.has(context, name) }) {
@@ -281,6 +275,7 @@ fun ExerciseVisual(name: String, muscle: String, size: Dp, modifier: Modifier = 
         return
     }
     val shares = rememberShares(name, muscle)
+    if (hideBlank && shares.isEmpty()) return
     val main = shares.entries.firstOrNull { it.value >= 1f }?.key
     val back = main in BACK_FIRST
     val lower = main in LOWER
