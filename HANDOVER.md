@@ -617,3 +617,9 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - Main muscle for pictures drawn from a name alone comes from exercises.tsv (MuscleCatalog.primary).
 - Drawings must show the exercise's own kit: 102 matches that showed other kit (a band row drawn with a barbell, a kettlebell shrug with dumbbells) were dropped and now get the muscle figure. Straight bar and EZ bar count as the same; Mahesh's own exercises (the hand list) keep theirs. tools/exercise_art/build.py applies the same rule (kit_ok). 801 names map to 325 drawings.
 - Checked: CI. Not checked: on the phone.
+
+## 17 Dec: drawings even out
+- Every drawing was rendered and measured pose by pose. In 37 drawings the middle of three poses was a bold duplicate of another pose (a preview frame in the source), which made the figure pulse heavy and light as it animated: removed, so those animate between their two real poses. In 26 drawings a pose drawn much fainter than the others was thickened to match (outline offset). 18 others the measure flagged were checked by eye and left as drawn. Script: tools/exercise_art/normalise.py; licence note updated (CC BY-SA allows changes, which must be stated).
+- All poses parse; the animation timing is the same per pose for every drawing (two or three poses).
+- Not every exercise has a drawing: 801 do; the rest show the muscle figure (still, not animated).
+- Checked: renders of every changed drawing before and after, CI. Not checked: on the phone.
