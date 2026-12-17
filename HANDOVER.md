@@ -603,3 +603,11 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 ## 17 Dec (later): top bar on tablets
 - 840 dp and wider: GlassTopBar (shared GlassNav.kt) replaces the sidebar, hidden during a running workout. Fit's buttons: Search foods, Quick add (the same menu as the pill's +), Day or night, Settings. Fit has no notifications source, so no bell. Content below the bar consumes the status bar inset.
 - Checked: CI. Not checked: on a tablet.
+
+## 17 Dec morning
+- Danger sheets: "This can't be undone." now sits in the message, in red, above the button (it was under it). The delete-workout message no longer repeats it.
+- In a workout, the top shows the section name only on exercise pages; the section's start and end pages already name it.
+- End card: a soft page-colour fade under the folded title, like the tab pages.
+- First step medal: its own coin art (assets/medals/firstStep.webp and _off), made from the First record coin with a flag, instead of the flat fallback.
+- Exercise photos: wrong matches removed or fixed (band hip abduction showed adduction, stair jump showed star jump, machine assisted pull-up and machine lateral raise showed other kit, dumbbell Romanian deadlift showed the barbell one, now the stiff-legged dumbbell deadlift). tools/build_exercise_images.py has a NEVER list so a rebuild keeps them out. Drawings: air bike now shows a bicycle crunch (was an assault bike), one leg squat a pistol squat; dumbbell clean, power clean and the kneeling swing lost drawings of a different movement. About 100 drawings still show the same movement with other kit (a band row drawn with a barbell); left as they are.
+- Checked: CI. Not checked: on the phone.
