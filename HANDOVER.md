@@ -599,3 +599,7 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - Not checked on device: all of the new changes above (the phone had not been updated yet). Rest card, pill, notification text and the swipe test are still unchecked.
 - 17 Dec, on device via Phone Link (new build): checked overview page (hero, Continue, Cancel, timeline), back from exercise to section to overview, small (i), no pinned bar, History / Comments / Swap / 3-dots all open as sheets over a dimmed screen, how-to popup layout, rest card and small pill, Mark all auto-advance, finish slider, end card title fold. Not checked: notification text (Phone Link does not mirror it), swipe across the buttons (left for Mahesh), HQ tablet sidebar.
 - Delete workout is on the summary page (confirmed sheet, day goes back to planned). CI green. Not tested on the device yet.
+
+## 17 Dec (later): top bar on tablets
+- 840 dp and wider: GlassTopBar (shared GlassNav.kt) replaces the sidebar, hidden during a running workout. Fit's buttons: Search foods, Quick add (the same menu as the pill's +), Day or night, Settings. Fit has no notifications source, so no bell. Content below the bar consumes the status bar inset.
+- Checked: CI. Not checked: on a tablet.
