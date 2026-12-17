@@ -54,12 +54,13 @@ fun SheetDialog(
             HqText(title, 19.sp, FontWeight.SemiBold, textAlign = TextAlign.Center)
             if (message != null) HqText(message, 14.sp, color = c.muted, textAlign = TextAlign.Center)
             if (content != null) Column(Modifier.fillMaxWidth().padding(top = 4.dp)) { content() }
+            // The warning sits with the message, above the button, so it is read before the tap.
+            if (danger) HqText("This can't be undone.", 14.sp, FontWeight.Medium, color = c.warn, textAlign = TextAlign.Center)
             HqPillButton(
                 confirm, onClick = onConfirm, enabled = confirmEnabled,
                 style = if (danger) PillStyle.Danger else PillStyle.Filled,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
             )
-            if (danger) HqText("This can't be undone.", 12.sp, color = c.warn)
             HqPillButton(dismiss, onClick = onDismiss, style = PillStyle.Tonal, modifier = Modifier.fillMaxWidth())
         }
     }

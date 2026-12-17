@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.border
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -586,7 +587,9 @@ fun ActiveWorkoutScreen(
                             .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        HqText(secNow?.let { Section.fromKey(it).title } ?: "Finishing", 18.sp, FontWeight.SemiBold, c.onGradient)
+                        // The section's own start and end pages already name it in big type, so the top shows it on exercise pages only.
+                        val onExercises = secNow == null || phases[secNow] == SectionPhase.ACTIVE
+                        if (onExercises) HqText(secNow?.let { Section.fromKey(it).title } ?: "Finishing", 18.sp, FontWeight.SemiBold, c.onGradient)
                         val ss = session
                         HqText(
                             ss?.let {
@@ -1395,6 +1398,12 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
         // Same top as every other page: back button and the big name, which folds into a small title as you scroll.
         BackBar(summary?.name.orEmpty().ifBlank { "Workout" }, onBack = onDone, modifier = Modifier.padding(horizontal = 16.dp))
         Box(Modifier.weight(1f)) {
+        // The same soft fade as the tab pages' small title bar: content melts under the folded title instead of being cut.
+        val fadeIn by androidx.compose.animation.core.animateFloatAsState(if (scroll.value > 0) 1f else 0f, androidx.compose.animation.core.tween(200), label = "endFade")
+        if (fadeIn > 0f) Box(
+            Modifier.fillMaxWidth().height(20.dp).zIndex(1f).graphicsLayer { alpha = fadeIn }
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.page, c.page.copy(alpha = 0f)))),
+        )
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -1529,7 +1538,7 @@ fun WorkoutSummaryScreen(db: HqFitDatabase, sessionId: Long, onDone: () -> Unit,
         if (askDelete) SheetDialog(
             onDismissRequest = { askDelete = false },
             title = "Delete this workout?",
-            message = "Its sets and records go from your history. The day goes back to planned. This can't be undone.",
+            message = "Its sets and records go from your history. The day goes back to planned.",
             confirm = "Delete",
             danger = true,
             onConfirm = { askDelete = false; scope.launch { Sessions.deleteFinished(db, sessionId); onDone() } },

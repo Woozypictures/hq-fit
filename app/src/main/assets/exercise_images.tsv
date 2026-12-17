@@ -7,7 +7,6 @@ arm circle	Arm_Circles
 balance board	Balance_Board
 band assisted pull up	Band_Assisted_Pull-Up
 band good morning	Band_Good_Morning
-band hip abduction	Band_Hip_Adductions
 band hip adduction	Band_Hip_Adductions
 band pull apart	Band_Pull_Apart
 band skull crusher	Band_Skull_Crusher
@@ -32,6 +31,7 @@ battling rope	Battling_Ropes
 behind head chest stretch	Behind_Head_Chest_Stretch
 body up	Body-Up
 bottom up	Bottoms_Up
+burpee	Burpees
 butt ups	Butt-Ups
 cable deadlift	Cable_Deadlifts
 cable hip adduction	Cable_Hip_Adduction
@@ -123,6 +123,7 @@ isometric chest squeeze	Isometric_Chest_Squeezes
 isometric wiper	Isometric_Wipers
 jackknife sit up	Jackknife_Sit-Up
 janda sit up	Janda_Sit-Up
+jumping jack	Jumping_Jacks
 kettlebell arnold press	Kettlebell_Arnold_Press
 kettlebell dead clean	Kettlebell_Dead_Clean
 kettlebell figure 8	Kettlebell_Figure_8
@@ -154,9 +155,7 @@ leverage shoulder press	Leverage_Shoulder_Press
 london bridge	London_Bridges
 lower back curl	Lower_Back_Curl
 lying leg curl	Lying_Leg_Curls
-machine assisted pull up	Pullups
 machine fly	Butterfly
-machine lateral raise	Side_Lateral_Raise
 medicine ball chest pass	Medicine_Ball_Chest_Pass
 middle back stretch	Middle_Back_Stretch
 monster walk	Monster_Walk
@@ -181,7 +180,7 @@ reverse machine flye	Reverse_Machine_Flyes
 ring dip	Ring_Dips
 rocket jump	Rocket_Jump
 rocky pull up pulldown	Rocky_Pull-Ups_Pulldowns
-romanian deadlift with dumbbell	Romanian_Deadlift
+romanian deadlift with dumbbell	Stiff-Legged_Dumbbell_Deadlift
 rope climb	Rope_Climb
 runner stretch	Runners_Stretch
 russian twist	Russian_Twist
@@ -209,7 +208,6 @@ spell caster	Spell_Caster
 split squat	Split_Squats
 squat jerk	Squat_Jerk
 squat with band	Squats_-_With_Bands
-stair jump	Star_Jump
 standing calf raise	Standing_Calf_Raises
 standing hip circle	Standing_Hip_Circles
 standing lateral stretch	Standing_Lateral_Stretch

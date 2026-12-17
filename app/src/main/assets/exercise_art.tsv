@@ -1,6 +1,6 @@
 45° side bend	dumbbell-side-bend
-air bike	assault-bike
-air bike v. 2	assault-bike
+air bike	bicycle-crunch
+air bike v. 2	bicycle-crunch
 air squat	bodyweight-squat
 alternate heel touchers	heel-tap
 alternate lateral pulldown	lat-pulldown
@@ -18,7 +18,7 @@ assisted standing pull-up	assisted-pull-up
 assisted triceps dip (kneeling)	assisted-dip
 back lever	full-back-lever
 backward jump	jump-squat
-band air bike	assault-bike
+band air bike	bicycle-crunch
 band alternate biceps curl	ez-bar-curl
 band assisted muscle up	band-muscle-up
 band assisted pull-up	assisted-pull-up
@@ -383,7 +383,6 @@ dumbbell bicep curl with stork stance	stork-stance-curl
 dumbbell biceps curl	bicep-curl
 dumbbell biceps curl (with arm blaster)	ez-bar-curl
 dumbbell bulgarian split squat	split-squat
-dumbbell clean	kettlebell-swing
 dumbbell clean and press	push-press
 dumbbell close grip press	close-grip-bench-press
 dumbbell close grip press v. 2	close-grip-bench-press
@@ -454,11 +453,10 @@ dumbbell lying triceps extension	dumbbell-lying-triceps-extension
 dumbbell lying triceps extension v. 2	skull-crusher
 dumbbell narrow stance squat	narrow-stance-squat
 dumbbell one arm snatch	barbell-one-arm-snatch
-dumbbell one leg squat	barbell-one-leg-squat
+dumbbell one leg squat	pistol-squat
 dumbbell overhead squat	overhead-squat
 dumbbell palm rotational bent over row	dumbbell-bent-over-row
 dumbbell plyo squat	jump-squat
-dumbbell power clean	deadlift
 dumbbell preacher curl	dumbbell-preacher-curl
 dumbbell prone incline curl	spider-curl
 dumbbell pullover	dumbbell-pullover
@@ -694,11 +692,10 @@ muscle up	bar-muscle-up
 negative push up	negative-push-up
 nordic hamstring curl	nordic-hamstring-curl
 one leg floor calf raise	bodyweight-single-leg-calf-raise
-one leg squat	barbell-one-leg-squat
+one leg squat	pistol-squat
 pike push up	pike-push-up
 plank jack	plank-jack
 plyo squat	jump-squat
-power clean	deadlift
 preacher curl	preacher-curl
 prone y raise	prone-y-raise
 pseudo planche push up	pseudo-planche-push-up
@@ -709,8 +706,8 @@ push press	push-press
 push-up	push-up
 push-up (wall)	wall-push-up
 quick feet v. 2	fast-feet
-resistance band air bike	assault-bike
-resistance band air bike v. 2	assault-bike
+resistance band air bike	bicycle-crunch
+resistance band air bike v. 2	bicycle-crunch
 resistance band bent over row	barbell-row
 resistance band bird dog	bird-dog
 resistance band calf raise	smith-reverse-calf-raise
@@ -880,7 +877,6 @@ weighted hanging leg-hip raise	hanging-leg-raise
 weighted hyperextension (on stability ball)	back-extension
 weighted inverted row	weighted-inverted-row
 weighted kettlebell dead bug	dead-bug
-weighted kneeling step with swing	kettlebell-swing
 weighted lunge with swing	walking-lunge
 weighted muscle up	pull-up
 weighted one hand pull up	weighted-pull-up

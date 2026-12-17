@@ -10,12 +10,12 @@ OVERRIDES = {
     "cable triceps pushdown": "Triceps Pushdown",
     "cable rope overhead tricep extension": "Cable Rope Overhead Triceps Extension",
     "treadmill walk": "Walking, Treadmill",
-    "romanian deadlift with dumbbells": "Romanian Deadlift",
-    "machine lateral raise": "Side Lateral Raise",
+    "romanian deadlift with dumbbells": "Stiff-Legged Dumbbell Deadlift",
     "decline chest press machine": "Leverage Decline Chest Press",
     "machine fly": "Butterfly",
-    "machine assisted pull up": "Pullups",
 }
+# No picture rather than the wrong one (17 Dec): close names that are a different movement or different kit.
+NEVER = {"band hip abduction", "stair jump", "machine lateral raise", "machine assisted pull up"}
 
 def norm(s):
     s = re.sub(r"[^a-z0-9 ]", "", s.lower().replace("-", " "))
@@ -33,6 +33,7 @@ def main():
         n = norm(name)
         if n in out: continue
         key = norm(name)
+        if key in NEVER: continue
         if key in OVERRIDES: out[n] = byname[OVERRIDES[key]]; exact += 1; continue
         if n in fed: out[n] = fed[n]; exact += 1; continue
         m = difflib.get_close_matches(n, list(fed), n=1, cutoff=0.93)
