@@ -104,13 +104,13 @@ fun ExerciseHero(name: String, onClick: () -> Unit, modifier: Modifier = Modifie
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
         )
-        // A small (i) in the corner opens how to do it; the picture itself stays quiet so a swipe never opens it.
+        // Everfit's small (i): a little dark disc with an italic i. The picture stays quiet so a swipe never opens it.
         Box(
-            Modifier.align(Alignment.BottomEnd).padding(10.dp).size(32.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.45f))
+            Modifier.align(Alignment.BottomEnd).padding(8.dp).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))
                 .tickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "How to do $name", onClick = onClick),
             contentAlignment = Alignment.Center,
-        ) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Info, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp)) }
+        ) { androidx.compose.material3.Text("i", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) }
     }
 }
 
