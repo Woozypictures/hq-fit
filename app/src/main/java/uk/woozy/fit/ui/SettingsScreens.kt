@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Search
@@ -90,7 +91,7 @@ fun SettingsScreen(
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (wide) "general" else "") }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     androidx.activity.compose.BackHandler((open.isNotEmpty() && !wide) || query.isNotEmpty()) { if (open.isNotEmpty()) open = "" else query = "" }
-    val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About", "home" to "Home", "account" to "Account and sync")
+    val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About", "home" to "Home", "account" to "Account and sync", "menu" to "Sections and menu")
 
     // Every row Settings can show, with extra words so search finds the setting inside each page.
     data class Entry(val group: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val words: String, val go: () -> Unit)
@@ -99,6 +100,7 @@ fun SettingsScreen(
         Entry("You", Icons.Rounded.Flag, "Targets", "Energy, macros, steps, water, nutrients", "calories kcal energy macros protein carbs fat fibre steps water nutrients goals", onTargets),
         Entry("You", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
         Entry("You", Icons.Rounded.Backup, "Account and sync", "Google Drive sign-in", "account sync google drive sign in sign out backup hq", { open = "account" }),
+        Entry("Pages", Icons.Rounded.Menu, "Sections and menu", "Which tab Fit opens on", "sections menu start open tab last today train diary profile", { open = "menu" }),
         Entry("Pages", Icons.Rounded.SwapVert, "Home", "Which cards show on Today, and their order", "home today cards order rearrange hide show tiles more preview", { open = "home" }),
         Entry("App", androidx.compose.material.icons.Icons.Rounded.Notifications, "Notifications", "Sunday check-in, weigh-in reminder", "reminder check-in sunday weigh-in alert", { open = "notifications" }),
         Entry("App", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look effects reduce motion animation blur", { open = "general" }),
@@ -134,7 +136,7 @@ fun SettingsScreen(
                 list.groupBy { it.group }.forEach { (group, rows) ->
                     HqText(group.uppercase(), 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp))
                     rows.forEach { e ->
-                        val on = when (e.title) { "Appearance" -> open == "general"; "Notifications" -> open == "notifications"; "Home" -> open == "home"; "About" -> open == "advanced"; "Account and sync" -> open == "account"; else -> false }
+                        val on = when (e.title) { "Appearance" -> open == "general"; "Notifications" -> open == "notifications"; "Home" -> open == "home"; "About" -> open == "advanced"; "Account and sync" -> open == "account"; "Sections and menu" -> open == "menu"; else -> false }
                         val onAccent = if (c.primary.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
                         androidx.compose.foundation.layout.Row(
                             Modifier.fillMaxWidth().height(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
@@ -271,6 +273,18 @@ fun SettingsScreen(
                         if (driveOn) { uk.woozy.fit.DriveAuth.signOut(context); driveOn = false; driveMsg = null }
                         else uk.woozy.fit.DriveAuth.signIn(context) { ok, msg -> driveOn = ok; driveMsg = if (ok) null else msg }
                     })
+                }
+            }
+            if (open == "menu") HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val context = LocalContext.current
+                    val prefs = remember { context.getSharedPreferences("display", android.content.Context.MODE_PRIVATE) }
+                    val keys = listOf("today", "train", "diary", "profile", "last")
+                    var start by remember { mutableStateOf(prefs.getString("start_tab", "today") ?: "today") }
+                    HqText("Open on", 17.sp, FontWeight.SemiBold)
+                    SegmentedChoice(options = listOf("Today", "Train", "Diary", "Profile", "Last used"), selectedIndex = keys.indexOf(start).coerceAtLeast(0),
+                        onSelect = { start = keys[it]; prefs.edit().putString("start_tab", keys[it]).apply() })
+                    HqText("Applies the next time Fit opens.", 13.sp, color = c.muted)
                 }
             }
             if (open == "home") HomeCardsPage()

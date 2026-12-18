@@ -159,6 +159,17 @@ private object HealthCache {
 
 private val tabRoutes = listOf(Routes.TODAY, Routes.TRAIN, Routes.DIARY, Routes.PROFILE)
 
+/** The tab Fit opens on: the one chosen in Settings, or the last one used. */
+internal fun startRouteFor(c: android.content.Context): String {
+    val p = c.getSharedPreferences("display", android.content.Context.MODE_PRIVATE)
+    val k = p.getString("start_tab", "today") ?: "today"
+    return when (k) {
+        "train" -> Routes.TRAIN; "diary" -> Routes.DIARY; "profile" -> Routes.PROFILE
+        "last" -> p.getString("last_tab", null)?.takeIf { it in tabRoutes } ?: Routes.TODAY
+        else -> Routes.TODAY
+    }
+}
+
 /**
  * A destination with its own width cap (wide for tabs, narrower for forms), so the cap never changes while two pages
  * cross-fade. Capping the whole NavHost by the current route squeezed the outgoing page into the new width mid-fade.
@@ -461,7 +472,10 @@ fun HqFitRoot(
         // The how-to sheet opens an exercise's history and, for your own exercises, its edit page from anywhere.
         val exerciseNav = remember(nav) { ExerciseNav(history = { id -> nav.navigate("${Routes.HISTORY}/$id") }, edit = { id -> nav.navigate("${Routes.NEW_EXERCISE}/$id") }) }
         androidx.compose.runtime.CompositionLocalProvider(LocalUndo provides undoHost, LocalGlassInset provides (if (route in tabRoutes) navInset + (if (active != null) 68.dp else 0.dp) else 0.dp), LocalTitleCollapse provides titleCollapse, LocalTabBar provides tabBar, LocalTabScrolls provides tabScrolls, LocalExerciseNav provides exerciseNav) {
-        NavHost(navController = nav, startDestination = Routes.TODAY, modifier = Modifier.fillMaxSize()
+        val startCtx = androidx.compose.ui.platform.LocalContext.current
+        val startRoute = remember { startRouteFor(startCtx) }
+        LaunchedEffect(route) { if (route in tabRoutes) startCtx.getSharedPreferences("display", android.content.Context.MODE_PRIVATE).edit().putString("last_tab", route).apply() }
+        NavHost(navController = nav, startDestination = startRoute, modifier = Modifier.fillMaxSize()
             // Pages that open with a full-bleed coloured header (Profile, a workout and its preview) keep their top
             // edge; every other page fades out under the clock.
             .topEdgeFade(route != Routes.PROFILE && listOf(Routes.PREVIEW, Routes.WORKOUT).none { route?.startsWith(it) == true })
