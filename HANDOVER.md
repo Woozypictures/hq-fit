@@ -639,4 +639,7 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - Top bar (both apps): name is larger, beta tag removed, the highlight in the tab pill and sub-page pill now slides on a spring. HQ: Home tab is back in the pill and there is a Refresh button beside notifications. Fit already had Today in its pill and has no refresh button.
 - HQ Settings at 840 dp and wider: back arrow beside the title, menu on the left in the desktop's order (Profile; Home, Plans; Notifications, Appearance; Data and connections, About), cards in two columns for Appearance and Profile. Phones keep the list.
 - Checked: CI build green on both. Not checked: any of it on a device or tablet; the slide animation on a real screen.
-- Not done yet: quick add Task or Note choice, profile menu, Sections and menu page, Trash page, Text size, Account and sync page, and Fit's own Settings layout.
+
+
+- Fit Settings at 840 dp and wider now has the same menu, back arrow and two-column cards as HQ, in the same order, with Fit's own pages (Workout, Targets, Scale, Health Connect, Backup, Training report, HQ connection) kept in the menu. Those open their own screens rather than in the right-hand pane. CI green. Not checked on a device.
+- Still to port to Fit: Sections and menu, Trash, Account and sync, Text size, Task or Note quick add, profile menu.
