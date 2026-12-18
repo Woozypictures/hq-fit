@@ -98,7 +98,7 @@ fun SettingsScreen(
         Entry("You", Icons.Rounded.Person, "Profile", "Picture, name, sex, age, height, activity", "name picture photo avatar height age sex activity you", onProfile),
         Entry("You", Icons.Rounded.Flag, "Targets", "Energy, macros, steps, water, nutrients", "calories kcal energy macros protein carbs fat fibre steps water nutrients goals", onTargets),
         Entry("You", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
-        Entry("You", androidx.compose.material.icons.Icons.Rounded.Cloud, "Account and sync", "Google Drive sign-in", "account sync google drive sign in sign out backup hq", { open = "account" }),
+        Entry("You", Icons.Rounded.Backup, "Account and sync", "Google Drive sign-in", "account sync google drive sign in sign out backup hq", { open = "account" }),
         Entry("Pages", Icons.Rounded.SwapVert, "Home", "Which cards show on Today, and their order", "home today cards order rearrange hide show tiles more preview", { open = "home" }),
         Entry("App", androidx.compose.material.icons.Icons.Rounded.Notifications, "Notifications", "Sunday check-in, weigh-in reminder", "reminder check-in sunday weigh-in alert", { open = "notifications" }),
         Entry("App", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look effects reduce motion animation blur", { open = "general" }),
