@@ -437,7 +437,7 @@ fun HqFitRoot(
             // The tab you are on: back to its top; from one of its inner pages, back to the tab.
             onSelect = { i -> if (route == tabRoutes[i]) reselect(i) else nav.navigateTab(tabRoutes[i]) },
             subPages = emptyList(), selectedSub = "", onSub = {}, subColour = HqTheme.colors.primary,
-            date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMMM", java.util.Locale.UK)),
+            onBrand = { if (route != tabRoutes[0]) nav.navigateTab(tabRoutes[0]) },
             actions = listOf(
                 uk.woozy.fit.designsystem.GlassAction("Search foods", Icons.Rounded.Search, { nav.navigate("${Routes.ADD}/${guessMeal(java.time.LocalTime.now().hour).key}/${java.time.LocalDate.now()}") }),
                 uk.woozy.fit.designsystem.GlassAction("Quick add", Icons.Rounded.Add, { if (route !in tabRoutes) nav.navigateTab(Routes.TODAY); quickAdd = !quickAdd }),
