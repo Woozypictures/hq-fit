@@ -643,3 +643,9 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 
 - Fit Settings at 840 dp and wider now has the same menu, back arrow and two-column cards as HQ, in the same order, with Fit's own pages (Workout, Targets, Scale, Health Connect, Backup, Training report, HQ connection) kept in the menu. Those open their own screens rather than in the right-hand pane. CI green. Not checked on a device.
 - Still to port to Fit: Sections and menu, Trash, Account and sync, Text size, Task or Note quick add, profile menu.
+
+## 18 Dec late: Settings in Pebble's proportions (checked and not checked)
+- Cards: 28 corner radius, 22 padding, 16 gaps, 20 bold titles, 15 row labels, menu 330 wide, page title 40. Pages with two cards or fewer use one column, others two equal columns.
+- HQ and desktop: Quiet hours and Morning summary added to Notifications. Saved only, nothing sends yet.
+- Fit: Account and sync (Drive sign-in) and Sections and menu (open on a tab) added. Hiding tabs in Fit is not built.
+- Checked: desktop at 1920 wide in a browser with mock data, CI build green. Not checked: any phone or tablet.
