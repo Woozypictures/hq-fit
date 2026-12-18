@@ -90,7 +90,7 @@ fun SettingsScreen(
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (wide) "general" else "") }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     androidx.activity.compose.BackHandler((open.isNotEmpty() && !wide) || query.isNotEmpty()) { if (open.isNotEmpty()) open = "" else query = "" }
-    val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About", "home" to "Home")
+    val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About", "home" to "Home", "account" to "Account and sync")
 
     // Every row Settings can show, with extra words so search finds the setting inside each page.
     data class Entry(val group: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val words: String, val go: () -> Unit)
@@ -98,6 +98,7 @@ fun SettingsScreen(
         Entry("You", Icons.Rounded.Person, "Profile", "Picture, name, sex, age, height, activity", "name picture photo avatar height age sex activity you", onProfile),
         Entry("You", Icons.Rounded.Flag, "Targets", "Energy, macros, steps, water, nutrients", "calories kcal energy macros protein carbs fat fibre steps water nutrients goals", onTargets),
         Entry("You", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
+        Entry("You", androidx.compose.material.icons.Icons.Rounded.Cloud, "Account and sync", "Google Drive sign-in", "account sync google drive sign in sign out backup hq", { open = "account" }),
         Entry("Pages", Icons.Rounded.SwapVert, "Home", "Which cards show on Today, and their order", "home today cards order rearrange hide show tiles more preview", { open = "home" }),
         Entry("App", androidx.compose.material.icons.Icons.Rounded.Notifications, "Notifications", "Sunday check-in, weigh-in reminder", "reminder check-in sunday weigh-in alert", { open = "notifications" }),
         Entry("App", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look effects reduce motion animation blur", { open = "general" }),
@@ -133,7 +134,7 @@ fun SettingsScreen(
                 list.groupBy { it.group }.forEach { (group, rows) ->
                     HqText(group.uppercase(), 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp))
                     rows.forEach { e ->
-                        val on = when (e.title) { "Appearance" -> open == "general"; "Notifications" -> open == "notifications"; "Home" -> open == "home"; "About" -> open == "advanced"; else -> false }
+                        val on = when (e.title) { "Appearance" -> open == "general"; "Notifications" -> open == "notifications"; "Home" -> open == "home"; "About" -> open == "advanced"; "Account and sync" -> open == "account"; else -> false }
                         val onAccent = if (c.primary.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
                         androidx.compose.foundation.layout.Row(
                             Modifier.fillMaxWidth().height(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
@@ -256,6 +257,20 @@ fun SettingsScreen(
                         })
                     }
                     HqCardlessRows { ListRow(Icons.Rounded.MonitorWeight, "Weigh-in reminder", "Set the day and time in Scale and weight", onClick = onScale) }
+                }
+            }
+            if (open == "account") HqCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val context = LocalContext.current
+                    var driveOn by remember { mutableStateOf(uk.woozy.fit.DriveAuth.enabled(context)) }
+                    var driveMsg by remember { mutableStateOf<String?>(null) }
+                    HqText("Google Drive", 17.sp, FontWeight.SemiBold)
+                    HqText(if (driveOn) "Signed in. Backups and HQ sync use your Drive." else "Not signed in.", 13.sp, color = c.muted)
+                    driveMsg?.let { HqText(it, 13.sp, color = c.muted) }
+                    uk.woozy.fit.designsystem.HqPillButton(if (driveOn) "Sign out of Drive" else "Sign in to Drive", style = uk.woozy.fit.designsystem.PillStyle.Outline, onClick = {
+                        if (driveOn) { uk.woozy.fit.DriveAuth.signOut(context); driveOn = false; driveMsg = null }
+                        else uk.woozy.fit.DriveAuth.signIn(context) { ok, msg -> driveOn = ok; driveMsg = if (ok) null else msg }
+                    })
                 }
             }
             if (open == "home") HomeCardsPage()
