@@ -121,7 +121,7 @@ fun SettingsScreen(
             BackBar(titles[open] ?: "Settings", { if (open.isNotEmpty()) open = "" else onBack() })
         }
         androidx.compose.foundation.layout.Row(
-            Modifier.weight(1f).fillMaxWidth().wrapContentWidth(androidx.compose.ui.Alignment.CenterHorizontally).widthIn(max = if (wide) 1240.dp else 4000.dp).padding(horizontal = if (wide) 24.dp else 0.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = if (wide) 24.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
         if (wide) {

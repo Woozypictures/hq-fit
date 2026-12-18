@@ -84,7 +84,12 @@ val LocalHqColors = staticCompositionLocalOf { WoozyLight }
 val LocalFrosted = staticCompositionLocalOf { false }
 
 /** Text size choice (Settings > Appearance). Large scales every sp by 12%. */
-object TextSize { var large by androidx.compose.runtime.mutableStateOf(false) }
+object TextSize {
+    private val state = androidx.compose.runtime.mutableStateOf(false)
+    var large: Boolean
+        get() = state.value
+        set(v) { state.value = v }
+}
 
 object HqTheme {
     val colors: HqColors
