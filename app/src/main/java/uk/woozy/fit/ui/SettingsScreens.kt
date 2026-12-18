@@ -119,7 +119,7 @@ fun SettingsScreen(
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) { androidx.compose.material3.Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(22.dp)) }
             Spacer(Modifier.width(14.dp))
-            HqText("Settings", 30.sp, FontWeight.Bold)
+            HqText("Settings", 40.sp, FontWeight.ExtraBold)
         } else Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             BackBar(titles[open] ?: "Settings", { if (open.isNotEmpty()) open = "" else onBack() })
         }
@@ -128,7 +128,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
         if (wide) {
-            Column(Modifier.width(260.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { HqCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.width(330.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 SettingsSearch(query, { query = it }, c)
                 val q = query.trim().lowercase()
                 val list = if (q.isEmpty()) entries else entries.filter { e -> q.split(' ').filter { it.isNotBlank() }.all { w -> "${e.title} ${e.sub} ${e.words}".lowercase().contains(w) } }
@@ -180,19 +180,19 @@ fun SettingsScreen(
                 if (q.isNotEmpty()) {
                     val hits = entries.filter { e -> q.split(' ').filter { it.isNotBlank() }.all { w -> "${e.title} ${e.sub} ${e.words}".lowercase().contains(w) } }
                     if (hits.isEmpty()) HqText("Nothing matches \u201c$query\u201d.", 14.sp, color = c.muted, modifier = Modifier.padding(8.dp))
-                    else HqCard(Modifier.fillMaxWidth()) { Column { hits.forEach { e -> ListRow(e.icon, e.title, "${e.group} \u00b7 ${e.sub}", onClick = { query = ""; e.go() }) } } }
+                    else HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) { Column { hits.forEach { e -> ListRow(e.icon, e.title, "${e.group} \u00b7 ${e.sub}", onClick = { query = ""; e.go() }) } } }
                 } else {
                     entries.groupBy { it.group }.forEach { (group, rows) ->
                         HqText(group.uppercase(), 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-                        HqCard(Modifier.fillMaxWidth()) { Column { rows.forEach { e -> ListRow(e.icon, e.title, e.sub, onClick = e.go) } } }
+                        HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) { Column { rows.forEach { e -> ListRow(e.icon, e.title, e.sub, onClick = e.go) } } }
                     }
-                    HqCard(Modifier.fillMaxWidth()) { AboutBlock("Woozy Fit", "hq-fit") }
+                    HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) { AboutBlock("Woozy Fit", "hq-fit") }
                 }
             }
             if (open == "general" && wide) TwoCols {
-                HqCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HqText("Theme", 17.sp, FontWeight.SemiBold)
+                HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                    Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HqText("Theme", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
                         HqText("Appearance", 13.sp, FontWeight.Medium, c.muted)
                         val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
                         SegmentedChoice(options = listOf("Match phone", "Light", "Dark"), selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0), onSelect = { onThemeMode(modes[it]) })
@@ -206,15 +206,15 @@ fun SettingsScreen(
                         onSelect = { val on = it == 1; tset.textLarge = on; uk.woozy.fit.designsystem.TextSize.large = on })
                     }
                 }
-                HqCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        HqText("Colour scheme", 17.sp, FontWeight.SemiBold)
+                HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                    Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HqText("Colour scheme", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
                         SchemePicker(selectedKey = if (frosted) HqSchemes.FROSTED_KEY else scheme, onSelect = { k -> if (k == HqSchemes.FROSTED_KEY) onFrosted(true) else { onFrosted(false); onScheme(k) } })
                     }
                 }
             }
-            if (open == "general" && !wide) HqCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (open == "general" && !wide) HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Same words and order as HQ and the desktop: the look syncs across all three.
                     HqText("Appearance", 13.sp, FontWeight.Medium, c.muted)
                     val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
@@ -242,8 +242,8 @@ fun SettingsScreen(
                     )
                 }
             }
-            if (open == "notifications") HqCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (open == "notifications") HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val context = LocalContext.current
                     var checkIn by remember { mutableStateOf(uk.woozy.fit.CheckInReminder.enabled(context)) }
                     val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
@@ -261,12 +261,12 @@ fun SettingsScreen(
                     HqCardlessRows { ListRow(Icons.Rounded.MonitorWeight, "Weigh-in reminder", "Set the day and time in Scale and weight", onClick = onScale) }
                 }
             }
-            if (open == "account") HqCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (open == "account") HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val context = LocalContext.current
                     var driveOn by remember { mutableStateOf(uk.woozy.fit.DriveAuth.enabled(context)) }
                     var driveMsg by remember { mutableStateOf<String?>(null) }
-                    HqText("Google Drive", 17.sp, FontWeight.SemiBold)
+                    HqText("Google Drive", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
                     HqText(if (driveOn) "Signed in. Backups and HQ sync use your Drive." else "Not signed in.", 13.sp, color = c.muted)
                     driveMsg?.let { HqText(it, 13.sp, color = c.muted) }
                     uk.woozy.fit.designsystem.HqPillButton(if (driveOn) "Sign out of Drive" else "Sign in to Drive", style = uk.woozy.fit.designsystem.PillStyle.Outline, onClick = {
@@ -275,13 +275,13 @@ fun SettingsScreen(
                     })
                 }
             }
-            if (open == "menu") HqCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (open == "menu") HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val context = LocalContext.current
                     val prefs = remember { context.getSharedPreferences("display", android.content.Context.MODE_PRIVATE) }
                     val keys = listOf("today", "train", "diary", "profile", "last")
                     var start by remember { mutableStateOf(prefs.getString("start_tab", "today") ?: "today") }
-                    HqText("Open on", 17.sp, FontWeight.SemiBold)
+                    HqText("Open on", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
                     SegmentedChoice(options = listOf("Today", "Train", "Diary", "Profile", "Last used"), selectedIndex = keys.indexOf(start).coerceAtLeast(0),
                         onSelect = { start = keys[it]; prefs.edit().putString("start_tab", keys[it]).apply() })
                     HqText("Applies the next time Fit opens.", 13.sp, color = c.muted)
@@ -289,7 +289,7 @@ fun SettingsScreen(
             }
             if (open == "home") HomeCardsPage()
             if (open == "advanced") {
-                HqCard(Modifier.fillMaxWidth()) { AboutBlock("Woozy Fit", "hq-fit") }
+                HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) { AboutBlock("Woozy Fit", "hq-fit") }
                 // The component gallery is a build tool, so it is no longer listed here. onDesign stays for the route.
             }
         }
@@ -321,7 +321,7 @@ private fun SettingsSearch(query: String, onQuery: (String) -> Unit, c: uk.woozy
 
 /** Cards in two columns: each card goes under whichever column is shorter. */
 @Composable
-internal fun TwoCols(gap: androidx.compose.ui.unit.Dp = 14.dp, content: @Composable () -> Unit) {
+internal fun TwoCols(gap: androidx.compose.ui.unit.Dp = 16.dp, content: @Composable () -> Unit) {
     androidx.compose.ui.layout.Layout(content) { ms, c ->
         val g = gap.roundToPx(); val one = c.maxWidth < 700.dp.roundToPx()
         val w = (if (one) c.maxWidth else (c.maxWidth - g) / 2).coerceAtLeast(0)

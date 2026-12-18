@@ -79,10 +79,11 @@ fun formatOne(value: Double): String = String.format(Locale.UK, "%,.1f", value)
 fun HqCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    cornerRadius: androidx.compose.ui.unit.Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = HqTheme.colors
-    val shape = RoundedCornerShape(if (c.flat) 22.dp else 18.dp)
+    val shape = RoundedCornerShape(cornerRadius ?: if (c.flat) 22.dp else 18.dp)
     val frosted = LocalFrosted.current
     val base = if (c.flat && !frosted) {
         modifier.clip(shape).background(c.card)
