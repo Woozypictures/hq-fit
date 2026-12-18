@@ -18,6 +18,10 @@ import androidx.compose.foundation.clickable
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -81,37 +85,74 @@ fun SettingsScreen(
     val c = HqTheme.colors
     var reportOpen by androidx.compose.runtime.remember { mutableStateOf(false) }
     if (reportOpen && db != null) ReportSheet(db) { reportOpen = false }
-    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    // Tablet and desktop width: the same menu, back arrow and cards as HQ and the desktop.
+    val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(if (wide) "general" else "") }
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    androidx.activity.compose.BackHandler(open.isNotEmpty() || query.isNotEmpty()) { if (open.isNotEmpty()) open = "" else query = "" }
+    androidx.activity.compose.BackHandler((open.isNotEmpty() && !wide) || query.isNotEmpty()) { if (open.isNotEmpty()) open = "" else query = "" }
     val titles = mapOf("general" to "Appearance", "notifications" to "Notifications", "advanced" to "About", "home" to "Home")
 
     // Every row Settings can show, with extra words so search finds the setting inside each page.
     data class Entry(val group: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val words: String, val go: () -> Unit)
     val entries = listOf(
-        Entry("Your app", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look effects reduce motion animation blur", { open = "general" }),
-        Entry("Your app", Icons.Rounded.FitnessCenter, "Workout", "Rest, weight step, countdown, bar", "rest timer weight step countdown get ready barbell bar plates keypad warm-up steps", onWorkoutSettings),
-        Entry("Your app", androidx.compose.material.icons.Icons.Rounded.Notifications, "Notifications", "Sunday check-in, weigh-in reminder", "reminder check-in sunday weigh-in alert", { open = "notifications" }),
-        Entry("Home and extras", Icons.Rounded.SwapVert, "Home", "Which cards show on Today, and their order", "home today cards order rearrange hide show tiles more preview", { open = "home" }),
-        Entry("You and targets", Icons.Rounded.Person, "Edit profile", "Picture, name, sex, age, height, activity", "name picture photo avatar height age sex activity you", onProfile),
-        Entry("You and targets", Icons.Rounded.Flag, "Targets", "Energy, macros, steps, water, nutrients", "calories kcal energy macros protein carbs fat fibre steps water nutrients goals", onTargets),
-        Entry("You and targets", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
-        Entry("Data and connections", Icons.Rounded.FavoriteBorder, "Health Connect", "Permissions, steps, sleep, sync", "health connect samsung watch steps sleep sync permissions", onHealth),
-        Entry("Data and connections", Icons.Rounded.Backup, "Backup, restore and import", "Encrypted backups, CSV export, Cronometer import", "backup restore export csv import cronometer everfit drive", onBackup),
-        Entry("Data and connections", androidx.compose.material.icons.Icons.Rounded.Description, "Training report", "Your training as a PDF", "report pdf print share coach summary strength", { reportOpen = true }),
-        Entry("Data and connections", Icons.Rounded.Link, "HQ connection", "What HQ can read from this app", "hq connection widget desktop share", onHqConnection),
-        Entry("Data and connections", Icons.Rounded.Palette, "About", "Version and socials", "about version socials instagram youtube design components gallery", { open = "advanced" }),
+        Entry("You", Icons.Rounded.Person, "Profile", "Picture, name, sex, age, height, activity", "name picture photo avatar height age sex activity you", onProfile),
+        Entry("You", Icons.Rounded.Flag, "Targets", "Energy, macros, steps, water, nutrients", "calories kcal energy macros protein carbs fat fibre steps water nutrients goals", onTargets),
+        Entry("You", Icons.Rounded.MonitorWeight, "Scale and weight", "Pair your scale, type a weight, reminder", "scale pair bluetooth weight weigh-in body fat kamtron", onScale),
+        Entry("Pages", Icons.Rounded.SwapVert, "Home", "Which cards show on Today, and their order", "home today cards order rearrange hide show tiles more preview", { open = "home" }),
+        Entry("App", androidx.compose.material.icons.Icons.Rounded.Notifications, "Notifications", "Sunday check-in, weigh-in reminder", "reminder check-in sunday weigh-in alert", { open = "notifications" }),
+        Entry("App", Icons.Rounded.Palette, "Appearance", "Light or dark, colour scheme", "theme dark light system colour color scheme frosted glass look effects reduce motion animation blur", { open = "general" }),
+        Entry("App", Icons.Rounded.FitnessCenter, "Workout", "Rest, weight step, countdown, bar", "rest timer weight step countdown get ready barbell bar plates keypad warm-up steps", onWorkoutSettings),
+        Entry("Data and help", Icons.Rounded.FavoriteBorder, "Health Connect", "Permissions, steps, sleep, sync", "health connect samsung watch steps sleep sync permissions", onHealth),
+        Entry("Data and help", Icons.Rounded.Backup, "Backup, restore and import", "Encrypted backups, CSV export, Cronometer import", "backup restore export csv import cronometer everfit drive", onBackup),
+        Entry("Data and help", androidx.compose.material.icons.Icons.Rounded.Description, "Training report", "Your training as a PDF", "report pdf print share coach summary strength", { reportOpen = true }),
+        Entry("Data and help", Icons.Rounded.Link, "HQ connection", "What HQ can read from this app", "hq connection widget desktop share", onHqConnection),
+        Entry("Data and help", Icons.Rounded.Palette, "About", "Version and socials", "about version socials instagram youtube design components gallery", { open = "advanced" }),
     )
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (wide) androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.track).tickable(role = androidx.compose.ui.semantics.Role.Button) { onBack() },
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) { androidx.compose.material3.Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = c.ink, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(14.dp))
+            HqText("Settings", 30.sp, FontWeight.Bold)
+        } else Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             BackBar(titles[open] ?: "Settings", { if (open.isNotEmpty()) open = "" else onBack() })
         }
+        androidx.compose.foundation.layout.Row(
+            Modifier.weight(1f).fillMaxWidth().wrapContentWidth(androidx.compose.ui.Alignment.CenterHorizontally).widthIn(max = if (wide) 1240.dp else 4000.dp).padding(horizontal = if (wide) 24.dp else 0.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+        if (wide) {
+            Column(Modifier.width(260.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { HqCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                SettingsSearch(query, { query = it }, c)
+                val q = query.trim().lowercase()
+                val list = if (q.isEmpty()) entries else entries.filter { e -> q.split(' ').filter { it.isNotBlank() }.all { w -> "${e.title} ${e.sub} ${e.words}".lowercase().contains(w) } }
+                if (list.isEmpty()) HqText("Nothing matches \u201c$query\u201d.", 14.sp, color = c.muted, modifier = Modifier.padding(8.dp))
+                list.groupBy { it.group }.forEach { (group, rows) ->
+                    HqText(group.uppercase(), 12.sp, FontWeight.SemiBold, c.muted, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 2.dp))
+                    rows.forEach { e ->
+                        val on = when (e.title) { "Appearance" -> open == "general"; "Notifications" -> open == "notifications"; "Home" -> open == "home"; "About" -> open == "advanced"; else -> false }
+                        val onAccent = if (c.primary.luminance() > 0.5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.fillMaxWidth().height(44.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(if (on) c.primary else androidx.compose.ui.graphics.Color.Transparent)
+                                .tickable(role = androidx.compose.ui.semantics.Role.Button) { query = ""; e.go() }.padding(horizontal = 12.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Icon(e.icon, contentDescription = null, tint = if (on) onAccent else c.muted, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            HqText(e.title, 15.sp, FontWeight.Medium, if (on) onAccent else c.ink, maxLines = 1)
+                        }
+                    }
+                }
+            } } }
+        }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = if (wide) 0.dp else 16.dp, end = if (wide) 0.dp else 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (open.isEmpty()) {
+            if (open.isEmpty() && !wide) {
                 // The same search pill as Exercises (and HQ), with room under the title.
                 androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
                 androidx.compose.foundation.layout.Row(
@@ -145,7 +186,27 @@ fun SettingsScreen(
                     HqCard(Modifier.fillMaxWidth()) { AboutBlock("Woozy Fit", "hq-fit") }
                 }
             }
-            if (open == "general") HqCard(Modifier.fillMaxWidth()) {
+            if (open == "general" && wide) TwoCols {
+                HqCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HqText("Theme", 17.sp, FontWeight.SemiBold)
+                        HqText("Appearance", 13.sp, FontWeight.Medium, c.muted)
+                        val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+                        SegmentedChoice(options = listOf("Match phone", "Light", "Dark"), selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0), onSelect = { onThemeMode(modes[it]) })
+                        HqText("Effects", 13.sp, FontWeight.Medium, c.muted)
+                        val look = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
+                        SegmentedChoice(options = listOf("Full", "Reduced"), selectedIndex = if (uk.woozy.fit.designsystem.ReduceEffects.on) 1 else 0,
+                            onSelect = { val on = it == 1; uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() })
+                    }
+                }
+                HqCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        HqText("Colour scheme", 17.sp, FontWeight.SemiBold)
+                        SchemePicker(selectedKey = if (frosted) HqSchemes.FROSTED_KEY else scheme, onSelect = { k -> if (k == HqSchemes.FROSTED_KEY) onFrosted(true) else { onFrosted(false); onScheme(k) } })
+                    }
+                }
+            }
+            if (open == "general" && !wide) HqCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     // Same words and order as HQ and the desktop: the look syncs across all three.
                     HqText("Appearance", 13.sp, FontWeight.Medium, c.muted)
@@ -195,6 +256,45 @@ fun SettingsScreen(
                 // The component gallery is a build tool, so it is no longer listed here. onDesign stays for the route.
             }
         }
+        }
+    }
+}
+
+/** The settings search pill (same as the phone list), used in the wide menu. */
+@Composable
+private fun SettingsSearch(query: String, onQuery: (String) -> Unit, c: uk.woozy.fit.designsystem.HqColors) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().height(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(24.dp)).background(c.track).padding(horizontal = 16.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(Icons.Rounded.Search, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+            if (query.isEmpty()) HqText("Search settings", 15.sp, color = c.muted)
+            androidx.compose.foundation.text.BasicTextField(
+                value = query, onValueChange = onQuery, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = c.ink, fontSize = 15.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary), modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (query.isNotEmpty()) androidx.compose.material3.Icon(Icons.Rounded.Close, contentDescription = "Clear search", tint = c.muted,
+            modifier = Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).tickable(role = androidx.compose.ui.semantics.Role.Button) { onQuery("") }.padding(6.dp))
+    }
+}
+
+/** Cards in two columns: each card goes under whichever column is shorter. */
+@Composable
+internal fun TwoCols(gap: androidx.compose.ui.unit.Dp = 14.dp, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content) { ms, c ->
+        val g = gap.roundToPx(); val w = ((c.maxWidth - g) / 2).coerceAtLeast(0)
+        val hs = intArrayOf(0, 0)
+        val placed = ms.map { m ->
+            val k = if (hs[0] <= hs[1]) 0 else 1
+            val p = m.measure(androidx.compose.ui.unit.Constraints.fixedWidth(w))
+            val y = hs[k]; hs[k] += p.height + g
+            Triple(p, k, y)
+        }
+        layout(c.maxWidth, (maxOf(hs[0], hs[1]) - g).coerceAtLeast(0)) { placed.forEach { (p, k, y) -> p.placeRelative(k * (w + g), y) } }
     }
 }
 
