@@ -634,3 +634,9 @@ Built from his notes after a full workout on the phone. Checked: builds on CI, d
 - Mahesh's four stretches now have their own drawings (tools/exercise_art/stretches.py): overhead and upward stretch (standing to arms overhead, the same drawing, they are almost the same stretch), shoulder stretch (arm across the body, band erased from Everkinetic's Crossover with Bands) and triceps stretch (hands behind the head, dumbbell erased from Everkinetic's Standing Triceps Extension). Shoulder and triceps alternate sides. Every exercise in his plan now has a moving drawing.
 - The rest of the library (about 4,750) still shows the muscle figure: there is no matching art for them.
 - Checked: renders of every new drawing, all paths parse, CI. Not checked: on the phone.
+
+## 18 Dec, evening: top bar and Settings layout
+- Top bar (both apps): name is larger, beta tag removed, the highlight in the tab pill and sub-page pill now slides on a spring. HQ: Home tab is back in the pill and there is a Refresh button beside notifications. Fit already had Today in its pill and has no refresh button.
+- HQ Settings at 840 dp and wider: back arrow beside the title, menu on the left in the desktop's order (Profile; Home, Plans; Notifications, Appearance; Data and connections, About), cards in two columns for Appearance and Profile. Phones keep the list.
+- Checked: CI build green on both. Not checked: any of it on a device or tablet; the slide animation on a real screen.
+- Not done yet: quick add Task or Note choice, profile menu, Sections and menu page, Trash page, Text size, Account and sync page, and Fit's own Settings layout.
