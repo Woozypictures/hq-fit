@@ -83,6 +83,9 @@ val LocalHqColors = staticCompositionLocalOf { WoozyLight }
 /** True for the frosted glass style: dark page, translucent gradient cards. */
 val LocalFrosted = staticCompositionLocalOf { false }
 
+/** Text size choice (Settings > Appearance). Large scales every sp by 12%. */
+object TextSize { var large by androidx.compose.runtime.mutableStateOf(false) }
+
 object HqTheme {
     val colors: HqColors
         @Composable @ReadOnlyComposable get() = LocalHqColors.current

@@ -197,6 +197,10 @@ fun SettingsScreen(
                         val look = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
                         SegmentedChoice(options = listOf("Full", "Reduced"), selectedIndex = if (uk.woozy.fit.designsystem.ReduceEffects.on) 1 else 0,
                             onSelect = { val on = it == 1; uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() })
+                    HqText("Text size", 13.sp, FontWeight.Medium, c.muted)
+                    val tset = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
+                    SegmentedChoice(options = listOf("Normal", "Large"), selectedIndex = if (uk.woozy.fit.designsystem.TextSize.large) 1 else 0,
+                        onSelect = { val on = it == 1; tset.textLarge = on; uk.woozy.fit.designsystem.TextSize.large = on })
                     }
                 }
                 HqCard(Modifier.fillMaxWidth()) {
@@ -224,6 +228,10 @@ fun SettingsScreen(
                         selectedIndex = if (uk.woozy.fit.designsystem.ReduceEffects.on) 1 else 0,
                         onSelect = { val on = it == 1; uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() },
                     )
+                    HqText("Text size", 13.sp, FontWeight.Medium, c.muted)
+                    val tset = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
+                    SegmentedChoice(options = listOf("Normal", "Large"), selectedIndex = if (uk.woozy.fit.designsystem.TextSize.large) 1 else 0,
+                        onSelect = { val on = it == 1; tset.textLarge = on; uk.woozy.fit.designsystem.TextSize.large = on })
                     HqText("Colour scheme", 13.sp, FontWeight.Medium, c.muted)
                     SchemePicker(
                         selectedKey = if (frosted) HqSchemes.FROSTED_KEY else scheme,

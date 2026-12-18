@@ -28,6 +28,13 @@ class ThemeSettings(context: Context) {
             prefs.edit().putBoolean("frosted", value).apply()
         }
 
+    /** Text size, on this device only: normal or large. */
+    var textLarge: Boolean
+        get() = prefs.getBoolean("text_large", false)
+        set(value) {
+            prefs.edit().putBoolean("text_large", value).apply()
+        }
+
     /** Reduce effects: still background lines, solid glass, pages fade. Part of the shared look. */
     var reduceEffects: Boolean
         get() = prefs.getBoolean("reduce", false)

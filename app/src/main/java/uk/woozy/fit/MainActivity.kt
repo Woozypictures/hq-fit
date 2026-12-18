@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
+            uk.woozy.fit.designsystem.TextSize.large = settings.textLarge
+            val dens = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dens.density, dens.fontScale * (if (uk.woozy.fit.designsystem.TextSize.large) 1.12f else 1f))) {
             HqFitTheme(darkTheme = dark, scheme = scheme, frosted = frosted) {
                 // Some schemes are dark whatever the appearance says, so read what was actually applied.
                 SystemBarIcons(HqTheme.colors.dark)
@@ -108,6 +111,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+            }
             }
         }
     }
