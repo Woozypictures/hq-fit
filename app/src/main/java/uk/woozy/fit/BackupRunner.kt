@@ -49,6 +49,13 @@ object BackupRunner {
                     where = "on this phone and in your folder"
                 }
             }
+            if (DriveAuth.enabled(c)) {
+                try {
+                    val tok = DriveAuth.token(c)
+                    if (tok == null) where += ". Drive needs you to sign in again"
+                    else { DriveBackup.upload(tok, local, name); where += " and in Drive" }
+                } catch (e: Exception) { where += ". Drive failed: " + (e.message ?: e.javaClass.simpleName).take(80) }
+            }
             "Backed up $where, " + java.text.SimpleDateFormat("EEE d MMM HH:mm", java.util.Locale.UK).format(java.util.Date(nowMs))
         } catch (e: Exception) {
             "Backup failed: ${e.javaClass.simpleName}"

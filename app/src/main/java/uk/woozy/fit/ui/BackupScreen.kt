@@ -58,6 +58,8 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
     var status by remember { mutableStateOf(BackupRunner.lastStatus(context)) }
     var nightly by remember { mutableStateOf(BackupRunner.nightlyOn(context)) }
     var folder by remember { mutableStateOf(BackupRunner.folder(context)) }
+    var driveOn by remember { mutableStateOf(uk.woozy.fit.DriveAuth.enabled(context)) }
+    var driveMsg by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -126,6 +128,12 @@ fun BackupScreen(db: HqFitDatabase, container: AppContainer, onBack: () -> Unit)
                     }
                     uk.woozy.fit.designsystem.HapticSwitch(checked = nightly, onCheckedChange = { nightly = it; BackupRunner.setNightly(context, it) })
                 }
+                HqText(if (driveOn) "Each backup is also uploaded to Google Drive (HQ, then Fit Backups). The newest 14 are kept." else "Sign in to Google Drive and each backup is uploaded there by itself.", 13.sp, color = c.muted)
+                driveMsg?.let { HqText(it, 13.sp, color = c.muted) }
+                HqPillButton(if (driveOn) "Sign out of Drive" else "Sign in to Drive", style = PillStyle.Outline, onClick = {
+                    if (driveOn) { uk.woozy.fit.DriveAuth.signOut(context); driveOn = false; driveMsg = null }
+                    else uk.woozy.fit.DriveAuth.signIn(context) { ok, msg -> driveOn = ok; driveMsg = if (ok) null else msg }
+                })
                 HqText(folder?.let { "Copies go to the folder you chose." } ?: "Choose a folder (Google Drive, a USB drive, any folder) so a copy survives losing the phone.", 13.sp, color = c.muted)
                 HqPillButton(if (folder == null) "Choose folder" else "Change folder", style = PillStyle.Outline, onClick = { pickFolder.launch(null) })
             }

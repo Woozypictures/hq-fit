@@ -32,6 +32,9 @@ class MainActivity : ComponentActivity() {
     // Opening and leaving Woozy Fit asks HQ to sync now: desktop changes come in, and what you logged goes out to the
     // desktop, without waiting for HQ's next scheduled refresh. Only HQ (same signing key) can receive it.
     private var lastPing = 0L
+    // Google's one-off consent screen for the Drive backup copy.
+    private val driveAuth = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r -> DriveAuth.finish(this, r.data) }
+    init { DriveAuth.launch = { sender -> driveAuth.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build()) } }
     private fun pingHq() {
         val now = System.currentTimeMillis()
         if (now - lastPing < 15_000) return

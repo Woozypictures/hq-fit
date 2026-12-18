@@ -66,4 +66,6 @@ dependencies {
     implementation(libs.mlkit.barcode)
     implementation(libs.health.connect)
     implementation("com.google.guava:guava:33.3.1-android")
+    // Google sign-in for the nightly backup copy in Drive (short-lived tokens, nothing stored).
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 }
