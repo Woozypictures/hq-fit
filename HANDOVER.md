@@ -2,6 +2,11 @@
 
 Owner: Mahesh Sharma. Rewritten 11 Nov 2026 to start the merged HQ + HQ Fit chat. Personal system, single user. Repo is public and holds nothing secret. Companion: `claude/hq-handover.md` in the DASHBOARD Project (the HQ dashboard app). Plan: Claude Doc "HQ Fit" https://claude.ai/artifact/BkCFSDBQZRfmNYso315BEy (Stage 3 = screen spec, Stage 4 = build plan).
 
+## 18 Dec: nightly backup to Google Drive
+- Backup and restore has a Sign in to Drive button (Google's consent screen, short-lived tokens, nothing stored). Once signed in, each backup (nightly 03:30 or Back up now) is also uploaded to Drive, folder HQ / Fit Backups, and the newest 14 are kept (older ones go to Drive's bin). The local copy and the chosen-folder copy still happen.
+- Fit's data reaches the desktop through HQ (see hq HANDOVER.md), not through Fit.
+- Checked: CI green. Not checked: the sign-in or an upload on a phone (a 50 MB resumable upload), the 03:30 run signed in with the screen off.
+
 ## 1. What HQ Fit is
 
 A native Android app (`uk.woozy.fit`, Kotlin, Jetpack Compose, AGPL-3.0, repo `Woozypictures/hq-fit`) that replaces Everfit (training) and Cronometer (nutrition). Data stays on the phone, encrypted. It writes food, water, weight and workouts to Health Connect and exposes a read-only summary to HQ (`uk.woozy.hq`) through a signature-protected ContentProvider.
