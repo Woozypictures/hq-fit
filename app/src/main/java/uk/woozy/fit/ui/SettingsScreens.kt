@@ -290,6 +290,21 @@ fun SettingsScreen(
             if (open == "home") HomeCardsPage()
             if (open == "advanced") {
                 HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) { AboutBlock("Woozy Fit", "hq-fit") }
+                HqCard(Modifier.fillMaxWidth(), cornerRadius = if (wide) 28.dp else null) {
+                    Column(Modifier.padding(if (wide) 22.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HqText("What\u2019s new", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
+                        listOf(
+                            "18 Dec" to "Settings in Pebble\u2019s proportions, with Account and sync and a choice of the tab Fit opens on.",
+                            "17 Dec" to "New top bar on tablets, matching HQ and the desktop.",
+                            "15 Dec" to "Nightly encrypted backups to Google Drive, with a recovery key.",
+                        ).forEach { (d, t) ->
+                            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth()) {
+                                HqText(d, 14.sp, FontWeight.SemiBold, c.muted, modifier = Modifier.width(56.dp))
+                                HqText(t, 14.sp, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
                 // The component gallery is a build tool, so it is no longer listed here. onDesign stays for the route.
             }
         }
