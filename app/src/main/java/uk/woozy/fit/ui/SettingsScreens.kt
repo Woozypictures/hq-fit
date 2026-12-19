@@ -1,5 +1,6 @@
 package uk.woozy.fit.ui
 
+import androidx.compose.ui.draw.rotate
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Close
@@ -292,7 +293,7 @@ fun SettingsScreen(
                                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                             ) {
                                 HqText(names[keys.indexOf(start).coerceAtLeast(0)], 14.sp, FontWeight.Medium)
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+                                androidx.compose.material3.Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp).rotate(90f))
                             }
                             uk.woozy.fit.designsystem.GlassDropdownMenu(menuOpen, { menuOpen = false }) {
                                 keys.forEachIndexed { i, k -> uk.woozy.fit.designsystem.GlassDropdownItem({ HqText(names[i], 15.sp, if (k == start) FontWeight.SemiBold else FontWeight.Normal) }) { start = k; prefs.edit().putString("start_tab", k).apply(); menuOpen = false } }
