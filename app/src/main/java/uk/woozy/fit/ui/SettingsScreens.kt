@@ -196,10 +196,11 @@ fun SettingsScreen(
                         HqText("Appearance", 13.sp, FontWeight.Medium, c.muted)
                         val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
                         SegmentedChoice(options = listOf("Match phone", "Light", "Dark"), selectedIndex = modes.indexOf(themeMode).coerceAtLeast(0), onSelect = { onThemeMode(modes[it]) })
-                        HqText("Effects", 13.sp, FontWeight.Medium, c.muted)
                         val look = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
-                        SegmentedChoice(options = listOf("Full", "Reduced"), selectedIndex = if (uk.woozy.fit.designsystem.ReduceEffects.on) 1 else 0,
-                            onSelect = { val on = it == 1; uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() })
+                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            HqText("Reduce motion", 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            uk.woozy.fit.designsystem.HapticSwitch(checked = uk.woozy.fit.designsystem.ReduceEffects.on, onCheckedChange = { on -> uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() })
+                        }
                     HqText("Text size", 13.sp, FontWeight.Medium, c.muted)
                     val tset = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
                     SegmentedChoice(options = listOf("Normal", "Large"), selectedIndex = if (uk.woozy.fit.designsystem.TextSize.large) 1 else 0,
@@ -224,13 +225,11 @@ fun SettingsScreen(
                         onSelect = { onThemeMode(modes[it]) },
                     )
                     // Still background, solid glass, pages fade (GymMane's Saver). Shared with HQ and the desktop.
-                    HqText("Effects", 13.sp, FontWeight.Medium, c.muted)
                     val look = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
-                    SegmentedChoice(
-                        options = listOf("Full", "Reduced"),
-                        selectedIndex = if (uk.woozy.fit.designsystem.ReduceEffects.on) 1 else 0,
-                        onSelect = { val on = it == 1; uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() },
-                    )
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        HqText("Reduce motion", 16.sp, FontWeight.Medium, modifier = Modifier.weight(1f))
+                        uk.woozy.fit.designsystem.HapticSwitch(checked = uk.woozy.fit.designsystem.ReduceEffects.on, onCheckedChange = { on -> uk.woozy.fit.designsystem.ReduceEffects.on = on; look.reduceEffects = on; look.markChanged() })
+                    }
                     HqText("Text size", 13.sp, FontWeight.Medium, c.muted)
                     val tset = (LocalContext.current.applicationContext as uk.woozy.fit.HqFitApplication).container.themeSettings
                     SegmentedChoice(options = listOf("Normal", "Large"), selectedIndex = if (uk.woozy.fit.designsystem.TextSize.large) 1 else 0,
@@ -281,10 +280,25 @@ fun SettingsScreen(
                     val prefs = remember { context.getSharedPreferences("display", android.content.Context.MODE_PRIVATE) }
                     val keys = listOf("today", "train", "diary", "profile", "last")
                     var start by remember { mutableStateOf(prefs.getString("start_tab", "today") ?: "today") }
-                    HqText("Open on", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
-                    SegmentedChoice(options = listOf("Today", "Train", "Diary", "Profile", "Last used"), selectedIndex = keys.indexOf(start).coerceAtLeast(0),
-                        onSelect = { start = keys[it]; prefs.edit().putString("start_tab", keys[it]).apply() })
-                    HqText("Applies the next time Fit opens.", 13.sp, color = c.muted)
+                    HqText("Start page", if (wide) 20.sp else 17.sp, if (wide) FontWeight.Bold else FontWeight.SemiBold)
+                    var menuOpen by remember { mutableStateOf(false) }
+                    val names = listOf("Today", "Train", "Diary", "Profile", "Last used")
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        HqText("Open", 15.sp, FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        androidx.compose.foundation.layout.Box {
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(c.track).border(1.dp, c.hairline, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                    .tickable(role = androidx.compose.ui.semantics.Role.Button) { menuOpen = true }.padding(start = 16.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            ) {
+                                HqText(names[keys.indexOf(start).coerceAtLeast(0)], 14.sp, FontWeight.Medium)
+                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.muted, modifier = Modifier.size(20.dp))
+                            }
+                            uk.woozy.fit.designsystem.GlassDropdownMenu(menuOpen, { menuOpen = false }) {
+                                keys.forEachIndexed { i, k -> uk.woozy.fit.designsystem.GlassDropdownItem({ HqText(names[i], 15.sp, if (k == start) FontWeight.SemiBold else FontWeight.Normal) }) { start = k; prefs.edit().putString("start_tab", k).apply(); menuOpen = false } }
+                            }
+                        }
+                    }
                 }
             }
             if (open == "home") HomeCardsPage()
