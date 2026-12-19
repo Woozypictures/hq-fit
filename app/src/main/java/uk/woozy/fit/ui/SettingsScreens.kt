@@ -1,6 +1,7 @@
 package uk.woozy.fit.ui
 
 import androidx.compose.ui.draw.rotate
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Close
